@@ -3816,8 +3816,23 @@ function tickLifecycleMonth(state) {
 }
 
 // ==================== MONATSWECHSEL ====================
+export function getOperatingCashEntries(state, m) {
+  const premises = m.hqRent + m.hqOperatingCost;
+  return [
+    { label: 'Einnahmen aus dem Betrieb', amount: m.revenue + m.totalRentalIncome + (state.career.vcFundActive ? 12000 : 0) },
+    { label: 'Personal und Geschäftsführung', amount: -m.totalPersonnelCost },
+    { label: 'Büro und Gebäudebetrieb', amount: -premises },
+    { label: 'Übrige Betriebsausgaben', amount: -(m.operatingExpenses - m.totalPersonnelCost - premises) },
+    { label: 'Tilgung', amount: -m.mortgagePrincipal }
+  ];
+}
+
 export function advanceMonth(state, opts = {}) {
   const suppressMinorEvents = Boolean(opts?.suppressMinorEvents);
+  const ledger = opts.ledger;
+  const recordCash = (label, amount) => {
+    if (ledger && amount) ledger.entries.push({ label, amount });
+  };
   ensureV6State(state);
   if (state.gameOver) return { ok: false };
 
@@ -3830,6 +3845,7 @@ export function advanceMonth(state, opts = {}) {
 
   if (runBigCompany) {
     mBook = computeMetrics(state);
+    const beforeAutopilots = state.cash;
     // Nova Autopilots
     const ap = state.assistant.autopilots;
     if (ap.autoSublease) state.realEstate.subleaseFreeDesks = computeMetrics(state).freeDesks > 0;
@@ -3853,6 +3869,7 @@ export function advanceMonth(state, opts = {}) {
         state.demandFunnel += 4 + state.assistant.level;
       }
     }
+    recordCash('Automatische Maßnahmen', state.cash - beforeAutopilots);
 
     const mBefore = computeMetrics(state);
     const idea = STARTUP_IDEAS.find((i) => i.id === state.ideaId) || STARTUP_IDEAS[0];
@@ -3898,12 +3915,19 @@ export function advanceMonth(state, opts = {}) {
     const totalNew = Math.max(0, mktInstantCust + funnelConv + organicNew + salesNew);
 
     let churned = Math.min(state.customers, Math.round(state.customers * mBefore.churnRate));
+    const retained = state.customers - churned;
     state.customers = Math.min(mBefore.maxCapacity, Math.max(0, state.customers + totalNew - churned));
+    if (ledger) {
+      ledger.customersGained = Math.max(0, state.customers - retained);
+      ledger.customersLost = churned + Math.max(0, retained - state.customers);
+    }
 
     // Monatlich 1–3 neue unaufgeforderte Bewerbungen im Postfach
     addMonthlyUnsolicitedApplicants(state);
     // Wegzugssteuer-Rate abbuchen (falls gestundet)
+    const cashBeforeExitTax = state.cash;
     const exitPay = processEmigrationMonth(state);
+    recordCash('Wegzugssteuer', state.cash - cashBeforeExitTax);
     if (exitPay > 0) {
       alerts.push(`🌍 Wegzugssteuer-Rate abgebucht: -${exitPay.toLocaleString('de-DE')} €.`);
     }
@@ -3917,6 +3941,7 @@ export function advanceMonth(state, opts = {}) {
         b.uninspectedDefectRisk = false;
         const repair = 14000;
         state.cash -= repair;
+        recordCash('Reparatur am Gebäude', -repair);
         alerts.push(`🔧 Versteckter Baumangel in „${b.title}“ (kein Ankaufsgutachten!): -${repair.toLocaleString('de-DE')} € Not-Reparatur!`);
       }
     }
@@ -3938,11 +3963,13 @@ export function advanceMonth(state, opts = {}) {
     for (const proj of state.realEstate.propProjects) {
       if (proj.status === 'building') {
         state.cash -= proj.renovationMonthly;
+        recordCash('Sanierungsrate', -proj.renovationMonthly);
         proj.investedSoFar += proj.renovationMonthly;
         proj.monthsDone += 1;
         if (proj.monthsDone >= proj.monthsTotal) {
           proj.status = 'ready';
           state.cash += proj.kfwGrant;
+          recordCash('Sanierungszuschuss', proj.kfwGrant);
         }
       }
     }
@@ -3968,13 +3995,10 @@ export function advanceMonth(state, opts = {}) {
       ip.marketValue = Math.round(ip.marketValue * 1.003);
       ip.mortgageDebt = Math.max(0, ip.mortgageDebt - Math.round(ip.mortgageDebt * (0.018 / 12)));
     }
-    const cashBeforeTax =
-      mNow.revenue +
-      mNow.totalRentalIncome +
-      (state.career.vcFundActive ? 12000 : 0) -
-      mNow.operatingExpenses -
-      mNow.mortgagePrincipal;
-    state.cash += cashBeforeTax;
+    for (const { label, amount } of getOperatingCashEntries(state, mNow)) {
+      state.cash += amount;
+      recordCash(label, amount);
+    }
 
     const taxableMonth = mNow.operatingPreTaxProfit - mNow.totalMonthlyAfa;
     if (taxableMonth < 0) {
@@ -3990,6 +4014,7 @@ export function advanceMonth(state, opts = {}) {
       state.taxes.accruedTaxDue += monthTax;
       if (state.taxes.autoReserve && monthTax > 0 && state.cash > monthTax) {
         state.cash -= monthTax;
+        recordCash('Steuerrücklage', -monthTax);
         state.taxes.taxReserve += monthTax;
       }
     }
@@ -3999,6 +4024,7 @@ export function advanceMonth(state, opts = {}) {
       const fromRes = Math.min(state.taxes.taxReserve, due);
       state.taxes.taxReserve -= fromRes;
       state.cash -= due - fromRes;
+      recordCash('Steuerzahlung', fromRes - due);
       state.taxes.totalTaxesPaid += due;
       state.taxes.accruedTaxDue = 0;
       state.taxes.lastNotice = {
@@ -4032,6 +4058,7 @@ export function advanceMonth(state, opts = {}) {
     const diff = Math.abs(state.privateLife.savings) + 500;
     state.privateLife.savings = 500;
     state.cash -= diff;
+    recordCash('Privatentnahme', -diff);
     // Die Firma springt privat ein: das kostet Nerven und taucht in der Monatsprognose als Privatentnahme auf.
     state.privateLife.happiness = clamp((state.privateLife.happiness ?? 70) - 3, 0, 100);
     alerts.push(`Dein Erspartes war aufgebraucht. Die Firma hat ${diff.toLocaleString('de-DE')} € Privatentnahme übernommen. Ein Geschäftsführergehalt verhindert das.`);
@@ -4114,8 +4141,12 @@ export function advanceMonth(state, opts = {}) {
   }
 
   if (runBigCompany) {
+    const cashBeforeRewards = state.cash;
     checkMilestonesAndRaces(state);
+    recordCash('Meilensteine und Marktrennen', state.cash - cashBeforeRewards);
+    const cashBeforeRivals = state.cash;
     processV22Monthly(state, mBook || mNext);
+    recordCash('Gilde, Rivalen und Noras Steuer-Autopilot', state.cash - cashBeforeRivals);
   }
   recordSnapshot(state);
 
@@ -4186,7 +4217,7 @@ export function advanceMonth(state, opts = {}) {
   return { ok: true, gameOver: false };
 }
 
-export function advanceMonthsBatch(state, count = 3) {
+export function advanceMonthsBatch(state, count = 3, finishMonth = advanceMonth) {
   const steps = clamp(Math.round(Number(count) || 1), 1, 120);
   const isYearlyJump = steps >= 12;
   let monthsAdvanced = 0;
@@ -4198,11 +4229,11 @@ export function advanceMonthsBatch(state, count = 3) {
       stoppedForEvent = Boolean(state.pendingIllnessChoice);
       break;
     }
-    if (!isYearlyJump && (state.pendingEventModal || state.pendingInvestorModal)) {
+    if ((!isYearlyJump && (state.pendingEventModal || state.pendingInvestorModal)) || state.pendingEventModal?.id?.startsWith('fork-')) {
       stoppedForEvent = true;
       break;
     }
-    lastRes = advanceMonth(state, { suppressMinorEvents: isYearlyJump });
+    lastRes = finishMonth(state, { suppressMinorEvents: isYearlyJump });
     monthsAdvanced += 1;
     if (lastRes.gameOver || state.pendingIllnessChoice) {
       stoppedForEvent = Boolean(state.pendingIllnessChoice);
@@ -4213,7 +4244,10 @@ export function advanceMonthsBatch(state, count = 3) {
       break;
     }
     // Bei Jahres-Vorspulen nur bei echten Lebens-Meilensteinen (Schulabschluss) stoppen
-    if (isYearlyJump && state.pendingEventModal && state.lifecycle?.enabled && !state.lifecycle.hasBigCompany) {
+    if (isYearlyJump && state.pendingEventModal && (
+      state.lifecycle?.enabled && !state.lifecycle.hasBigCompany ||
+      state.pendingEventModal.id?.startsWith('fork-')
+    )) {
       stoppedForEvent = true;
       break;
     }

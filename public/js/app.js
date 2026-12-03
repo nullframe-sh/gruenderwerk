@@ -111,8 +111,6 @@ import {
   setLegacyPledgePct,
   fundLegacyProject,
   triggerCompanyExit,
-  advanceMonth,
-  advanceMonthsBatch,
   resolveWorldEvent,
   buildFounderDiploma,
   performSchoolStudy,
@@ -175,14 +173,13 @@ import { playTone, isSoundEnabled, toggleSound } from './audio.js';
 import {
   ONBOARDING_STEPS,
   initEngagement,
-  snapshotForEngagement,
-  processEngagementAfterMonth,
   markEngagementFlag,
   isOnboardingDone,
   getCharacterTicker,
   goalProgress,
   getFlowMultiplier
 } from './engagement.js';
+import { endMonth, endMonths, getMonthForecast } from './month_flow.js';
 import { describeFx } from './drama.js';
 import {
   COMPANY_PHASES,
@@ -1294,7 +1291,7 @@ function renderTopGameBar(g, m) {
   const lc = g.lifecycle;
   const isLc = Boolean(lc?.enabled);
   const hasBigCo = !isLc || Boolean(lc.hasBigCompany);
-  const netFlow = Math.round(m.netCashflow || 0);
+  const netFlow = m.monthForecast.net;
   const unreadPhone = g.smartphone?.unreadCount || 0;
   const roomSet = new Set(['tower', 'chef', 'scale', 'studio', 'lab', 'hype', 'cafe', 'impact', 'bank']);
   const lifeViews = new Set(['life-hub', 'school', 'education', 'privatelife', 'job']);
@@ -1402,13 +1399,13 @@ function renderTopGameBar(g, m) {
           <div class="tycoon-hud__treasury">
             <span class="tycoon-hud__cash" title="Verfügbares Guthaben">
               ${icon('cash', 14)}
-              <span>${plain ? 'Kasse: ' : ''}${formatCompactEUR(hasBigCo ? g.cash : g.privateLife.savings)}</span>
+              <span>${plain ? 'Kasse: ' : ''}${formatEUR(hasBigCo ? g.cash : g.privateLife.savings)}</span>
             </span>
             ${
               hasBigCo
-                ? `<span class="tycoon-hud__flow ${netFlow >= 0 ? 'is-pos' : 'is-neg'}" title="Monatlicher Netto-Cashflow">
+                ? `<span class="tycoon-hud__flow ${netFlow >= 0 ? 'is-pos' : 'is-neg'}" title="Erwartete Kassenänderung beim nächsten Monatsabschluss">
                     ${icon(netFlow >= 0 ? 'trendUp' : 'trendDown', 13)}
-                    <span>${netFlow >= 0 ? '+' : ''}${formatCompactEUR(netFlow)}/M.</span>
+                    <span>${netFlow > 0 ? '+' : ''}${formatEUR(netFlow)}/M.</span>
                   </span>`
                 : ''
             }
@@ -1662,57 +1659,17 @@ function shakeScreen() {
   setTimeout(() => document.body.classList.remove('screen-shake'), 380);
 }
 
-// Gezieltes Feedback (Anti-Slop R-19, MOTION 1): Konfetti nur bei echten Meilensteinen (Phasenaufstieg / Spielsieg).
-function applyEngagementEffects(report) {
-  if (!report) return '';
-  const parts = [];
-  if (report.cashDelta > 0) spawnFloatText(`+${formatNumber(report.cashDelta)} €`, 'gain');
-  else if (report.cashDelta < 0) {
-    spawnFloatText(`${formatNumber(report.cashDelta)} €`, 'loss');
-    if (report.cashDelta < -50000) shakeScreen();
-  }
-  report.completed.forEach((goal, i) => {
-    setTimeout(() => {
-      spawnFloatText(`Ziel erreicht: +${formatNumber(goal.reward)} €`, 'goal');
-      playTone('win');
-    }, 350 + i * 550);
-    parts.push(stripEmojis(goal.label));
-  });
-  if (report.streakReward) {
-    spawnFloatText(`${report.streak} Monate im Plus: +${formatNumber(report.streakReward)} €`, 'goal');
-    parts.push(`Serie ${report.streak}`);
-  }
-  if (report.wish) {
-    parts.push(stripEmojis(report.wish.label));
-  }
-  if (report.fearConquered) {
-    parts.push(stripEmojis(report.fearConquered.label));
-  }
-  if (report.rivalOvertake) {
-    parts.push('Rivale überholt');
-  }
-  if (report.rivalOvertaken) {
-    parts.push('Rivale zieht vorbei');
-  }
-  if (report.phaseUp) {
-    spawnFloatText(`Neue Unternehmensphase: ${stripEmojis(report.phaseUp.name)}`, 'goal');
-    spawnConfetti();
-    playTone('win');
-    parts.push(`Phase ${stripEmojis(report.phaseUp.name)}`);
-  }
-  if (report.victory) {
+function applyMonthMilestones(reports) {
+  const victory = reports.find((report) => report?.victory)?.victory;
+  if (victory) {
     ui.dynasty.legacyPoints = (ui.dynasty.legacyPoints || 0) + 50;
     saveDynasty(ui.dynasty);
-    spawnFloatText(`Spielziel erreicht: ${stripEmojis(report.victory.name)} (+50 Vermächtnis)`, 'goal');
+    showToast(`Spielziel erreicht. ${stripEmojis(victory.name)} bringt 50 Vermächtnispunkte.`);
+  }
+  if (victory || reports.some((report) => report?.phaseUp)) {
     spawnConfetti();
     playTone('win');
-    parts.push(`Sieg: ${stripEmojis(report.victory.name)}`);
   }
-  if (report.drama) setTimeout(() => playTone(report.drama === 'crisis' || report.drama === 'rival' ? 'warn' : 'action'), 350);
-  report.onboarding.forEach((s) => {
-    parts.push(stripEmojis(s.label));
-  });
-  return parts.length ? ` · ${parts.join(' · ')}` : '';
 }
 
 // Vorschau: zeigt vor der Entscheidung sachlich, was eine Option bewirkt
@@ -1863,6 +1820,7 @@ function renderTowerOverview(g, m) {
   const labels = getSectorLabels(g.ideaId);
   const cyc = getMarketCycle(g);
   const legalBadge = formatLegalFormBadge(g);
+  const forecast = m.monthForecast;
 
   return `
     <div class="play-shell">
@@ -1885,13 +1843,23 @@ function renderTowerOverview(g, m) {
 
             <div class="ledger-row">
               <span class="ledger-row__lbl">${icon('trendUp', 14)}<span>${g.isRealEstateStartup ? 'Miet- &amp; Verwaltungserlös' : 'Einnahmen / Mon.'}</span></span>
-              <span class="ledger-row__val txt-good">+${formatEUR(m.revenue + m.totalRentalIncome)}</span>
+              <span class="ledger-row__val txt-good">+${formatEUR(forecast.inflow)}</span>
             </div>
 
             <button type="button" class="ledger-row" data-action="open-view" data-view="costs" title="Monatsausgaben einzeln aufschlüsseln und anpassen">
               <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Ausgaben / Mon. (Details)</span></span>
-              <span class="ledger-row__val txt-bad">-${formatEUR(m.totalCashOutflow)}</span>
+              <span class="ledger-row__val txt-bad">-${formatEUR(forecast.outflow)}</span>
             </button>
+
+            <div class="ledger-row">
+              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Kassenprognose</span></span>
+              <span class="ledger-row__val ${forecast.net >= 0 ? 'txt-good' : 'txt-bad'}">${forecast.net > 0 ? '+' : ''}${formatEUR(forecast.net)}</span>
+            </div>
+
+            ${g.monthReport?.hasCompany ? `<button type="button" class="ledger-row" data-action="open-modal" data-modal="month-report">
+              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Letzter Monatsbericht</span></span>
+              <span class="ledger-row__val">Monat ${g.monthReport.lastMonth}</span>
+            </button>` : ''}
 
             ${
               g.isRealEstateStartup
@@ -3340,7 +3308,7 @@ function renderApAndCostRdPanel(g, m) {
 // ==================== 7C. INTERAKTIVES MONATSKOSTEN- & EFFIZIENZ-COCKPIT ====================
 function renderCostsView(g, m) {
   const cb = m.costBreakdown;
-  const totalInflow = m.revenue + m.totalRentalIncome + (g.career.vcFundActive ? 12000 : 0);
+  const forecast = m.monthForecast;
   const totalOut = Math.max(1, cb.totalCashOutflow);
   const pct = (v) => +((v / totalOut) * 100).toFixed(1);
 
@@ -3359,7 +3327,7 @@ function renderCostsView(g, m) {
           <div>
             <h2 class="u-m-0">${icon('ledger', 20)} Monatskosten-Aufschlüsselung &amp; Direkt-Steuerung</h2>
             <span class="u-text-sm txt-muted">
-              Einnahmen <strong class="txt-good">+${formatEUR(totalInflow)}</strong> − Gesamtabfluss <strong class="txt-bad">-${formatEUR(cb.totalCashOutflow)}</strong> = Netto-Ergebnis <strong class="${m.netCashflow >= 0 ? 'txt-good' : 'txt-bad'}">${m.netCashflow >= 0 ? '+' : ''}${formatEUR(m.netCashflow)}/Mon.</strong>
+              Erwartete Zuflüsse <strong class="txt-good">+${formatEUR(forecast.inflow)}</strong>, Abflüsse <strong class="txt-bad">-${formatEUR(forecast.outflow)}</strong>, Kassenänderung <strong class="${forecast.net >= 0 ? 'txt-good' : 'txt-bad'}">${forecast.net > 0 ? '+' : ''}${formatEUR(forecast.net)}</strong>
             </span>
           </div>
           <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>Zentrale</span></button>
@@ -4152,6 +4120,59 @@ function renderGameOverScreen() {
 }
 
 // ==================== 10. MODALS (INKL. NOVA-DELEGATION, KÜNDIGUNGS-DIALOG & PERSONALAKTE!) ====================
+function renderMonthReport(report) {
+  const period = report.firstMonth === report.lastMonth
+    ? `Monat ${report.lastMonth}`
+    : `Monate ${report.firstMonth} bis ${report.lastMonth}`;
+  const signedMoney = (value) => `${value > 0 ? '+' : ''}${formatEUR(value)}`;
+  const entries = [...report.entries].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+  const renderEntry = (label, amount) => `<div class="month-report__line">
+    <dt>${esc(label)}</dt><dd class="${amount < 0 ? 'txt-bad' : 'txt-good'}">${signedMoney(amount)}</dd>
+  </div>`;
+  const savingsDelta = report.savingsAfter - report.savingsBefore;
+  const companyResult = `
+    <dl class="month-report__summary">
+      <div><dt>Kasse vorher</dt><dd>${formatEUR(report.cashBefore)}</dd></div>
+      <div><dt>Kasse nachher</dt><dd>${formatEUR(report.cashAfter)}</dd></div>
+      <div><dt>Kassenänderung</dt><dd class="${report.cashDelta < 0 ? 'txt-bad' : 'txt-good'}">${signedMoney(report.cashDelta)}</dd></div>
+    </dl>
+    <p class="month-report__comparison">
+      Erwartet: ${signedMoney(report.forecast)}. Abweichung: ${signedMoney(report.cashDelta - report.forecast)}.
+    </p>
+    <p class="month-report__comparison">
+      Kundschaft: ${formatNumber(report.customersBefore)} vorher, ${formatNumber(report.customersAfter)} nachher.
+      Im laufenden Betrieb: ${formatNumber(report.customersGained)} gewonnen, ${formatNumber(report.customersLost)} verloren.
+    </p>
+    ${entries.length ? `<h3 class="modal-section-lbl">Größte Buchungen</h3>
+      <dl class="month-report__book">${entries.slice(0, 3).map(({ label, amount }) => renderEntry(label, amount)).join('')}</dl>` : ''}
+    ${entries.length > 3 ? `<details class="month-report__details"><summary>Weitere Buchungen</summary>
+      <dl class="month-report__book">${entries.slice(3).map(({ label, amount }) => renderEntry(label, amount)).join('')}</dl>
+    </details>` : ''}
+    ${report.cashDelta < 0 ? '<p class="month-report__comparison">Prüfe vor der nächsten größeren Ausgabe die Kassenprognose im Hauptbuch.</p>' : ''}
+  `;
+  return `<dialog class="modal-box modal-box--sm month-report" id="month-report" aria-labelledby="month-report-title">
+    <header class="modal-head"><h2 id="month-report-title">Monatsbericht · ${period}</h2></header>
+    ${report.hasCompany ? companyResult : `
+      <dl class="month-report__summary">
+        <div><dt>Erspartes vorher</dt><dd>${formatEUR(report.savingsBefore)}</dd></div>
+        <div><dt>Erspartes nachher</dt><dd>${formatEUR(report.savingsAfter)}</dd></div>
+        <div><dt>Veränderung</dt><dd class="${savingsDelta < 0 ? 'txt-bad' : 'txt-good'}">${signedMoney(savingsDelta)}</dd></div>
+      </dl>`}
+    <footer class="month-report__footer">
+      <button type="button" class="btn btn--primary" data-action="close-month-report" autofocus>Weiter</button>
+    </footer>
+  </dialog>`;
+}
+
+function closeMonthReport() {
+  const report = document.getElementById('month-report');
+  if (!report?.open) return;
+  report.close();
+  ui.modal = null;
+  render();
+  (document.querySelector('.overlay-backdrop button') ?? document.querySelector('.hud-end-month-btn'))?.focus();
+}
+
 function renderOverlays() {
   const g = ui.game;
 
@@ -4176,6 +4197,10 @@ function renderOverlays() {
         </div>
       </div>
     `;
+  }
+
+  if (ui.screen === 'play' && ui.modal === 'month-report' && g?.monthReport) {
+    return renderMonthReport(g.monthReport);
   }
 
   // 0) ASSISTENTIN NOVA DELEGATIONS- & BERATUNGS-MODAL
@@ -5283,6 +5308,7 @@ function renderInner(root) {
   else if (ui.screen === 'play' && ui.game) {
     initEngagement(ui.game);
     const m = computeMetrics(ui.game);
+    m.monthForecast = getMonthForecast(ui.game, m);
     playMetrics = m;
     if (ui.game.view === 'world3d') ui.game.view = ui.game.lifecycle?.enabled && !ui.game.lifecycle.hasBigCompany ? 'life-hub' : 'tower';
     if (ui.game.view === 'life-hub' && ui.game.lifecycle?.enabled) html = renderLifeHubView(ui.game, m, renderTopGameBar);
@@ -5321,6 +5347,7 @@ function renderInner(root) {
 
   fitHud();
   bindDynamicInputs();
+  root.querySelector('#month-report')?.showModal();
 }
 
 // The tab count (4 to 6) and label lengths change during play, so measure instead of guessing a breakpoint.
@@ -6866,9 +6893,7 @@ document.addEventListener('click', async (e) => {
     case 'fast-forward':
       if (ui.game) {
         const months = Number(el.dataset.months || 3);
-        const engBefore = snapshotForEngagement(ui.game);
-        const res = advanceMonthsBatch(ui.game, months);
-        const engReport = processEngagementAfterMonth(ui.game, engBefore);
+        const res = endMonths(ui.game, months);
         saveGame();
         if (res.gameOver) {
           playTone('warn');
@@ -6877,16 +6902,8 @@ document.addEventListener('click', async (e) => {
           await submitScoreOnce();
         } else {
           playTone('month');
-          const engTxt = applyEngagementEffects(engReport);
-          const yrsLabel = res.monthsAdvanced >= 12 && res.monthsAdvanced % 12 === 0
-            ? `+${res.monthsAdvanced / 12} ${res.monthsAdvanced === 12 ? 'Jahr' : 'Jahre'}`
-            : `+${res.monthsAdvanced} Mon.`;
-          const ageTxt = ` · 🎂 ${getFounderAgeYears(ui.game)} J.${engTxt}`;
-          showToast(
-            res.stoppedForEvent
-              ? `⏩ ${yrsLabel} (gestoppt für wichtiges Ereignis!)${ageTxt}`
-              : `⏩ ${yrsLabel} vorgespult (Monat ${ui.game.month}${ageTxt})!`
-          );
+          applyMonthMilestones(res.engagements);
+          if (res.report) ui.modal = 'month-report';
         }
         render();
       }
@@ -6982,9 +6999,8 @@ document.addEventListener('click', async (e) => {
     case 'end-month':
       if (ui.game) {
         // Aktuelle Seite bleibt erhalten, damit man auf jeder Ansicht nahtlos den Monat abschließen kann!
-        const engBefore = snapshotForEngagement(ui.game);
-        const res = advanceMonth(ui.game);
-        const engReport = processEngagementAfterMonth(ui.game, engBefore);
+        if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) break;
+        const res = endMonth(ui.game);
         saveGame();
         if (res.gameOver) {
           playTone('warn');
@@ -6993,9 +7009,8 @@ document.addEventListener('click', async (e) => {
           await submitScoreOnce();
         } else {
           playTone('month', ui.game.engagement?.streak || 0);
-          const ageTxt = ui.game.lifecycle?.enabled ? ` · 🎂 ${formatAgeLabel(ui.game.lifecycle.ageMonths)}` : '';
-          const engTxt = applyEngagementEffects(engReport);
-          showToast(`🗓️ Monat ${ui.game.month} gestartet${ageTxt}${engTxt}!`);
+          applyMonthMilestones([res.engagement]);
+          ui.modal = 'month-report';
         }
         render();
       }
@@ -7931,6 +7946,9 @@ document.addEventListener('click', async (e) => {
       ui.modal = null;
       render();
       break;
+    case 'close-month-report':
+      closeMonthReport();
+      break;
     case 'toggle-sound':
       toggleSound();
       render();
@@ -7963,6 +7981,11 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (document.getElementById('month-report')?.open) {
+      e.preventDefault();
+      closeMonthReport();
+      return;
+    }
     ui.hudMenuOpen = false;
     ui.speedMenuOpen = false;
     ui.showNovaModal = false;
@@ -7987,6 +8010,7 @@ render();
 
 // ==================== TASTATUR-SHORTCUTS (FLOW) ====================
 document.addEventListener('keydown', (e) => {
+  if (document.getElementById('month-report')?.open) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (['1', '2', '3', '4', '5'].includes(e.key) && ui.screen === 'play' && ui.game && !ui.modal && !ui.game.pendingEventModal) {

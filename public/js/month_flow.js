@@ -1,0 +1,122 @@
+import { advanceMonth, advanceMonthsBatch, computeMetrics, getOperatingCashEntries } from './engine.js';
+import { processEngagementAfterMonth, snapshotForEngagement } from './engagement.js';
+import { computeCraftMonthly } from './bitlife_pack.js';
+import { getSectorOpsMonthlyCash } from './expansions.js';
+import { getGlobalEmpireMonthlyCash } from './global_empire.js';
+import { getMasterplanMonthlyCash } from './masterplan.js';
+import { getProgressionMonthlyCash } from './progression.js';
+import { getV22MonthlyCash } from './v22_onboarding_rivals.js';
+import { formatEUR, formatNumber } from './prng.js';
+
+function sumEntries(entries) {
+  return entries.reduce((sum, entry) => sum + entry.amount, 0);
+}
+
+export function getMonthForecast(state, metrics = computeMetrics(state)) {
+  if (state.lifecycle?.enabled && !state.lifecycle.hasBigCompany) {
+    return { inflow: 0, outflow: 0, net: 0, entries: [] };
+  }
+  const m = metrics;
+  const operating = getOperatingCashEntries(state, m);
+  const renovation = state.realEstate.propProjects.reduce(
+    (cost, project) => cost + (project.status === 'building' ? project.renovationMonthly : 0), 0
+  );
+  const emigration = state.bitlife?.emigration;
+  const exitDebt = emigration?.exitTaxDebt || 0;
+  const exitTax = Math.min(exitDebt, emigration?.exitTaxMonthly || Math.ceil(exitDebt / 84));
+  const cashBeforeTax = state.cash + sumEntries(operating) - renovation - exitTax;
+  const tax = state.taxes;
+  const reserve = tax.autoReserve && cashBeforeTax > m.estimatedMonthlyTax ? m.estimatedMonthlyTax : 0;
+  const quarterDue = state.month % 3 === 0
+    ? Math.max(0, tax.accruedTaxDue + m.estimatedMonthlyTax - tax.taxReserve - reserve)
+    : 0;
+  const entries = [
+    ...operating,
+    { label: 'Steuerrücklage', amount: -reserve },
+    { label: 'Steuerzahlung', amount: -quarterDue },
+    { label: 'Privatentnahme', amount: -m.privateTopUp },
+    { label: 'Sanierungsrate', amount: -renovation },
+    { label: 'Wegzugssteuer', amount: -exitTax },
+    { label: 'Gilde und Noras Steuer-Autopilot', amount: getV22MonthlyCash(state, m).total },
+    { label: 'Vorteile und Synergien', amount: getProgressionMonthlyCash(state).total },
+    { label: 'Branchenbetrieb', amount: getSectorOpsMonthlyCash(state).total },
+    { label: 'Versicherung, Bonität und Tochterfirmen', amount: getMasterplanMonthlyCash(state).total },
+    { label: 'Internationale Beteiligungen und Mieten', amount: getGlobalEmpireMonthlyCash(state).total },
+    { label: 'Lokaler Betrieb', amount: computeCraftMonthly(state) }
+  ].filter((entry) => entry.amount !== 0);
+  const inflow = sumEntries(entries.filter((entry) => entry.amount > 0));
+  const outflow = -sumEntries(entries.filter((entry) => entry.amount < 0));
+  return { inflow, outflow, net: inflow - outflow, entries };
+}
+
+export function endMonth(state, options) {
+  if (state.gameOver) return { ok: false, gameOver: true };
+  const before = snapshotForEngagement(state);
+  const savingsBefore = state.privateLife.savings;
+  const forecast = getMonthForecast(state);
+  const hadCompany = !state.lifecycle?.enabled || state.lifecycle.hasBigCompany;
+  const ledger = { entries: [], customersGained: 0, customersLost: 0 };
+  const result = advanceMonth(state, { ...options, ledger });
+  const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries);
+  const cashDelta = state.cash - before.cash;
+  const unlisted = cashDelta - sumEntries(ledger.entries);
+  if (Math.abs(unlisted) >= 0.01) ledger.entries.push({ label: 'Weitere Buchungen', amount: unlisted });
+  if (engagement) {
+    engagement.cashDelta = Math.round(cashDelta);
+    state.engagement.lastCashDelta = engagement.cashDelta;
+  }
+  const report = {
+    firstMonth: before.month,
+    lastMonth: before.month,
+    hasCompany: hadCompany,
+    cashBefore: before.cash,
+    cashAfter: state.cash,
+    cashDelta,
+    forecast: forecast.net,
+    customersBefore: before.customers,
+    customersAfter: state.customers,
+    savingsBefore,
+    savingsAfter: state.privateLife.savings,
+    ...ledger
+  };
+  state.monthReport = report;
+  if (hadCompany && !result.gameOver) {
+    state.tickerText = `Monat ${state.month} · ${formatNumber(state.customers)} Kunden · Firmenkasse ${formatEUR(state.cash)}`;
+  }
+  return { ...result, engagement, report };
+}
+
+export function endMonths(state, count) {
+  const reports = [];
+  const engagements = [];
+  const result = advanceMonthsBatch(state, count, (game, options) => {
+    const month = endMonth(game, options);
+    if (month.report) reports.push(month.report);
+    if (month.engagement) engagements.push(month.engagement);
+    return month;
+  });
+  if (reports.length > 1) {
+    const first = reports[0];
+    const last = reports.at(-1);
+    const totals = new Map();
+    for (const { entries } of reports) {
+      for (const { label, amount } of entries) {
+        totals.set(label, (totals.get(label) || 0) + amount);
+      }
+    }
+    state.monthReport = {
+      ...last,
+      firstMonth: first.firstMonth,
+      hasCompany: reports.some((report) => report.hasCompany),
+      cashBefore: first.cashBefore,
+      cashDelta: last.cashAfter - first.cashBefore,
+      forecast: reports.reduce((sum, report) => sum + report.forecast, 0),
+      customersBefore: first.customersBefore,
+      savingsBefore: first.savingsBefore,
+      customersGained: reports.reduce((sum, report) => sum + report.customersGained, 0),
+      customersLost: reports.reduce((sum, report) => sum + report.customersLost, 0),
+      entries: [...totals].map(([label, amount]) => ({ label, amount })).filter((entry) => entry.amount !== 0)
+    };
+  }
+  return { ...result, engagements, report: reports.length ? state.monthReport : null };
+}

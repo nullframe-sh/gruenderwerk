@@ -363,6 +363,91 @@ input:disabled,
   color: var(--gw-ink-3);
 }
 
+.month-report {
+  width: min(calc(100% - 24px), 560px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+}
+
+.month-report::backdrop {
+  background: color-mix(in srgb, var(--gw-hud) 72%, transparent);
+}
+
+.month-report dl {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-report__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: var(--gw-space-2);
+}
+
+.month-report__summary > div {
+  padding: var(--gw-space-3);
+  background: var(--gw-surface-sunk);
+  border-radius: var(--gw-radius-sm);
+}
+
+.month-report__summary dt,
+.month-report__comparison {
+  color: var(--gw-ink-2);
+  font-size: var(--gw-text-sm);
+}
+
+.month-report__summary dd {
+  margin: 0;
+  font-weight: 800;
+}
+
+.month-report__comparison { margin: var(--gw-space-3) 0 0; }
+
+.month-report__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--gw-space-2);
+  padding: var(--gw-space-2) 0;
+  border-bottom: 1px solid var(--gw-line);
+  font-size: var(--gw-text-sm);
+}
+
+.month-report__line dd { margin: 0; font-weight: 700; }
+
+.month-report__details summary {
+  display: list-item;
+  min-height: 44px;
+  padding-block: 12px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.month-report__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--gw-space-4);
+}
+
+.month-report__footer .btn { min-height: 44px; }
+
+@media (max-width: 460px) {
+  .month-report__summary {
+    display: block;
+    background: var(--gw-surface-sunk);
+    border-radius: var(--gw-radius-sm);
+  }
+
+  .month-report__summary > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gw-space-2);
+    background: transparent;
+  }
+
+  .month-report__summary > div + div { border-top: 1px solid var(--gw-line); }
+}
+
 .term-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));

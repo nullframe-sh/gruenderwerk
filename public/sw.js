@@ -27,6 +27,7 @@ const CORE_ASSETS = [
   './js/audio.js',
   './js/prng.js',
   './js/engagement.js',
+  './js/month_flow.js',
   './js/drama.js',
   './js/progression.js',
   './js/dynasty.js',

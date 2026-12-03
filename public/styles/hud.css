@@ -715,13 +715,59 @@ button.ledger-row:hover {
 }
 
 @media (max-width: 640px) {
-  .tycoon-hud__meta,
+  .play-shell {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .tycoon-hud,
+  .tycoon-hud.is-stacked {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .tycoon-hud__brand { grid-column: 1; }
+  .tycoon-hud__treasury { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; }
+
+  .tycoon-hud .tycoon-hud__worlds {
+    position: fixed;
+    inset: auto 0 0;
+    order: 0;
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: 100vw;
+    overflow-x: auto;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    background: var(--gw-hud);
+    border-radius: 0;
+  }
+
+  .tycoon-hud__controls {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hud-ap-box { padding-inline: 5px; }
+  .hud-ap-box svg,
+  .hud-end-month-btn > svg,
   .hud-tool-lbl {
     display: none;
   }
+
+  .hud-end-month-btn { padding-inline: 9px; }
+  .hud-tool-btn { min-width: 44px; }
+  .hud-popover--speed { left: 0; right: auto; }
+  .hud-popover { max-width: calc(100vw - 24px); }
+  .hud-menu-item { min-height: 44px; }
+
   .hud-world-btn,
+  .tycoon-hud__avatar-btn,
   .hud-tool-btn,
   .hud-end-month-btn {
     min-height: 44px;
   }
+
+  .tycoon-hud__avatar-btn { width: 44px; }
+  .hud-world-btn { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
 }

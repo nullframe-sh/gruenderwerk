@@ -136,10 +136,16 @@ export function snapshotForEngagement(state) {
 }
 
 /** Nach advanceMonth aufrufen. Liefert einen Bericht für die UI-Effekte. */
-export function processEngagementAfterMonth(state, before) {
+export function processEngagementAfterMonth(state, before, entries) {
   const e = ensureEngagement(state);
   const report = { cashDelta: 0, customersDelta: 0, completed: [], expired: [], streak: 0, streakReward: 0, onboarding: [] };
   if (!before) return report;
+  let accountedCash = state.cash;
+  const recordCash = (label) => {
+    const amount = state.cash - accountedCash;
+    if (entries && amount) entries.push({ label, amount });
+    accountedCash = state.cash;
+  };
   report.cashDelta = Math.round((state.cash || 0) - before.cash);
   report.customersDelta = (state.customers || 0) - before.customers;
   e.lastCashDelta = report.cashDelta;
@@ -173,16 +179,27 @@ export function processEngagementAfterMonth(state, before) {
   }
   e.goals = remaining;
   fillGoals(state);
+  recordCash('Monatsziele und Plus-Serie');
   processProgressionAfterMonth(state, report);
+  recordCash('Vorteile und Synergien');
   processSectorOpsMonth(state, report);
+  recordCash('Branchenbetrieb');
   processMarketCycleAndFlash(state);
+  recordCash('Marktgeschehen');
   processMasterplanMonth(state, report);
+  recordCash('Versicherung, Bonität und Tochterfirmen');
   processPrivateDeepMonth(state, report);
+  recordCash('Privatleben');
   processGlobalEmpireMonth(state, report);
+  recordCash('Internationale Beteiligungen und Mieten');
   processTaxOfficeMonth(state);
+  recordCash('Finanzamt');
   processBitlifeMonth(state);
+  recordCash('Lokaler Betrieb');
   maybeTriggerSeasonEvent(state, report);
+  recordCash('Saisonereignis');
   processDramaAfterMonth(state, report);
+  recordCash('Wünsche, Ängste und Ereignisse');
 
   if (!e.victoryAchieved && e.victoryGoal && e.victoryGoal !== 'sandbox') {
     const v = evaluateVictoryGoal(state);
@@ -193,6 +210,7 @@ export function processEngagementAfterMonth(state, before) {
   }
   const step = markEngagementFlag(state, 'month');
   if (step) report.onboarding.push(step);
+  recordCash('Einführungsprämie');
   return report;
 }
 
