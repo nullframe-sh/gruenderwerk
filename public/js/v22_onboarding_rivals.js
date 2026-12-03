@@ -536,28 +536,30 @@ export function contributeGuildProject(g) {
   };
 }
 
+/** Gilden-Bonus und Nora-Steuer-Autopilot des nächsten Monatsabschlusses, ohne Nebenwirkung (für die Monatsprognose). */
+export function getV22MonthlyCash(g, m) {
+  const empty = { guild: 0, noraTax: 0, total: 0 };
+  const v = g?.v22;
+  if (!v || !m) return empty;
+  const gb = getGuildBonuses(g);
+  let guild = 0;
+  if (gb.def) {
+    const rev = Math.max(0, m.revenue || m.totalRevenue || 0);
+    const fixed = Math.max(0, m.fixedOverhead || m.fixedCosts || 0);
+    guild = Math.max(0, Math.round(rev * gb.incomeBonus + fixed * gb.costReduction));
+  }
+  const noraTax = v.noraTaxAutopilot && (m.netCashflow || 0) > 0 ? Math.min(2500, Math.round(m.netCashflow * 0.03)) : 0;
+  return { guild, noraTax, total: guild + noraTax };
+}
+
 export function processV22Monthly(g, m) {
   const v = ensureV22State(g);
   if (!v) return;
 
-  // 1) Gilden-Boni anwenden (monatlicher Bonus-Cashflow)
+  // 1) Gilden-Bonus und 2) Nora-Steuer-Autopilot: berechnet mit dem Stand zu Monatsbeginn
   const gb = getGuildBonuses(g);
-  if (gb.def && m) {
-    const rev = Math.max(0, m.revenue || m.totalRevenue || 0);
-    const fixed = Math.max(0, m.fixedCosts || 0);
-    const bonusCash = Math.round(rev * gb.incomeBonus + fixed * gb.costReduction);
-    if (bonusCash > 0) {
-      g.cash = Math.round((g.cash || 0) + bonusCash);
-    }
-  }
-
-  // 2) Nora-Steuer-Autopilot: kleine monatliche Steuer- & Rücklagen-Optimierung
-  if (v.noraTaxAutopilot && m && (m.netCashflow || 0) > 0) {
-    const saved = Math.min(2500, Math.round(m.netCashflow * 0.03));
-    if (saved > 0) {
-      g.cash = Math.round((g.cash || 0) + saved);
-    }
-  }
+  const planned = getV22MonthlyCash(g, m);
+  if (planned.total > 0) g.cash = Math.round((g.cash || 0) + planned.total);
 
   // 3) Rivalen regenerieren leicht & starten gelegentlich Gegenangriffe (ab Monat 4)
   for (const r of v.rivals.list) {

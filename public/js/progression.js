@@ -141,32 +141,27 @@ export const SYNERGIES = [
     id: 'syn_auto', icon: '⚡', name: 'Automatisierungs-Boost', reqText: '2× Tech',
     match: (c) => (c.tech || 0) >= 2,
     effectText: '+1.500 € Effizienz/Mon. & +1 Wissen (alle 2 Mon.)',
+    cash: (s) => (hasBigCo(s) ? 1500 : 200),
     apply: (s) => {
       if (s.month % 2 === 0) s.knowledge = (s.knowledge || 0) + 1;
-      const bonus = hasBigCo(s) ? 1500 : 200;
-      s.cash += bonus;
-      return bonus;
+      return 0;
     }
   },
   {
     id: 'syn_compound', icon: '💎', name: 'Zinseszins-Effekt', reqText: '2× Finanzen',
     match: (c) => (c.finance || 0) >= 2,
     effectText: '+1,5 % Zinsertrag auf Guthaben (max. 8.000 €/Mon.)',
-    apply: (s) => {
-      const bonus = s.cash > 0 ? Math.min(8000, Math.round(s.cash * 0.015)) : 0;
-      s.cash += bonus;
-      return bonus;
-    }
+    cash: (s) => (s.cash > 0 ? Math.min(8000, Math.round(s.cash * 0.015)) : 0),
+    apply: () => 0
   },
   {
     id: 'syn_dreamteam', icon: '🌟', name: 'Dream-Team', reqText: '2× Team',
     match: (c) => (c.team || 0) >= 2,
     effectText: '+4 Moral für alle & +1.000 € Produktivität/Mon.',
+    cash: (s) => (hasBigCo(s) ? 1000 : 150),
     apply: (s) => {
       (s.employees || []).forEach((emp) => { emp.morale = Math.min(100, (emp.morale || 70) + 4); });
-      const bonus = hasBigCo(s) ? 1000 : 150;
-      s.cash += bonus;
-      return bonus;
+      return 0;
     }
   },
   {
@@ -183,22 +178,20 @@ export const SYNERGIES = [
     id: 'syn_growth_hack', icon: '🚀', name: 'Growth-Hacking', reqText: 'Marketing + Tech',
     match: (c) => (c.marketing || 0) >= 1 && (c.tech || 0) >= 1,
     effectText: '+6 Interessenten & +2.000 €/Mon.',
+    cash: (s) => (hasBigCo(s) ? 2000 : 250),
     apply: (s) => {
       s.demandFunnel = (s.demandFunnel || 0) + 6;
-      const bonus = hasBigCo(s) ? 2000 : 250;
-      s.cash += bonus;
-      return bonus;
+      return 0;
     }
   },
   {
     id: 'syn_equity', icon: '📈', name: 'Beteiligungs-Kultur', reqText: 'Finanzen + Team',
     match: (c) => (c.finance || 0) >= 1 && (c.team || 0) >= 1,
     effectText: '+2.500 € Bonus & +2 Team-Moral/Mon.',
+    cash: (s) => (hasBigCo(s) ? 2500 : 300),
     apply: (s) => {
       (s.employees || []).forEach((emp) => { emp.morale = Math.min(100, (emp.morale || 70) + 2); });
-      const bonus = hasBigCo(s) ? 2500 : 300;
-      s.cash += bonus;
-      return bonus;
+      return 0;
     }
   },
   {
@@ -263,21 +256,32 @@ export function buyPerkWithFame(state, perkId) {
   return { ok: true, perk: def, newSynergy };
 }
 
+const PERK_MONTHLY_CASH = { code_forge: 800, rd_lab: 1800, cost_fox: 1000, cashflow_engine: 1800, smart_ops: 1400 };
+
+/** Geld, das Perks und Synergien im nächsten Monatsabschluss buchen. Ohne Nebenwirkung, damit die Monatsprognose es zeigen kann. */
+export function getProgressionMonthlyCash(state) {
+  const e = state.engagement;
+  if (!e || !Array.isArray(e.perks) || !e.perks.length) return { perkCash: 0, synergyCash: 0, total: 0 };
+  const scale = hasBigCo(state) ? 1 : 0.15;
+  let perkCash = 0;
+  for (const id of e.perks) {
+    if (PERK_MONTHLY_CASH[id]) perkCash += Math.round(PERK_MONTHLY_CASH[id] * scale);
+    else if (id === 'capital_pro' && state.cash > 0) perkCash += Math.min(5000, Math.round(state.cash * 0.01));
+  }
+  const synergyCash = getActiveSynergies(state).reduce((s, syn) => s + (syn.cash ? syn.cash(state) : 0), 0);
+  return { perkCash, synergyCash, total: perkCash + synergyCash };
+}
+
 function applyMonthlyPerksAndSynergies(state, report) {
   const e = ensureProgression(state);
   if (!e || !e.perks.length) return;
-  let bonusCash = 0;
+  const planned = getProgressionMonthlyCash(state);
   const big = hasBigCo(state);
-  const scale = big ? 1 : 0.15;
 
   for (const id of e.perks) {
     if (id === 'social_boost') { state.hype = Math.min(100, (state.hype || 0) + 2); state.demandFunnel = (state.demandFunnel || 0) + 4; }
     else if (id === 'campaign_pro' && big && state.customers > 0) state.customers += Math.max(1, Math.round(state.customers * 0.03));
-    else if (id === 'code_forge') { if (state.month % 3 === 0) state.knowledge = (state.knowledge || 0) + 1; bonusCash += Math.round(800 * scale); }
-    else if (id === 'rd_lab') bonusCash += Math.round(1800 * scale);
-    else if (id === 'cost_fox') bonusCash += Math.round(1000 * scale);
-    else if (id === 'cashflow_engine') bonusCash += Math.round(1800 * scale);
-    else if (id === 'capital_pro' && state.cash > 0) bonusCash += Math.min(5000, Math.round(state.cash * 0.01));
+    else if (id === 'code_forge') { if (state.month % 3 === 0) state.knowledge = (state.knowledge || 0) + 1; }
     else if (id === 'talent_magnet') (state.employees || []).forEach((emp) => { emp.morale = Math.min(100, (emp.morale || 70) + 3); });
     else if (id === 'team_rituals') {
       (state.employees || []).forEach((emp) => { emp.morale = Math.min(100, (emp.morale || 70) + 2); });
@@ -288,15 +292,13 @@ function applyMonthlyPerksAndSynergies(state, report) {
       e.fame = (e.fame || 0) + 2;
     }
     else if (id === 'brand_story') { state.hype = Math.min(100, (state.hype || 0) + 2); e.fame = (e.fame || 0) + 2; }
-    else if (id === 'smart_ops') bonusCash += Math.round(1400 * scale);
   }
-  state.cash += bonusCash;
 
   const activeSyns = getActiveSynergies(state);
-  let synCash = 0;
-  for (const syn of activeSyns) synCash += syn.apply(state) || 0;
+  for (const syn of activeSyns) syn.apply(state);
+  state.cash += planned.total;
 
-  report.perkCash = bonusCash + synCash;
+  report.perkCash = planned.total;
   report.synergyCount = activeSyns.length;
   if (report.perkCash > 0 && e.lastReview) {
     e.lastReview.notes.push(`Perks & ${activeSyns.length} Synergie(n): +${report.perkCash.toLocaleString('de-DE')} €`);

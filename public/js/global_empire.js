@@ -477,41 +477,44 @@ export function performFamilyInteraction(state, action, dyn = null) {
 }
 
 // ==================== MONATLICHE SIMULATION ====================
-export function processGlobalEmpireMonth(state, report) {
-  const ge = ensureGlobalEmpire(state);
-  if (!ge) return;
+/** Firmen-Einnahmen des Weltreichs im nächsten Monatsabschluss, ohne Nebenwirkung (für die Monatsprognose). */
+export function getGlobalEmpireMonthlyCash(state) {
+  const ge = state.globalEmpire ? ensureGlobalEmpire(state) : null;
+  if (!ge) return { rent: 0, privateRent: 0, dividends: 0, mega: 0, total: 0 };
   const mult = ge.mergeMultiplier || 1;
-
-  // 1) Weltweite Immobilien: Miete & sanfte Wertsteigerung
   let compRent = 0;
-  let privRent = 0;
+  let privateRent = 0;
   for (const p of ge.worldProps) {
-    p.value = Math.round(p.value * 1.004);
     if (p.rented && p.monthlyRent > 0) {
-      if (p.owner === 'private') privRent += p.monthlyRent;
+      if (p.owner === 'private') privateRent += p.monthlyRent;
       else compRent += p.monthlyRent;
     }
   }
-  state.cash += Math.round(compRent * mult);
-  state.privateLife.savings += privRent;
-
-  // 2) Dividenden aus Firmen-Beteiligungen & Übernahmen
-  let divTotal = 0;
+  const rent = Math.round(compRent * mult);
+  let dividends = 0;
   for (const tc of TARGET_COMPANIES) {
     const rec = ge.investments[tc.id];
     if (!rec || rec.stakePct <= 0) continue;
     const share = rec.merged ? 1.35 : (rec.stakePct / 100);
-    divTotal += Math.round(tc.baseProfit * share * mult);
+    dividends += Math.round(tc.baseProfit * share * mult);
   }
-  state.cash += divTotal;
-
-  // 3) Mega-Projekte (Skalierung bis in die Billiarden!)
-  let megaTotal = 0;
+  let mega = 0;
   for (const id of ge.megaProjects) {
     const mp = MEGA_PROJECTS.find((m) => m.id === id);
-    if (mp) megaTotal += Math.round(mp.monthlyIncome * mult);
+    if (mp) mega += Math.round(mp.monthlyIncome * mult);
   }
-  state.cash += megaTotal;
+  return { rent, privateRent, dividends, mega, total: rent + dividends + mega };
+}
 
-  if (report) report.globalCash = Math.round(compRent * mult) + divTotal + megaTotal;
+export function processGlobalEmpireMonth(state, report) {
+  const ge = ensureGlobalEmpire(state);
+  if (!ge) return;
+  const planned = getGlobalEmpireMonthlyCash(state);
+
+  // 1) Weltweite Immobilien: Miete & sanfte Wertsteigerung, 2) Dividenden, 3) Mega-Projekte
+  for (const p of ge.worldProps) p.value = Math.round(p.value * 1.004);
+  state.cash += planned.total;
+  state.privateLife.savings += planned.privateRent;
+
+  if (report) report.globalCash = planned.total;
 }

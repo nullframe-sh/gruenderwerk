@@ -169,30 +169,36 @@ const MONTH_QUOTES = [
   '„Jede Legende begann mit einem einzigen mutigen Klick.“'
 ];
 
+/**
+ * Wiederkehrende Posten des Masterplans für den nächsten Monatsabschluss, ohne Nebenwirkung.
+ * Der Zinsrabatt der Bonität gilt nur auf echte Kreditzinsen: ohne Bankkredit gibt es keinen Rabatt.
+ */
+export function getMasterplanMonthlyCash(state) {
+  const mp = state.engagement?.mp45;
+  const empty = { insurance: 0, creditRebate: 0, subsidiaries: 0, autopilot: 0, total: 0 };
+  if (!mp || !hasBigCo(state)) return empty;
+  const insurance = mp.insurance ? -450 : 0;
+  const rating = computeCreditRating(state);
+  const creditRebate = rating.discountPct > 0 && (state.bankDebt || 0) > 0
+    ? Math.round(((state.bankDebt || 0) * rating.discountPct) / 100 / 12)
+    : 0;
+  const subsidiaries = (mp.subsidiaries || []).reduce((s, sub) => s + (sub.monthlyDividend || 4000) + (sub.synergyBonus || 1500), 0);
+  const autopilot = mp.autopilot && state.cash > 55000 ? -2500 : 0;
+  return { insurance, creditRebate, subsidiaries, autopilot, total: insurance + creditRebate + subsidiaries + autopilot };
+}
+
 export function processMasterplanMonth(state, report) {
   const mp = ensureMasterplan(state);
   if (!mp) return;
   const big = hasBigCo(state);
+  const planned = getMasterplanMonthlyCash(state);
 
   // 1) Monats-Highlight-Zitat
   mp.lastQuote = MONTH_QUOTES[state.month % MONTH_QUOTES.length];
 
-  // 2) Versicherungskosten & Kredit-Rating-Zinsrabatt
-  if (big && mp.insurance) {
-    state.cash -= 450;
-  }
-  const rating = computeCreditRating(state);
-  if (big && rating.discountPct > 0 && state.cash > 0) {
-    const bonus = Math.round(rating.discountPct * 350);
-    state.cash += bonus;
-  }
-
-  // 3) Tochterfirmen-Dividenden & Konzern-Synergien
-  if (big && mp.subsidiaries.length > 0) {
-    const subTotal = mp.subsidiaries.reduce((s, sub) => s + (sub.monthlyDividend || 4000) + (sub.synergyBonus || 1500), 0);
-    state.cash += subTotal;
-    if (report) report.subCash = subTotal;
-  }
+  // 2) Versicherung, Zinsrabatt der Bonität, Tochterfirmen
+  state.cash += planned.insurance + planned.creditRebate + planned.subsidiaries;
+  if (report && planned.subsidiaries) report.subCash = planned.subsidiaries;
 
   // 4) Mitarbeiter-Superstars (Skill >= 75 -> Superstar-Badge + Extra-Bonus!)
   if (big && Array.isArray(state.employees)) {
@@ -208,8 +214,8 @@ export function processMasterplanMonth(state, report) {
   }
 
   // 5) Auto-Pilot (bei Cash > 50k € entspanntes Wachstum)
-  if (big && mp.autopilot && state.cash > 55000) {
-    state.cash -= 2500;
+  if (big && planned.autopilot) {
+    state.cash += planned.autopilot;
     state.demandFunnel = (state.demandFunnel || 0) + 10;
     (state.employees || []).forEach((emp) => { emp.morale = Math.min(100, (emp.morale || 70) + 2); });
   }

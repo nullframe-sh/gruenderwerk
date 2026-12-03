@@ -139,6 +139,23 @@ export function computeMiningMonthly(min) {
   return { hashrateTh, minedBtc, powerCost, heatIncome, treasuryEur };
 }
 
+/**
+ * Branchen-Betrieb (Logistik, Mining) im nächsten Monatsabschluss, ohne Nebenwirkung.
+ * Mining rechnet mit dem aktuellen Kurs; die monatliche Kursschwankung zeigt der Monatsbericht als Abweichung.
+ */
+export function getSectorOpsMonthlyCash(state) {
+  const lc = state.lifecycle;
+  const ops = state.sectorOps;
+  if ((lc?.enabled && !lc.hasBigCompany) || !ops) return { logistics: 0, mining: 0, total: 0 };
+  const logistics = state.ideaId === 'logistik-spedition' && ops.logistics ? computeLogisticsMonthly(ops.logistics).net : 0;
+  let mining = 0;
+  if (state.ideaId === 'bitcoin-mining' && ops.mining) {
+    const res = computeMiningMonthly(ops.mining);
+    mining = res.heatIncome - res.powerCost;
+  }
+  return { logistics, mining, total: logistics + mining };
+}
+
 export function processSectorOpsMonth(state, report) {
   const lc = state.lifecycle;
   if (lc?.enabled && !lc.hasBigCompany) return;

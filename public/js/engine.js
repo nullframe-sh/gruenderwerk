@@ -106,6 +106,9 @@ import {
 } from './smartphone.js';
 import { createRng, clamp, nextRandom } from './prng.js';
 
+// Brutto-Geschäftsführergehalt zum Start: hält das Ersparte bei WG-Miete und Fahrrad ungefähr stabil.
+export const START_CEO_GROSS_SALARY = 1600;
+
 export function ensureV6State(state) {
   if (!state.investorState) {
     state.investorState = {
@@ -258,6 +261,8 @@ export function createNewGame(config) {
     : Number(config.carryWealth || 15000);
 
   const privateLife = createInitialPrivateLifeState(initialPrivateSavings);
+  // Wer Vollzeit gründet, zahlt sich ein kleines Gehalt. Sonst frisst die Miete das Ersparte und die Firma muss einspringen.
+  if (!isUltimateLife && !isSideHustle) privateLife.ceoGrossSalary = START_CEO_GROSS_SALARY;
   if (isUltimateLife) {
     privateLife.homeId = 'parents-home';
     privateLife.happiness = 84;
@@ -1207,7 +1212,13 @@ export function computeMetrics(state) {
   }
 
   const totalCashOutflow = operatingExpenses + mortgagePrincipal + estimatedMonthlyTax;
-  const netCashflow = revenue + totalRentalIncome + vcManagementIncome - totalCashOutflow;
+  // Reicht das Ersparte nicht, gleicht die Firma das private Minus aus (advanceMonth). Das gehört in die Monatsprognose.
+  const savingsAfterMonth = (state.privateLife.savings || 0) + (priv.monthlySavingsDelta || 0);
+  const privateTopUp = !noBigCo && savingsAfterMonth < 0 ? Math.abs(savingsAfterMonth) + 500 : 0;
+  const privateRunwayMonths = priv.monthlySavingsDelta < 0
+    ? Math.max(0, Math.floor((state.privateLife.savings || 0) / Math.abs(priv.monthlySavingsDelta)))
+    : 99;
+  const netCashflow = revenue + totalRentalIncome + vcManagementIncome - totalCashOutflow - privateTopUp;
   const burnRate = netCashflow < 0 ? Math.abs(netCashflow) : 0;
   const runwayMonths = burnRate > 0 ? Math.max(0, Math.floor(state.cash / burnRate)) : 99;
 
@@ -1241,7 +1252,8 @@ export function computeMetrics(state) {
     mortgagePrincipal,
     advisorCost,
     estimatedMonthlyTax,
-    totalCashOutflow
+    totalCashOutflow,
+    privateTopUp
   };
 
   const totalWeight = Math.max(
@@ -1406,6 +1418,8 @@ export function computeMetrics(state) {
     estimatedMonthlyTax,
     operatingExpenses,
     totalCashOutflow,
+    privateTopUp,
+    privateRunwayMonths,
     netCashflow,
     burnRate,
     runwayMonths,
@@ -3811,8 +3825,11 @@ export function advanceMonth(state, opts = {}) {
   const isLc = Boolean(lc?.enabled);
   const runBigCompany = !isLc || lc.hasBigCompany;
   const alerts = [];
+  // Gebucht wird mit dem Stand, den das HUD beim Klick auf „Monat beenden“ gezeigt hat.
+  let mBook = null;
 
   if (runBigCompany) {
+    mBook = computeMetrics(state);
     // Nova Autopilots
     const ap = state.assistant.autopilots;
     if (ap.autoSublease) state.realEstate.subleaseFreeDesks = computeMetrics(state).freeDesks > 0;
@@ -3942,7 +3959,7 @@ export function advanceMonth(state, opts = {}) {
     });
 
     // Finanzen & Steuern
-    const mNow = computeMetrics(state);
+    const mNow = mBook;
     if (state.realEstate.hqOwned) {
       state.realEstate.hqMarketValue = Math.round(state.realEstate.hqMarketValue * 1.0035);
       state.realEstate.mortgageDebt = Math.max(0, state.realEstate.mortgageDebt - Math.round(state.realEstate.mortgageDebt * (0.018 / 12)));
@@ -4015,6 +4032,9 @@ export function advanceMonth(state, opts = {}) {
     const diff = Math.abs(state.privateLife.savings) + 500;
     state.privateLife.savings = 500;
     state.cash -= diff;
+    // Die Firma springt privat ein: das kostet Nerven und taucht in der Monatsprognose als Privatentnahme auf.
+    state.privateLife.happiness = clamp((state.privateLife.happiness ?? 70) - 3, 0, 100);
+    alerts.push(`Dein Erspartes war aufgebraucht. Die Firma hat ${diff.toLocaleString('de-DE')} € Privatentnahme übernommen. Ein Geschäftsführergehalt verhindert das.`);
   } else if (!runBigCompany && state.privateLife.savings < 0 && lc.difficulty !== 'hardcore') {
     state.privateLife.savings = 0;
   }
@@ -4095,7 +4115,7 @@ export function advanceMonth(state, opts = {}) {
 
   if (runBigCompany) {
     checkMilestonesAndRaces(state);
-    processV22Monthly(state, mNext);
+    processV22Monthly(state, mBook || mNext);
   }
   recordSnapshot(state);
 
