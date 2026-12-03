@@ -1,6 +1,5 @@
-// GründerPhone v8 — Rechtes ausklappbares Smartphone-Gerät & App-Screens
-// Enthält: Schmale rechte Lasche (dauerhaft sichtbar) + Ausklapp-Smartphone mit:
-// Homescreen, FunkChat & Telefon, ClipStrom Social Media, Online-Hustle, GearShop, NeoDepot & KiezMap/MarktWetter
+// GründerPhone: Ausklappbares In-Game-Gerät (FunkChat, ClipStrom, Online-Aufträge, GearShop, NeoDepot & Stadtkarte).
+// Vollständig auf Design-Tokens und Kontor-SVG-Icons umgestellt (keine System-Emojis, keine Inline-Farben).
 
 import {
   PHONE_TIERS,
@@ -19,6 +18,7 @@ import {
 import { getAgeYears, getSeasonLabel } from './youth_and_lifecycle.js';
 import { renderCharacterAvatar } from './avatars.js';
 import { formatEUR, formatCompactEUR, formatNumber } from './prng.js';
+import { icon, stripEmojis } from './ui/icons.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -30,7 +30,7 @@ function esc(str) {
 
 export function renderSmartphoneDrawer(g, m, mpState = null) {
   const ph = g.smartphone;
-  if (!ph) return '';
+  if (!ph || !ph.isOpen) return '';
   const tierObj = getPhoneTierObj(ph.tier);
   const gear = computeGearMultipliers(ph);
   const passive = computePhonePassiveIncome(ph);
@@ -38,28 +38,7 @@ export function renderSmartphoneDrawer(g, m, mpState = null) {
   const weather = getMarketWeatherObj(ph.marketWeather.currentId);
   const isLc = Boolean(g.lifecycle?.enabled);
   const ageYears = isLc ? getAgeYears(g.lifecycle.ageMonths) : 28;
-  const unread = ph.unreadCount || 0;
 
-  // 1) Lasche nur noch anzeigen, wenn das Handy ausgeklappt ist (geöffnet wird per Topbar-Icon 📱)
-  const edgeTabHtml = !ph.isOpen ? '' : `
-    <button
-      type="button"
-      class="phone-edge-tab ${ph.isOpen ? 'open' : ''}"
-      data-action="toggle-phone"
-      title="${ph.isOpen ? 'GründerPhone einklappen' : 'GründerPhone öffnen (Chat, Social Media, Online-Geld, Depot & Stadtkarte)'}"
-    >
-      <span class="phone-tab-icon">${tierObj.emoji}</span>
-      <span class="phone-tab-label">Phone</span>
-      <span class="phone-tab-sub">⚡${ph.freeActionsLeft}/${gear.freeActionsMax}</span>
-      ${unread > 0 ? `<span class="phone-unread-badge">${unread}</span>` : ''}
-    </button>
-  `;
-
-  if (!ph.isOpen) {
-    return edgeTabHtml;
-  }
-
-  // 2) Ausgeklapptes Smartphone-Gerät rechts
   let appBody = '';
   if (ph.activeApp === 'chat') appBody = renderChatApp(g, ph, isLc, ageYears, mpState);
   else if (ph.activeApp === 'mpchat') appBody = renderMultiplayerChatApp(mpState);
@@ -70,48 +49,50 @@ export function renderSmartphoneDrawer(g, m, mpState = null) {
   else if (ph.activeApp === 'map') appBody = renderKiezMapApp(g, m, ph, weather, isLc);
   else appBody = renderPhoneHomeApp(g, ph, tierObj, gear, passive, depotSum, weather, mpState);
 
+  const chatUnread =
+    (ph.parentChat.unread || 0) +
+    ph.friends.reduce((s, f) => s + (f.unread || 0), 0) +
+    (ph.pendingChatPrompt ? 1 : 0);
+
   return `
-    ${edgeTabHtml}
     <aside class="smartphone-shell ${ph.nightMode ? 'phone-dark' : ''}" aria-label="GründerPhone">
       <div class="phone-bezel">
-        <!-- Notch & Statusbar -->
         <div class="phone-statusbar">
-          <span>${getSeasonLabel(g.month)}</span>
-          <div class="phone-notch"></div>
-          <span>⚡ ${ph.freeActionsLeft}/${gear.freeActionsMax} · 🔋${isLc ? `${g.lifecycle.energy}%` : '98%'}</span>
+          <span>${esc(stripEmojis(getSeasonLabel(g.month)))}</span>
+          <div class="phone-notch" aria-hidden="true"></div>
+          <span>${ph.freeActionsLeft}/${gear.freeActionsMax} frei · ${isLc ? `${g.lifecycle.energy} %` : '98 %'}</span>
         </div>
 
-        <!-- App Top-Leiste -->
         <div class="phone-app-header">
           ${
             ph.activeApp !== 'home'
-              ? `<button type="button" class="phone-nav-mini" data-action="phone-app" data-app="home">‹ Home</button>`
-              : `<span style="font-size:0.76rem;font-weight:800;">${tierObj.emoji} ${esc(tierObj.name)}</span>`
+              ? `<button type="button" class="phone-nav-mini" data-action="phone-app" data-app="home">${icon('arrowLeft', 12)} Übersicht</button>`
+              : `<strong class="u-text-xs">${esc(stripEmojis(tierObj.name))}</strong>`
           }
-          <div style="display:flex;gap:5px;align-items:center;">
-            <button type="button" class="phone-nav-mini" data-action="toggle-phone-night" title="Tageslicht / Nachtschicht-Modus umschalten">
-              ${ph.nightMode ? '☀️' : '🌙'}
+          <div class="u-row-tight">
+            <button type="button" class="phone-nav-mini" data-action="toggle-phone-night" aria-label="Nachtmodus im GründerPhone umschalten" title="Nachtmodus umschalten">
+              ${icon(ph.nightMode ? 'sun' : 'moon', 13)}
             </button>
-            <button type="button" class="phone-nav-mini" data-action="toggle-phone" title="Einklappen">✕</button>
+            <button type="button" class="phone-nav-mini" data-action="toggle-phone" aria-label="GründerPhone schließen" title="Schließen">
+              ${icon('close', 13)}
+            </button>
           </div>
         </div>
 
-        <!-- Scrollbarer App-Screen -->
         <div class="phone-screen-body">
           ${appBody}
         </div>
 
-        <!-- Untere Schnell-Dock-Bar im Handy -->
-        <div class="phone-bottom-dock">
-          <button type="button" class="phone-dock-icon ${ph.activeApp === 'home' ? 'active' : ''}" data-action="phone-app" data-app="home" title="Homescreen">🏠</button>
-          <button type="button" class="phone-dock-icon ${ph.activeApp === 'chat' ? 'active' : ''}" data-action="phone-app" data-app="chat" title="FunkChat & Telefon">
-            💬${(ph.parentChat.unread || 0) + ph.friends.reduce((s, f) => s + (f.unread || 0), 0) + (ph.pendingChatPrompt ? 1 : 0) > 0 ? '<span class="mini-dot"></span>' : ''}
+        <div class="phone-bottom-dock" role="tablist" aria-label="GründerPhone-Apps">
+          <button type="button" class="phone-dock-icon ${ph.activeApp === 'home' ? 'active' : ''}" data-action="phone-app" data-app="home" aria-label="Übersicht" title="Übersicht">${icon('home', 16)}</button>
+          <button type="button" class="phone-dock-icon ${ph.activeApp === 'chat' ? 'active' : ''}" data-action="phone-app" data-app="chat" aria-label="FunkChat" title="FunkChat & Kontakte">
+            ${icon('chat', 16)}${chatUnread > 0 ? '<span class="mini-dot"></span>' : ''}
           </button>
-          <button type="button" class="phone-dock-icon ${ph.activeApp === 'social' ? 'active' : ''}" data-action="phone-app" data-app="social" title="ClipStrom Social Media">
-            📸${ph.social.pendingSponsor ? '<span class="mini-dot"></span>' : ''}
+          <button type="button" class="phone-dock-icon ${ph.activeApp === 'social' ? 'active' : ''}" data-action="phone-app" data-app="social" aria-label="ClipStrom" title="ClipStrom Reichweite">
+            ${icon('megaphone', 16)}${ph.social.pendingSponsor ? '<span class="mini-dot"></span>' : ''}
           </button>
-          <button type="button" class="phone-dock-icon ${ph.activeApp === 'hustle' ? 'active' : ''}" data-action="phone-app" data-app="hustle" title="Online Geld verdienen">💻</button>
-          <button type="button" class="phone-dock-icon ${ph.activeApp === 'depot' ? 'active' : ''}" data-action="phone-app" data-app="depot" title="NeoDepot (ETF & Aktien)">📈</button>
+          <button type="button" class="phone-dock-icon ${ph.activeApp === 'hustle' ? 'active' : ''}" data-action="phone-app" data-app="hustle" aria-label="Online-Aufträge" title="Online-Aufträge">${icon('briefcase', 16)}</button>
+          <button type="button" class="phone-dock-icon ${ph.activeApp === 'depot' ? 'active' : ''}" data-action="phone-app" data-app="depot" aria-label="NeoDepot" title="NeoDepot">${icon('trendUp', 16)}</button>
         </div>
       </div>
     </aside>
@@ -119,68 +100,72 @@ export function renderSmartphoneDrawer(g, m, mpState = null) {
 }
 
 function renderPhoneHomeApp(g, ph, tierObj, gear, passive, depotSum, weather, mpState = null) {
-  const chatBadge = (ph.parentChat.unread || 0) + ph.friends.reduce((s, f) => s + (f.unread || 0), 0) + (ph.pendingChatPrompt ? 1 : 0);
+  const chatBadge =
+    (ph.parentChat.unread || 0) +
+    ph.friends.reduce((s, f) => s + (f.unread || 0), 0) +
+    (ph.pendingChatPrompt ? 1 : 0);
   const socialBadge = ph.social.pendingSponsor ? 1 : 0;
 
   return `
-    <div class="phone-widget-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:0.72rem;opacity:0.85;">🏦 Privat-Konto</span>
-        <span style="font-size:0.7rem;font-weight:700;">${esc(weather.name)}</span>
+    <div class="phone-widget-card u-stack-xs">
+      <div class="u-between u-text-xs">
+        <span>Privatkonto</span>
+        <span>${esc(stripEmojis(weather.name))}</span>
       </div>
-      <div style="font-size:1.25rem;font-weight:900;margin:2px 0;">${formatEUR(g.privateLife.savings)}</div>
-      <div style="font-size:0.72rem;display:flex;justify-content:space-between;opacity:0.9;">
-        <span>🌐 Online passiv: <strong>+${formatEUR(passive.total)}/M.</strong></span>
-        <span>📈 Depot: <strong>${formatCompactEUR(depotSum)}</strong></span>
+      <div class="u-text-lg u-fw-800 num">${formatEUR(g.privateLife.savings)}</div>
+      <div class="u-between u-text-xs">
+        <span>Passiv: <strong>+${formatEUR(passive.total)}/M.</strong></span>
+        <span>Depot: <strong>${formatCompactEUR(depotSum)}</strong></span>
       </div>
     </div>
 
     <div class="phone-apps-grid">
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#3b82f6,#3f6b9a);" data-action="phone-app" data-app="chat">
-        <div class="tile-icon">💬${chatBadge > 0 ? `<span class="tile-badge">${chatBadge}</span>` : ''}</div>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="chat">
+        <div class="tile-icon">${icon('chat', 18)}${chatBadge > 0 ? `<span class="tile-badge">${chatBadge}</span>` : ''}</div>
         <strong>FunkChat</strong>
-        <small>Freunde &amp; Tel.</small>
+        <small>Kontakte</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#8e7fc4,#6e5fa8);" data-action="phone-app" data-app="social">
-        <div class="tile-icon">📸${socialBadge > 0 ? `<span class="tile-badge">${socialBadge}</span>` : ''}</div>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="social">
+        <div class="tile-icon">${icon('megaphone', 18)}${socialBadge > 0 ? `<span class="tile-badge">${socialBadge}</span>` : ''}</div>
         <strong>ClipStrom</strong>
         <small>${formatNumber(ph.social.followers)} Fol.</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#3f9a6e,#24654a);" data-action="phone-app" data-app="hustle">
-        <div class="tile-icon">💻</div>
-        <strong>Online-Jobs</strong>
-        <small>Flips &amp; Shop</small>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="hustle">
+        <div class="tile-icon">${icon('briefcase', 18)}</div>
+        <strong>Aufträge</strong>
+        <small>Handel &amp; Shop</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#b4532f,#9c4626);" data-action="phone-app" data-app="depot">
-        <div class="tile-icon">📈</div>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="depot">
+        <div class="tile-icon">${icon('trendUp', 18)}</div>
         <strong>NeoDepot</strong>
         <small>ETF &amp; Aktien</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#f59e0b,#b45309);" data-action="phone-app" data-app="shop">
-        <div class="tile-icon">🛒</div>
-        <strong>GearShop</strong>
-        <small>${ph.gearOwned.length}/4 Gear</small>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="shop">
+        <div class="tile-icon">${icon('wrench', 18)}</div>
+        <strong>Ausstattung</strong>
+        <small>${ph.gearOwned.length}/4 aktiv</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#06b6d4,#0369a1);" data-action="phone-app" data-app="map">
-        <div class="tile-icon">🗺️</div>
-        <strong>KiezMap</strong>
-        <small>Stadt &amp; Fotos</small>
-      </button>
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#b4532f,#9c4626);grid-column:span 3;flex-direction:row;justify-content:center;gap:10px;padding:8px 12px;" data-action="phone-app" data-app="mpchat">
-        <div class="tile-icon" style="margin:0;width:34px;height:34px;font-size:1.05rem;">🌐</div>
-        <div style="text-align:left;"><strong>Spieler-Chat &amp; Koop-Funk</strong><small style="display:block;">${mpState?.user ? `Eingeloggt als ${esc(mpState.user.displayName)}` : 'Mit echten Spielern schreiben'}</small></div>
+      <button type="button" class="phone-app-tile" data-action="phone-app" data-app="map">
+        <div class="tile-icon">${icon('world', 18)}</div>
+        <strong>Stadtkarte</strong>
+        <small>Orte &amp; Archiv</small>
       </button>
     </div>
 
-    <div class="phone-card-lite" style="margin-top:10px;">
-      <strong style="font-size:0.76rem;display:block;margin-bottom:4px;">⚡ Clevere Handy-Zeit (${ph.freeActionsLeft}/${gear.freeActionsMax} frei):</strong>
-      <div style="font-size:0.71rem;color:var(--text-muted);">
-        Kurze Chats, Anrufe, Posts &amp; Flohmarkt-Deals kosten <strong>0 AP</strong>! Bessere Smartphones im 🛒 GearShop schalten noch mehr Aktionen &amp; Reichweite frei.
+    <button type="button" class="phone-btn u-w-full u-mt-2 u-between" data-action="phone-app" data-app="mpchat">
+      <span class="u-row-tight">${icon('usersGlobe', 14)}<span>Spieler-Chat &amp; Koop</span></span>
+      <span class="txt-muted">${mpState?.user ? esc(mpState.user.displayName) : 'Öffnen'}</span>
+    </button>
+
+    <div class="phone-card-lite u-mt-2 u-stack-xs">
+      <strong class="u-text-xs">Freie Aktionen (${ph.freeActionsLeft}/${gear.freeActionsMax} übrig)</strong>
+      <div class="u-text-xs txt-muted">
+        Kurze Nachrichten, Anrufe, Beiträge und Ankäufe verbrauchen keine Monats-AP. Bessere Geräte unter Ausstattung erhöhen dein Kontingent.
       </div>
     </div>
   `;
@@ -189,11 +174,10 @@ function renderPhoneHomeApp(g, ph, tierObj, gear, passive, depotSum, weather, mp
 function renderMultiplayerChatApp(mp) {
   if (!mp || !mp.user) {
     return `
-      <div class="phone-card-lite" style="text-align:center;padding:16px 12px;">
-        <div style="font-size:2rem;margin-bottom:6px;">🌐</div>
-        <strong style="display:block;font-size:0.88rem;margin-bottom:4px;">Spieler-Chat &amp; Multiplayer</strong>
-        <p style="font-size:0.75rem;margin:0 0 12px;">Melde dich mit deinem Nutzerkonto an, um mit anderen Spielern zu chatten und gemeinsame Firmen zu gründen.</p>
-        <button type="button" class="phone-btn primary" style="width:100%;" data-action="open-modal" data-modal="multiplayer">👤 Konto anlegen / Einloggen</button>
+      <div class="phone-card-lite u-stack-sm u-text-center">
+        <strong class="u-text-sm">Spieler-Chat &amp; Koop</strong>
+        <p class="u-text-xs txt-muted u-m-0">Melde dich mit deinem Spielerkonto an, um Nachrichten auszutauschen und gemeinsame Unternehmen zu führen.</p>
+        <button type="button" class="phone-btn primary u-w-full" data-action="open-modal" data-modal="multiplayer">Konto öffnen</button>
       </div>
     `;
   }
@@ -204,40 +188,45 @@ function renderMultiplayerChatApp(mp) {
   const makeDm = (other) => `dm:${[mp.user.username, other].sort().join(':')}`;
 
   return `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <strong style="font-size:0.78rem;">🌐 ${esc(mp.user.avatar)} ${esc(mp.user.displayName)}</strong>
-      <div style="display:flex;gap:4px;">
-        <button type="button" class="phone-nav-mini" data-action="mp-refresh-chat" title="Aktualisieren">🔄</button>
-        <button type="button" class="phone-nav-mini" data-action="open-modal" data-modal="multiplayer">🤝 Koop</button>
+    <div class="u-between u-mb-2">
+      <strong class="u-text-xs">${esc(mp.user.displayName)}</strong>
+      <div class="u-row-tight">
+        <button type="button" class="phone-nav-mini" data-action="mp-refresh-chat" aria-label="Chat aktualisieren" title="Aktualisieren">${icon('refresh', 12)}</button>
+        <button type="button" class="phone-nav-mini" data-action="open-modal" data-modal="multiplayer">Koop</button>
       </div>
     </div>
     <div class="phone-contact-strip">
-      <button type="button" class="phone-contact-pill ${ch === 'global' ? 'active' : ''}" data-action="mp-select-channel" data-channel="global">🌍 Global</button>
-      ${coops.map((c) => `<button type="button" class="phone-contact-pill ${ch === `coop:${c.id}` ? 'active' : ''}" data-action="mp-select-channel" data-channel="coop:${esc(c.id)}">🤝 ${esc(c.name)}</button>`).join('')}
+      <button type="button" class="phone-contact-pill ${ch === 'global' ? 'active' : ''}" data-action="mp-select-channel" data-channel="global">Alle</button>
+      ${coops.map((c) => `<button type="button" class="phone-contact-pill ${ch === `coop:${c.id}` ? 'active' : ''}" data-action="mp-select-channel" data-channel="coop:${esc(c.id)}">${esc(c.name)}</button>`).join('')}
       ${dmUsers.slice(0, 8).map((u) => {
         const dmCh = makeDm(u.username);
-        return `<button type="button" class="phone-contact-pill ${ch === dmCh ? 'active' : ''}" data-action="mp-select-channel" data-channel="${esc(dmCh)}">${esc(u.avatar)} ${esc(u.displayName)}</button>`;
+        return `<button type="button" class="phone-contact-pill ${ch === dmCh ? 'active' : ''}" data-action="mp-select-channel" data-channel="${esc(dmCh)}">${esc(u.displayName)}</button>`;
       }).join('')}
     </div>
-    <div class="phone-chat-log" style="max-height:230px;min-height:150px;">
-      ${msgs.length === 0
-        ? `<div style="text-align:center;font-size:0.74rem;padding:24px 8px;">Noch keine Nachrichten in diesem Kanal. Schreib die erste!</div>`
-        : msgs.map((m) => {
-            const mine = m.sender === mp.user.username;
-            return `<div class="chat-bubble ${mine ? 'me' : 'them'}">
-              <div style="font-size:0.64rem;font-weight:800;opacity:0.85;margin-bottom:2px;">${esc(m.avatar || '👤')} ${esc(m.senderName)}</div>
-              <div>${esc(m.text)}</div>
-            </div>`;
-          }).join('')}
+    <div class="phone-chat-log">
+      ${
+        msgs.length === 0
+          ? `<div class="u-text-center u-text-xs txt-muted">Noch keine Nachrichten in diesem Kanal.</div>`
+          : msgs
+              .map((m) => {
+                const mine = m.sender === mp.user.username;
+                return `<div class="chat-bubble ${mine ? 'me' : 'them'}">
+                  <div class="u-text-xs u-fw-700">${esc(m.senderName)}</div>
+                  <div>${esc(m.text)}</div>
+                </div>`;
+              })
+              .join('')
+      }
     </div>
-    <div style="display:flex;gap:5px;margin-top:8px;">
-      <input id="mp-chat-input" type="text" maxlength="260" placeholder="Nachricht schreiben..." style="flex:1;padding:7px 9px;border-radius:10px;border:1.5px solid #a39587;font-size:0.76rem;background:var(--gw-surface);color:#2b2420;" />
-      <button type="button" class="phone-btn primary" data-action="mp-send-msg">➤</button>
+    <div class="inline-form u-mt-2">
+      <label for="mp-chat-input" class="sr-only">Nachricht eingeben</label>
+      <input id="mp-chat-input" class="clean-input" type="text" maxlength="260" placeholder="Nachricht schreiben..." />
+      <button type="button" class="phone-btn primary" data-action="mp-send-msg">Senden</button>
     </div>
   `;
 }
 
-function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
+function renderChatApp(g, ph, isLc, ageYears) {
   const sel = ph.selectedContactId || 'parents';
   const activeFriendMeta = FRIEND_CONTACTS.find((f) => f.id === sel);
   const activeFriendState = ph.friends.find((f) => f.id === sel);
@@ -246,28 +235,31 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
     ${
       ph.pendingChatPrompt
         ? `
-      <div class="phone-alert-box">
-        <strong style="font-size:0.76rem;color:#8e2d20;display:block;">🚨 ${esc(ph.pendingChatPrompt.sender)}</strong>
-        <div style="font-size:0.73rem;margin:4px 0 7px;">${esc(ph.pendingChatPrompt.text)}</div>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="phone-btn primary" data-action="phone-scam" data-choice="report">🛡️ Blockieren &amp; melden (+2 Wissen)</button>
-          <button type="button" class="phone-btn danger" data-action="phone-scam" data-choice="fall">💸 Überweisen</button>
+      <div class="phone-alert-box u-stack-xs">
+        <strong class="u-text-xs txt-bad">Verdächtige Nachricht: ${esc(stripEmojis(ph.pendingChatPrompt.sender))}</strong>
+        <div class="u-text-xs">${esc(stripEmojis(ph.pendingChatPrompt.text))}</div>
+        <div class="u-row-tight">
+          <button type="button" class="phone-btn primary" data-action="phone-scam" data-choice="report">Melden (+2 Wissen)</button>
+          <button type="button" class="phone-btn danger" data-action="phone-scam" data-choice="fall">Überweisen</button>
         </div>
       </div>`
         : ''
     }
 
-    <div style="display:flex;justify-content:flex-end;margin-bottom:6px;"><button type="button" class="phone-nav-mini" data-action="phone-app" data-app="mpchat">🌐 Echter Spieler-Chat →</button></div>
-    <!-- Kontakt-Auswahlleiste -->
+    <div class="u-between u-mb-2">
+      <span class="u-text-xs txt-muted">Kontakte</span>
+      <button type="button" class="phone-nav-mini" data-action="phone-app" data-app="mpchat">Spieler-Chat</button>
+    </div>
+
     <div class="phone-contact-strip">
       <button type="button" class="phone-contact-pill ${sel === 'parents' ? 'active' : ''}" data-action="phone-select-contact" data-id="parents">
-        🏠 Eltern ${ph.parentChat.unread ? '🔴' : ''}
+        Eltern${ph.parentChat.unread ? ' •' : ''}
       </button>
       ${FRIEND_CONTACTS.map((fc) => {
         const fs = ph.friends.find((x) => x.id === fc.id);
         return `
           <button type="button" class="phone-contact-pill ${sel === fc.id ? 'active' : ''}" data-action="phone-select-contact" data-id="${fc.id}">
-            ${fc.emoji} ${esc(fc.name.split(' ')[0])} ${fs?.unread ? '🔴' : ''}
+            ${esc(fc.name.split(' ')[0])}${fs?.unread ? ' •' : ''}
           </button>`;
       }).join('')}
     </div>
@@ -275,28 +267,28 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
     ${
       sel === 'parents'
         ? `
-      <div class="phone-card-lite">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>🏠 Mama &amp; Papa</strong>
-          ${isLc ? `<span class="rank-badge">Vertrauen ${g.lifecycle.parents.trust}%</span>` : ''}
+      <div class="phone-card-lite u-stack-sm">
+        <div class="u-between">
+          <strong class="u-text-sm">Elternhaus</strong>
+          ${isLc ? `<span class="rank-badge">Vertrauen ${g.lifecycle.parents.trust} %</span>` : ''}
         </div>
         <div class="phone-chat-log">
           ${ph.parentChat.messages
             .slice(-5)
-            .map((msg) => `<div class="chat-bubble ${msg.from === 'me' ? 'me' : 'them'}">${esc(msg.text)}</div>`)
+            .map((msg) => `<div class="chat-bubble ${msg.from === 'me' ? 'me' : 'them'}">${esc(stripEmojis(msg.text))}</div>`)
             .join('')}
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+        <div class="u-stack-xs">
           <button type="button" class="phone-btn" data-action="phone-contact-act" data-id="parents" data-type="call" ${ph.freeActionsLeft < 1 ? 'disabled' : ''}>
-            📞 Kurz durchklingeln (0 AP · +Glück &amp; Vertrauen)
+            Anrufen (0 AP · +Zufriedenheit &amp; Vertrauen)
           </button>
           <button type="button" class="phone-btn" data-action="phone-contact-act" data-id="parents" data-type="sunday-dinner" ${ph.freeActionsLeft < 1 ? 'disabled' : ''}>
-            🍝 Sonntagsessen besuchen (0 AP · +Energie &amp; Vertrauen)
+            Sonntagsessen besuchen (0 AP · +Energie &amp; Vertrauen)
           </button>
           ${
             !ph.depot.unlocked
               ? `<button type="button" class="phone-btn primary" data-action="phone-contact-act" data-id="parents" data-type="junior-depot" ${ph.freeActionsLeft < 1 ? 'disabled' : ''}>
-                  📈 Junior-ETF-Depot eröffnen lassen (+50 € Geschenk!)
+                  Junior-ETF-Depot freischalten (+50 € Startguthaben)
                 </button>`
               : ''
           }
@@ -304,38 +296,38 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
       </div>`
         : activeFriendMeta && activeFriendState
           ? `
-      <div class="phone-card-lite">
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;">
-          <div style="width:46px;height:46px;border-radius:14px;overflow:hidden;flex-shrink:0;border:2px solid #ebcdbd;">
-            ${renderCharacterAvatar(`friend-${activeFriendMeta.id}`, activeFriendMeta.emoji, '#f3dccf')}
+      <div class="phone-card-lite u-stack-sm">
+        <div class="u-row">
+          <div class="emp-avatar">
+            ${renderCharacterAvatar(`friend-${activeFriendMeta.id}`, '', '#e6dac5')}
           </div>
-          <div style="flex:1;min-width:0;">
-            <strong style="font-size:0.84rem;display:block;">${esc(activeFriendMeta.name)}</strong>
-            <div style="font-size:0.7rem;color:var(--text-muted);">Freundschaft: <strong>${activeFriendState.affinity}/100</strong> ${activeFriendState.coFounderJoined ? '· 🤝 Co-Founder!' : ''}</div>
+          <div>
+            <strong class="u-text-sm">${esc(activeFriendMeta.name)}</strong>
+            <div class="u-text-xs txt-muted">Verbundenheit: <strong>${activeFriendState.affinity}/100</strong>${activeFriendState.coFounderJoined ? ' · Mitgründer' : ''}</div>
           </div>
         </div>
-        <div style="font-size:0.71rem;color:#9c4626;background:#f6e1d5;padding:6px 8px;border-radius:9px;margin-bottom:7px;">
-          ✨ ${esc(activeFriendMeta.networkPerk)}
+        <div class="gw-callout gw-callout--accent u-text-xs">
+          ${esc(stripEmojis(activeFriendMeta.networkPerk))}
         </div>
 
         <div class="phone-chat-log">
           ${activeFriendState.messages
             .slice(-5)
-            .map((msg) => `<div class="chat-bubble ${msg.from === 'me' ? 'me' : 'them'}">${esc(msg.text)}</div>`)
+            .map((msg) => `<div class="chat-bubble ${msg.from === 'me' ? 'me' : 'them'}">${esc(stripEmojis(msg.text))}</div>`)
             .join('')}
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+        <div class="u-stack-xs">
           <button type="button" class="phone-btn" data-action="phone-contact-act" data-id="${activeFriendMeta.id}" data-type="call" ${ph.freeActionsLeft < 1 ? 'disabled' : ''}>
-            📞 Anrufen &amp; austauschen (0 AP · +9 Freundschaft)
+            Anrufen &amp; austauschen (0 AP · +9 Verbundenheit)
           </button>
           <button type="button" class="phone-btn" data-action="phone-contact-act" data-id="${activeFriendMeta.id}" data-type="hangout" ${ph.freeActionsLeft < 1 ? 'disabled' : ''}>
-            ☕ In der Stadt treffen (-${isLc && ageYears < 18 ? 15 : 40} € · 0 AP · +14 Freundschaft &amp; Noten/Ideen!)
+            Treffen in der Stadt (-${isLc && ageYears < 18 ? 15 : 40} € · 0 AP · +14 Verbundenheit)
           </button>
           ${
             !activeFriendState.coFounderJoined
               ? `<button type="button" class="phone-btn primary" data-action="phone-contact-act" data-id="${activeFriendMeta.id}" data-type="recruit-cofounder" ${activeFriendState.affinity < 72 || (isLc && (!g.lifecycle.hasBigCompany || ageYears < 18)) ? 'disabled' : ''}>
-                  🤝 Als Co-Founder ins Firmen-Team holen (${activeFriendMeta.equityAskPct} % Anteil · ab 72 Freundschaft &amp; 18 J.)
+                  Als Mitgründer gewinnen (${activeFriendMeta.equityAskPct} % Anteil · ab 72 Verbundenheit)
                 </button>`
               : ''
           }
@@ -349,48 +341,48 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
 function renderSocialApp(g, ph, gear, passive) {
   const s = ph.social;
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#db2777,#9c4626);">
-      <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
-        <span>📸 ClipStrom Creator</span>
-        <span>Glaubwürdigkeit ${s.credibility}%</span>
+    <div class="phone-widget-card u-stack-xs">
+      <div class="u-between u-text-xs">
+        <span>ClipStrom Kanal</span>
+        <span>Glaubwürdigkeit ${s.credibility} %</span>
       </div>
-      <div style="font-size:1.28rem;font-weight:900;margin:2px 0;">${formatNumber(s.followers)} Follower</div>
-      <div style="font-size:0.72rem;display:flex;justify-content:space-between;">
-        <span>Affiliate passiv: <strong>+${formatEUR(passive.affiliate)}/M.</strong></span>
-        <span>Boost: <strong>${gear.socialMult}x</strong></span>
+      <div class="u-text-lg u-fw-800 num">${formatNumber(s.followers)} Abonnenten</div>
+      <div class="u-between u-text-xs">
+        <span>Einnahmen: <strong>+${formatEUR(passive.affiliate)}/M.</strong></span>
+        <span>Faktor: <strong>${gear.socialMult}x</strong></span>
       </div>
     </div>
 
     ${
       s.pendingSponsor
         ? `
-      <div class="phone-alert-box" style="border-color:#f59e0b;background:#fffbeb;">
-        <strong style="font-size:0.77rem;display:block;">💼 Marken-Anfrage: ${esc(s.pendingSponsor.brand)} (+${formatEUR(s.pendingSponsor.payout)})</strong>
-        <div style="font-size:0.72rem;margin:4px 0 7px;">${esc(s.pendingSponsor.desc)}</div>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="phone-btn primary" data-action="phone-sponsor" data-accept="true">✅ Deal annehmen (+${formatEUR(s.pendingSponsor.payout)})</button>
-          <button type="button" class="phone-btn" data-action="phone-sponsor" data-accept="false">🛡️ Ablehnen (+Glaubwürdigkeit)</button>
+      <div class="gw-callout gw-callout--warn u-mt-2 u-stack-xs">
+        <strong class="u-text-xs">Kooperationsanfrage: ${esc(stripEmojis(s.pendingSponsor.brand))} (+${formatEUR(s.pendingSponsor.payout)})</strong>
+        <div class="u-text-xs">${esc(stripEmojis(s.pendingSponsor.desc))}</div>
+        <div class="u-row-tight">
+          <button type="button" class="phone-btn primary" data-action="phone-sponsor" data-accept="true">Annehmen (+${formatEUR(s.pendingSponsor.payout)})</button>
+          <button type="button" class="phone-btn" data-action="phone-sponsor" data-accept="false">Ablehnen (+Glaubwürdigkeit)</button>
         </div>
       </div>`
         : ''
     }
 
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+    <div class="u-stack-sm u-mt-2">
       ${SOCIAL_POST_FORMATS.map((fmt) => {
         const disabled = (fmt.apCost > 0 && g.actionsLeft < fmt.apCost) || (fmt.freeSlotCost > 0 && ph.freeActionsLeft < fmt.freeSlotCost);
         return `
-          <div class="phone-card-lite">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.78rem;">${esc(fmt.name)}</strong>
+          <div class="phone-card-lite u-stack-xs">
+            <div class="u-between">
+              <strong class="u-text-xs">${esc(stripEmojis(fmt.name))}</strong>
               <span class="rank-badge">${fmt.apCost > 0 ? `${fmt.apCost} AP` : '0 AP'}</span>
             </div>
-            <div style="font-size:0.71rem;color:var(--text-muted);margin:3px 0 7px;">${esc(fmt.desc)}</div>
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <div class="u-text-xs txt-muted">${esc(stripEmojis(fmt.desc))}</div>
+            <div class="u-row-tight">
               <button type="button" class="phone-btn" data-action="phone-post" data-id="${fmt.id}" data-promo="false" ${disabled ? 'disabled' : ''}>
-                📸 Privat posten
+                Privat veröffentlichen
               </button>
               <button type="button" class="phone-btn primary" data-action="phone-post" data-id="${fmt.id}" data-promo="true" ${disabled ? 'disabled' : ''}>
-                🚀 Mit Startup-Promo!
+                Für Unternehmen werben
               </button>
             </div>
           </div>`;
@@ -401,33 +393,33 @@ function renderSocialApp(g, ph, gear, passive) {
 
 function renderHustleApp(g, ph, gear, passive, ageYears) {
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#2e7d57,#0f766e);">
-      <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
-        <span>💻 Online Geld verdienen</span>
-        <span>Gear-Boost ${gear.onlineMult}x</span>
+    <div class="phone-widget-card u-stack-xs">
+      <div class="u-between u-text-xs">
+        <span>Online-Einnahmen</span>
+        <span>Ausstattung ${gear.onlineMult}x</span>
       </div>
-      <div style="font-size:1.18rem;font-weight:900;margin:2px 0;">Shop passiv: +${formatEUR(passive.digitalShop)}/Mon.</div>
-      <div style="font-size:0.71rem;">Gesamt online verdient: <strong>${formatEUR(ph.hustle.totalOnlineEarned)}</strong></div>
+      <div class="u-text-lg u-fw-800 num">Shop: +${formatEUR(passive.digitalShop)}/Mon.</div>
+      <div class="u-text-xs">Bisher verdient: <strong>${formatEUR(ph.hustle.totalOnlineEarned)}</strong></div>
     </div>
 
-    <div class="phone-section-title">🛍️ KiezKleinanzeigen Flipping (0 AP · ankaufen, reparieren &amp; verkaufen!)</div>
-    <div style="display:flex;flex-direction:column;gap:6px;">
+    <div class="phone-section-title">An- und Verkauf (0 AP)</div>
+    <div class="u-stack-xs">
       ${
         ph.hustle.availableFlips.length === 0
-          ? `<div class="phone-card-lite" style="font-size:0.74rem;color:var(--text-muted);">Alle Schnäppchen dieses Monats weggeschnappt — nächsten Monat kommen neue!</div>`
+          ? `<div class="phone-card-lite u-text-xs txt-muted">Alle Angebote für diesen Monat sind vergriffen. Nächsten Monat folgen neue Posten.</div>`
           : ph.hustle.availableFlips
               .map((fid) => {
                 const d = FLIPPING_DEALS.find((x) => x.id === fid);
                 if (!d) return '';
                 const estGain = Math.round(d.baseSell * gear.flipMult) - d.buyCost;
                 return `
-                  <div class="phone-card-lite" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <div class="phone-card-lite u-between">
                     <div>
-                      <strong style="font-size:0.76rem;display:block;">${d.emoji} ${esc(d.title)}</strong>
-                      <span style="font-size:0.7rem;color:#2e7d57;font-weight:700;">Kauf ${d.buyCost} € → Gewinn ~+${estGain} €</span>
+                      <strong class="u-text-xs">${esc(stripEmojis(d.title))}</strong>
+                      <div class="u-text-xs txt-good u-fw-700">Einkauf ${d.buyCost} € · Spanne ca. +${estGain} €</div>
                     </div>
                     <button type="button" class="phone-btn primary" data-action="phone-hustle" data-mode="flip" data-id="${d.id}" ${ph.freeActionsLeft < 1 || g.privateLife.savings < d.buyCost ? 'disabled' : ''}>
-                      Flip!
+                      Handeln
                     </button>
                   </div>`;
               })
@@ -435,38 +427,38 @@ function renderHustleApp(g, ph, gear, passive, ageYears) {
       }
     </div>
 
-    <div class="phone-section-title">🎯 Digitale Freelance-Aufträge (Sofort-Honorar)</div>
-    <div style="display:flex;flex-direction:column;gap:6px;">
+    <div class="phone-section-title">Digitale Auftragsarbeiten</div>
+    <div class="u-stack-xs">
       ${FREELANCE_GIGS.map((gig) => {
         const locked = ageYears < gig.minAge;
         const noRes = (gig.apCost > 0 && g.actionsLeft < gig.apCost) || (gig.freeSlotCost > 0 && ph.freeActionsLeft < gig.freeSlotCost);
         const estPay = Math.round(gig.basePay * gear.onlineMult);
         return `
-          <div class="phone-card-lite" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div class="phone-card-lite u-between">
             <div>
-              <strong style="font-size:0.75rem;display:block;">${gig.emoji} ${esc(gig.title)}</strong>
-              <span style="font-size:0.7rem;color:var(--text-muted);">~+${estPay} € · ${gig.apCost > 0 ? '1 AP' : '0 AP (1 Handy-Slot)'}</span>
+              <strong class="u-text-xs">${esc(stripEmojis(gig.title))}</strong>
+              <div class="u-text-xs txt-muted">ca. +${estPay} € · ${gig.apCost > 0 ? '1 AP' : '0 AP'}</div>
             </div>
             <button type="button" class="phone-btn" data-action="phone-hustle" data-mode="freelance" data-id="${gig.id}" ${locked || noRes ? 'disabled' : ''}>
-              ${locked ? `ab ${gig.minAge}` : 'Start'}
+              ${locked ? `ab ${gig.minAge}` : 'Ausführen'}
             </button>
           </div>`;
       }).join('')}
     </div>
 
-    <div class="phone-section-title">🧩 Eigener Digital-Shop (Passives Einkommen aufbauen · 1 AP)</div>
-    <div style="display:flex;flex-direction:column;gap:6px;">
+    <div class="phone-section-title">Eigene Digitalprodukte (1 AP)</div>
+    <div class="u-stack-xs">
       ${DIGITAL_PRODUCTS.map((prod) => {
         const owned = ph.hustle.digitalProducts.find((p) => p.id === prod.id);
         const cost = owned ? Math.round(prod.buildCost * (1 + owned.level * 0.6)) : prod.buildCost;
         return `
-          <div class="phone-card-lite">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:0.75rem;">${prod.emoji} ${esc(prod.name)} ${owned ? `(St. ${owned.level})` : ''}</strong>
-              <span style="font-size:0.7rem;font-weight:800;color:#2e7d57;">+${owned ? Math.round(owned.monthlyIncome * gear.onlineMult) : Math.round(prod.baseMonthlyPassive * gear.onlineMult)} €/M.</span>
+          <div class="phone-card-lite u-stack-xs">
+            <div class="u-between">
+              <strong class="u-text-xs">${esc(stripEmojis(prod.name))} ${owned ? `(Stufe ${owned.level})` : ''}</strong>
+              <span class="u-text-xs u-fw-700 txt-good">+${owned ? Math.round(owned.monthlyIncome * gear.onlineMult) : Math.round(prod.baseMonthlyPassive * gear.onlineMult)} €/M.</span>
             </div>
-            <button type="button" class="phone-btn primary" style="margin-top:5px;width:100%;" data-action="phone-hustle" data-mode="digital-product" data-id="${prod.id}" ${g.actionsLeft < 1 || g.privateLife.savings < cost ? 'disabled' : ''}>
-              ${owned ? `🔼 Update veröffentlichen (-${cost} € · 1 AP)` : `🚀 Produkt bauen & launchen (-${cost} € · 1 AP)`}
+            <button type="button" class="phone-btn primary u-w-full" data-action="phone-hustle" data-mode="digital-product" data-id="${prod.id}" ${g.actionsLeft < 1 || g.privateLife.savings < cost ? 'disabled' : ''}>
+              ${owned ? `Ausbauen (-${cost} € · 1 AP)` : `Veröffentlichen (-${cost} € · 1 AP)`}
             </button>
           </div>`;
       }).join('')}
@@ -476,22 +468,22 @@ function renderHustleApp(g, ph, gear, passive, ageYears) {
 
 function renderShopApp(g, ph, ageYears) {
   return `
-    <div class="phone-section-title" style="margin-top:0;">📱 Smartphone-Modelle</div>
-    <div style="display:flex;flex-direction:column;gap:7px;">
+    <div class="phone-section-title u-mt-0">Geräte-Stufen</div>
+    <div class="u-stack-xs">
       ${PHONE_TIERS.map((t) => {
         const owned = ph.tier >= t.tier;
         const locked = ageYears < t.minAge;
         return `
-          <div class="phone-card-lite">
-            <div style="display:flex;justify-content:space-between;">
-              <strong style="font-size:0.79rem;">${t.emoji} ${esc(t.name)}</strong>
-              <span class="rank-badge">${owned ? '✅ Aktiv' : `${t.price} €`}</span>
+          <div class="phone-card-lite u-stack-xs">
+            <div class="u-between">
+              <strong class="u-text-xs">${esc(stripEmojis(t.name))}</strong>
+              <span class="rank-badge">${owned ? 'Aktiv' : `${t.price} €`}</span>
             </div>
-            <div style="font-size:0.71rem;color:var(--text-muted);margin:3px 0 6px;">${esc(t.desc)}</div>
+            <div class="u-text-xs txt-muted">${esc(stripEmojis(t.desc))}</div>
             ${
               !owned
-                ? `<button type="button" class="phone-btn primary" style="width:100%;" data-action="phone-buy" data-kind="phone" data-id="${t.tier}" ${locked || g.privateLife.savings < t.price ? 'disabled' : ''}>
-                    ${locked ? `Erst ab ${t.minAge} Jahren` : `Kaufen (-${formatEUR(t.price)})`}
+                ? `<button type="button" class="phone-btn primary u-w-full" data-action="phone-buy" data-kind="phone" data-id="${t.tier}" ${locked || g.privateLife.savings < t.price ? 'disabled' : ''}>
+                    ${locked ? `Erst ab ${t.minAge} Jahren` : `Erwerben (-${formatEUR(t.price)})`}
                   </button>`
                 : ''
             }
@@ -499,21 +491,21 @@ function renderShopApp(g, ph, ageYears) {
       }).join('')}
     </div>
 
-    <div class="phone-section-title">🖥️ Zimmer- &amp; Creator-Equipment (erscheint sichtbar im Raum!)</div>
-    <div style="display:flex;flex-direction:column;gap:7px;">
+    <div class="phone-section-title">Studio- &amp; Arbeitsplatz-Ausstattung</div>
+    <div class="u-stack-xs">
       ${GEAR_SHOP_ITEMS.map((it) => {
         const owned = ph.gearOwned.includes(it.id);
         return `
-          <div class="phone-card-lite">
-            <div style="display:flex;justify-content:space-between;">
-              <strong style="font-size:0.78rem;">${it.emoji} ${esc(it.name)}</strong>
-              <span class="rank-badge">${owned ? '✅ Im Raum' : `${it.price} €`}</span>
+          <div class="phone-card-lite u-stack-xs">
+            <div class="u-between">
+              <strong class="u-text-xs">${esc(stripEmojis(it.name))}</strong>
+              <span class="rank-badge">${owned ? 'Vorhanden' : `${it.price} €`}</span>
             </div>
-            <div style="font-size:0.71rem;color:var(--text-muted);margin:3px 0 6px;">${esc(it.desc)}</div>
+            <div class="u-text-xs txt-muted">${esc(stripEmojis(it.desc))}</div>
             ${
               !owned
-                ? `<button type="button" class="phone-btn primary" style="width:100%;" data-action="phone-buy" data-kind="gear" data-id="${it.id}" ${g.privateLife.savings < it.price ? 'disabled' : ''}>
-                    Aufstellen (-${formatEUR(it.price)})
+                ? `<button type="button" class="phone-btn primary u-w-full" data-action="phone-buy" data-kind="gear" data-id="${it.id}" ${g.privateLife.savings < it.price ? 'disabled' : ''}>
+                    Anschaffen (-${formatEUR(it.price)})
                   </button>`
                 : ''
             }
@@ -527,33 +519,32 @@ function renderDepotApp(g, ph, depotSum, weather, ageYears) {
   const d = ph.depot;
   if (!d.unlocked) {
     return `
-      <div class="phone-card-lite" style="text-align:center;padding:16px;">
-        <div style="font-size:2rem;">🔒📈</div>
-        <strong style="display:block;margin:6px 0;">Junior-Depot noch gesperrt</strong>
-        <p style="font-size:0.75rem;color:var(--text-muted);">
-          Unter 18 Jahren müssen deine Eltern zustimmen. Frag sie direkt in <strong>💬 FunkChat → Eltern</strong> (ab 60 % Vertrauen gibt es sogar 50 € Startgeschenk!).
+      <div class="phone-card-lite u-stack-sm u-text-center">
+        <strong class="u-text-sm">Junior-Depot noch gesperrt</strong>
+        <p class="u-text-xs txt-muted u-m-0">
+          Unter 18 Jahren ist die Zustimmung der Eltern nötig. Öffne FunkChat und bitte deine Eltern um Freigabe (ab 60 % Vertrauen inkl. 50 € Startguthaben).
         </p>
-        <button type="button" class="phone-btn primary" data-action="phone-app" data-app="chat">Zu FunkChat → Eltern</button>
+        <button type="button" class="phone-btn primary u-w-full" data-action="phone-app" data-app="chat">Zu FunkChat wechseln</button>
       </div>
     `;
   }
 
   const etfProfit = d.etfValue - d.etfInvested;
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#3a2a21,#b4532f);">
-      <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
-        <span>📈 NeoDepot Vermögen</span>
-        <span>${esc(weather.short)}</span>
+    <div class="phone-widget-card u-stack-xs">
+      <div class="u-between u-text-xs">
+        <span>NeoDepot Bestand</span>
+        <span>${esc(stripEmojis(weather.short))}</span>
       </div>
-      <div style="font-size:1.3rem;font-weight:900;margin:2px 0;">${formatEUR(depotSum)}</div>
-      <div style="font-size:0.72rem;">
-        Letzter Monat: <strong style="color:${d.lastMonthReturnEur >= 0 ? '#9cc9ae' : '#e9b4a9'};">${d.lastMonthReturnEur >= 0 ? '+' : ''}${formatEUR(d.lastMonthReturnEur)}</strong>
+      <div class="u-text-lg u-fw-800 num">${formatEUR(depotSum)}</div>
+      <div class="u-text-xs">
+        Vormonat: <strong>${d.lastMonthReturnEur >= 0 ? '+' : ''}${formatEUR(d.lastMonthReturnEur)}</strong>
       </div>
     </div>
 
-    <div class="phone-card-lite" style="margin-top:8px;">
-      <strong style="font-size:0.77rem;display:block;margin-bottom:5px;">🔄 Automatischer Welt-ETF-Sparplan (Zinseszins!):</strong>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+    <div class="phone-card-lite u-mt-2 u-stack-xs">
+      <strong class="u-text-xs">Monatlicher Welt-ETF-Sparplan</strong>
+      <div class="u-row-tight">
         ${[0, 25, 100, 300, 800]
           .map(
             (amt) => `
@@ -565,50 +556,50 @@ function renderDepotApp(g, ph, depotSum, weather, ageYears) {
       </div>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
-      <div class="phone-card-lite">
-        <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
-          <strong>🌍 Welt-ETF (Basis)</strong>
-          <strong>${formatEUR(d.etfValue)} <small style="color:${etfProfit >= 0 ? '#2e7d57' : '#e11d48'};">(${etfProfit >= 0 ? '+' : ''}${formatEUR(etfProfit)})</small></strong>
+    <div class="u-stack-xs u-mt-2">
+      <div class="phone-card-lite u-stack-xs">
+        <div class="u-between u-text-xs">
+          <strong>Welt-ETF (Basis)</strong>
+          <strong class="num">${formatEUR(d.etfValue)} <span class="${etfProfit >= 0 ? 'txt-good' : 'txt-bad'}">(${etfProfit >= 0 ? '+' : ''}${formatEUR(etfProfit)})</span></strong>
         </div>
-        <div style="display:flex;gap:5px;margin-top:6px;">
+        <div class="u-row-tight">
           <button type="button" class="phone-btn primary" data-action="phone-depot" data-type="invest" data-asset="etf" data-amt="200" ${g.privateLife.savings < 200 ? 'disabled' : ''}>+200 €</button>
           <button type="button" class="phone-btn primary" data-action="phone-depot" data-type="invest" data-asset="etf" data-amt="1000" ${g.privateLife.savings < 1000 ? 'disabled' : ''}>+1.000 €</button>
           <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="etf" data-amt="500" ${d.etfValue <= 0 ? 'disabled' : ''}>Auszahlen</button>
         </div>
       </div>
 
-      <div class="phone-card-lite">
-        <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
-          <strong>🏦 Tagesgeld-Zinskonto</strong>
-          <strong>${formatEUR(d.tagesgeld)}</strong>
+      <div class="phone-card-lite u-stack-xs">
+        <div class="u-between u-text-xs">
+          <strong>Tagesgeld-Reserve</strong>
+          <strong class="num">${formatEUR(d.tagesgeld)}</strong>
         </div>
-        <div style="display:flex;gap:5px;margin-top:6px;">
-          <button type="button" class="phone-btn" data-action="phone-depot" data-type="invest" data-asset="tagesgeld" data-amt="500" ${g.privateLife.savings < 500 ? 'disabled' : ''}>+500 € parken</button>
-          <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="tagesgeld" data-amt="0" ${d.tagesgeld <= 0 ? 'disabled' : ''}>Alles abheben</button>
+        <div class="u-row-tight">
+          <button type="button" class="phone-btn" data-action="phone-depot" data-type="invest" data-asset="tagesgeld" data-amt="500" ${g.privateLife.savings < 500 ? 'disabled' : ''}>+500 € anlegen</button>
+          <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="tagesgeld" data-amt="0" ${d.tagesgeld <= 0 ? 'disabled' : ''}>Abheben</button>
         </div>
       </div>
 
-      <div class="phone-card-lite">
-        <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
-          <strong>🚀 Tech- &amp; Branchen-Aktien</strong>
-          <strong>${formatEUR(d.stocksValue)}</strong>
+      <div class="phone-card-lite u-stack-xs">
+        <div class="u-between u-text-xs">
+          <strong>Einzelaktien</strong>
+          <strong class="num">${formatEUR(d.stocksValue)}</strong>
         </div>
-        <div style="display:flex;gap:5px;margin-top:6px;">
+        <div class="u-row-tight">
           <button type="button" class="phone-btn" data-action="phone-depot" data-type="invest" data-asset="stocks" data-amt="300" ${g.privateLife.savings < 300 ? 'disabled' : ''}>+300 €</button>
           <button type="button" class="phone-btn" data-action="phone-depot" data-type="invest" data-asset="stocks" data-amt="1500" ${g.privateLife.savings < 1500 ? 'disabled' : ''}>+1.500 €</button>
           <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="stocks" data-amt="0" ${d.stocksValue <= 0 ? 'disabled' : ''}>Verkaufen</button>
         </div>
       </div>
 
-      <div class="phone-card-lite">
-        <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
-          <strong>⚡ Trend-Coins (Hochrisiko!)</strong>
-          <strong>${formatEUR(d.coinsValue)}</strong>
+      <div class="phone-card-lite u-stack-xs">
+        <div class="u-between u-text-xs">
+          <strong>Krypto-Werte (Spekulativ)</strong>
+          <strong class="num">${formatEUR(d.coinsValue)}</strong>
         </div>
-        <div style="display:flex;gap:5px;margin-top:6px;">
-          <button type="button" class="phone-btn danger" data-action="phone-depot" data-type="invest" data-asset="coins" data-amt="150" ${ageYears < 18 || g.privateLife.savings < 150 ? 'disabled' : ''}>${ageYears < 18 ? 'Ab 18 J.' : '+150 € zocken'}</button>
-          <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="coins" data-amt="0" ${d.coinsValue <= 0 ? 'disabled' : ''}>Cashout</button>
+        <div class="u-row-tight">
+          <button type="button" class="phone-btn danger" data-action="phone-depot" data-type="invest" data-asset="coins" data-amt="150" ${ageYears < 18 || g.privateLife.savings < 150 ? 'disabled' : ''}>${ageYears < 18 ? 'Ab 18 J.' : '+150 € einsetzen'}</button>
+          <button type="button" class="phone-btn" data-action="phone-depot" data-type="withdraw" data-asset="coins" data-amt="0" ${d.coinsValue <= 0 ? 'disabled' : ''}>Verkaufen</button>
         </div>
       </div>
     </div>
@@ -619,53 +610,56 @@ function renderKiezMapApp(g, m, ph, weather, isLc) {
   const hasBigCo = !isLc || g.lifecycle.hasBigCompany;
   return `
     <div class="phone-kiez-map">
-      <img src="./assets/scene_kiez_city.jpg" alt="3D Kiez-Stadtkarte" class="phone-kiez-img" loading="lazy" />
+      <img src="./assets/scene_kiez_city.jpg" alt="Stadtkarte" width="320" height="176" class="phone-kiez-img" loading="lazy" />
       ${
         isLc
           ? `<button type="button" class="kiez-pin" style="top:34%;left:18%;" data-action="open-view" data-view="${g.lifecycle.school.inSchool ? 'school' : 'education'}">
-              ${g.lifecycle.school.inSchool ? '🎒 Schule' : '🎓 Campus'}
+              ${g.lifecycle.school.inSchool ? 'Schule' : 'Campus'}
             </button>`
           : ''
       }
       <button type="button" class="kiez-pin" style="top:70%;left:36%;" data-action="open-view" data-view="privatelife">
-        🏡 ${esc(m.priv.home.emoji)} Zuhause
+        Zuhause
       </button>
       ${
         hasBigCo
           ? `<button type="button" class="kiez-pin" style="top:20%;left:48%;" data-action="open-view" data-view="tower">
-              🏛️ HQ
+              Zentrale
             </button>`
           : ''
       }
       ${
         hasBigCo && (g.isRealEstateStartup || m.pf.buildingCount > 0 || g.realEstate.devProjects.length > 0)
           ? `<button type="button" class="kiez-pin" style="top:24%;left:68%;" data-action="open-immo-hub">
-              🏗️ ${m.pf.buildingCount} Häuser
+              ${m.pf.buildingCount} Immobilien
             </button>`
           : ''
       }
     </div>
 
-    <div class="phone-card-lite" style="margin-top:8px;">
-      <strong style="font-size:0.77rem;display:block;">${esc(weather.name)} (noch ${ph.marketWeather.monthsLeft} M.)</strong>
-      <div style="font-size:0.71rem;color:var(--text-muted);margin-top:2px;">${esc(weather.desc)}</div>
+    <div class="phone-card-lite u-mt-2">
+      <strong class="u-text-xs">${esc(stripEmojis(weather.name))} (noch ${ph.marketWeather.monthsLeft} M.)</strong>
+      <div class="u-text-xs txt-muted">${esc(stripEmojis(weather.desc))}</div>
     </div>
 
-    <div class="phone-section-title">📸 Polaroid-Erinnerungen (${ph.memories.length})</div>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      ${ph.memories
-        .slice(0, 8)
-        .map(
-          (mem) => `
-        <div class="phone-polaroid-row">
-          <span style="font-size:1.15rem;">${mem.emoji}</span>
-          <div style="font-size:0.72rem;">
-            <strong>${esc(mem.caption)}</strong>
-            <div style="color:var(--text-muted);font-size:0.67rem;">${esc(mem.age || `Monat ${mem.month}`)}</div>
-          </div>
-        </div>`
-        )
-        .join('')}
+    <div class="phone-section-title">Chronik-Einträge (${ph.memories.length})</div>
+    <div class="u-stack-xs">
+      ${
+        ph.memories.length === 0
+          ? `<div class="phone-card-lite u-text-xs txt-muted">Noch keine Einträge vorhanden.</div>`
+          : ph.memories
+              .slice(0, 8)
+              .map(
+                (mem) => `
+              <div class="phone-polaroid-row">
+                <div class="u-text-xs">
+                  <strong>${esc(stripEmojis(mem.caption))}</strong>
+                  <div class="txt-muted">${esc(mem.age || `Monat ${mem.month}`)}</div>
+                </div>
+              </div>`
+              )
+              .join('')
+      }
     </div>
   `;
 }

@@ -1,13 +1,10 @@
-// UI-Views fuer den schwebenden Monatsabschluss (alle Modi) und den
-// Ultimativen Lebens- & Startup-Weg (14 -> 85+ Jahre):
-// - Floating Control Dock (unten rechts auf jeder Seite)
-// - Lebens-Zentrale (Phase 1..5, Gesundheit, Kinder, Ehrenamt, Ruhestand, Biografie)
-// - Schule, Elternhaus, Nebenjobs & Jugend-Startup (Phase 1)
-// - Vorlieben, 13 moderne Wunschberufe, Ausbildung/Studium, 2. Bildungsweg & Grossgruendung
+// Ansichten für den Lebens- & Karriere-Modus (14 bis 85+ Jahre):
+// - Lebens-Zentrale (Gesundheit, Familie, Ehrenamt, Ruhestand, Biografie)
+// - Schule, Elternhaus, Nebenjobs & Jugend-Projekt
+// - Vorlieben, 13 Wunschberufe, Studium, 2. Bildungsweg & Unternehmensgründung
 
 import { STARTUP_IDEAS } from './data.js';
 import {
-  LIFECYCLE_DIFFICULTIES,
   SCHOOL_SUBJECTS,
   SCHOOL_CLUBS,
   YOUTH_SIDE_JOBS,
@@ -27,6 +24,7 @@ import {
 } from './youth_and_lifecycle.js';
 import { renderLifecycleHubSceneSVG, renderClayDioramaBanner, getSeasonTheme } from './scenes.js';
 import { formatEUR, formatCompactEUR } from './prng.js';
+import { icon, stripEmojis } from './ui/icons.js';
 
 function esc(str) {
   return String(str ?? '')
@@ -36,38 +34,9 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
-export function renderFloatingControlDock(g, m) {
-  const isLc = Boolean(g.lifecycle?.enabled);
-  const ageYears = isLc ? getAgeYears(g.lifecycle.ageMonths) : 28;
-  const hasFreeAp = g.actionsLeft > 0;
-  const showNova = !isLc || g.lifecycle.hasBigCompany;
-
-  return `
-    <div class="floating-control-dock" role="region" aria-label="Monats-Steuerung">
-      ${
-        showNova
-          ? `<button type="button" class="dock-nova-btn" data-action="open-nova" title="Assistentin Nora öffnen">
-              ${g.assistant.directTaskUsedMonth !== g.month ? '<span class="nova-pulse"></span>' : ''}
-              <span>🤖 Nora</span>
-            </button>`
-          : ''
-      }
-      <div class="dock-ap-pill" title="Verbleibende Aktionspunkte in diesem Monat">
-        ⚡ <strong>${g.actionsLeft}/${m.maxAp}</strong> AP
-      </div>
-      <div class="dock-ff-group" title="Jahresweise vorspulen — stoppt automatisch bei wichtigen Events & Prüfungen!">
-        ${isLc ? `<button type="button" class="dock-ff-btn" data-action="fast-forward" data-months="3">+3M</button>` : ''}
-        <button type="button" class="dock-ff-btn" data-action="fast-forward" data-months="12">⏩ 1J</button>
-        <button type="button" class="dock-ff-btn" data-action="fast-forward" data-months="24">2J</button>
-        <button type="button" class="dock-ff-btn" data-action="fast-forward" data-months="60">5J</button>
-        <button type="button" class="dock-ff-btn" data-action="fast-forward" data-months="120">10J</button>
-      </div>
-      <button type="button" class="dock-end-month-btn ${hasFreeAp ? 'has-ap' : 'ready'}" data-action="end-month" title="Aktuellen Monat abschließen (${hasFreeAp ? `noch ${g.actionsLeft} AP verfügbar` : 'alle AP genutzt'})">
-        <span>🗓️ Monat abschließen</span>
-        ${hasFreeAp ? `<span class="dock-ap-hint">${g.actionsLeft} AP frei</span>` : '<span class="dock-ready-dot">✓</span>'}
-      </button>
-    </div>
-  `;
+// Abwärtskompatibler Export (Monatssteuerung sitzt nun im einheitlichen Top-HUD).
+export function renderFloatingControlDock() {
+  return '';
 }
 
 export function renderLifeHubView(g, m, renderTopGameBar) {
@@ -92,23 +61,23 @@ export function renderLifeHubView(g, m, renderTopGameBar) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="rank-badge">${phaseMeta.emoji} ${esc(phaseMeta.badge)}</span>
-              <span class="rank-badge" style="background:#f6e1d5;color:var(--brand-indigo);">${esc(diff.short)} · Gen. ${lc.generation}</span>
-              <span class="rank-badge" style="background:#e6f0e8;color:#24654a;">${getSeasonLabel(g.month)} · 🎂 ${ageLabel}</span>
+            <div class="u-row-tight u-mb-1">
+              <span class="gw-badge gw-badge--accent">${esc(stripEmojis(phaseMeta.badge))}</span>
+              <span class="gw-badge">${esc(stripEmojis(diff.short))} · Gen. ${lc.generation}</span>
+              <span class="gw-badge gw-badge--good">${esc(stripEmojis(getSeasonLabel(g.month)))} · ${esc(ageLabel)}</span>
             </div>
-            <h2 style="margin:6px 0 0;">🌱 Lebens-Zentrale von ${esc(g.founderName)}</h2>
+            <h2 class="u-m-0">Lebensweg von ${esc(g.founderName)}</h2>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <div class="u-row-tight">
             ${
               lc.hasBigCompany
-                ? `<button type="button" class="btn-cta" style="margin:0;padding:9px 16px;" data-action="open-view" data-view="tower">🏛️ Zum Firmen-Hauptquartier (${esc(g.companyName)})</button>`
+                ? `<button type="button" class="btn btn--primary" data-action="open-view" data-view="tower">${icon('hq', 15)}<span>Zur Zentrale (${esc(g.companyName)})</span></button>`
                 : ''
             }
             ${
               lc.school.inSchool
-                ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="open-view" data-view="school">🎒 Schule, Jobs &amp; Jugend-Startup</button>`
-                : `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="open-view" data-view="education">🎓 Berufe, Studium &amp; Gründung</button>`
+                ? `<button type="button" class="btn-soft" data-action="open-view" data-view="school">${icon('school', 15)}<span>Schule &amp; Nebenjobs</span></button>`
+                : `<button type="button" class="btn-soft" data-action="open-view" data-view="education">${icon('award', 15)}<span>Berufe &amp; Gründung</span></button>`
             }
           </div>
         </div>
@@ -117,120 +86,118 @@ export function renderLifeHubView(g, m, renderTopGameBar) {
 
         <div class="immo-kpi-strip">
           <div class="immo-kpi-card">
-            <span>PRIVAT-ERSPARTES</span>
-            <strong style="color:var(--brand-indigo);">${formatEUR(g.privateLife.savings)}</strong>
-            <small style="color:${m.priv.monthlySavingsDelta >= 0 ? '#2e7d57' : '#e11d48'};font-weight:700;">
+            <span>Erspartes</span>
+            <strong class="txt-accent">${formatEUR(g.privateLife.savings)}</strong>
+            <small class="${m.priv.monthlySavingsDelta >= 0 ? 'txt-good' : 'txt-bad'} u-fw-700 num">
               ${m.priv.monthlySavingsDelta >= 0 ? '+' : ''}${formatEUR(m.priv.monthlySavingsDelta)}/Mon.
             </small>
           </div>
           <div class="immo-kpi-card">
-            <span>GESUNDHEIT &amp; ENERGIE</span>
-            <strong style="color:${lc.health < 45 ? '#e11d48' : '#2e7d57'};">❤️ ${lc.health}% · ⚡ ${lc.energy}%</strong>
-            <small style="color:var(--text-muted);">${lc.burnoutMonthsLeft > 0 ? '⚠️ Erschöpfungspause!' : `Glück ${g.privateLife.happiness}%`}</small>
+            <span>Gesundheit &amp; Energie</span>
+            <strong class="${lc.health < 45 ? 'txt-bad' : 'txt-good'}">${lc.health} % · ${lc.energy} %</strong>
+            <small class="txt-muted">${lc.burnoutMonthsLeft > 0 ? 'Erholungspause aktiv' : `Zufriedenheit ${g.privateLife.happiness} %`}</small>
           </div>
           <div class="immo-kpi-card">
-            <span>${lc.school.inSchool ? 'SCHULE & SCHNITT' : 'ABSCHLUSS & BERUF'}</span>
-            <strong>${lc.school.inSchool ? `Klasse ${lc.school.gradeClass} · Ø ${gpa.toFixed(2)}` : esc(deg.short)}</strong>
-            <small style="color:var(--text-muted);">${lc.education.active ? `Ausb./Stud.: ${lc.education.monthsDone}/${lc.education.monthsTotal} M.` : g.job.employed ? esc(g.job.positionTitle) : `Ziel: ${dream.emoji} ${esc(dream.name)}`}</small>
+            <span>${lc.school.inSchool ? 'Schule & Schnitt' : 'Abschluss & Beruf'}</span>
+            <strong>${lc.school.inSchool ? `Klasse ${lc.school.gradeClass} · Schnitt ${gpa.toFixed(2)}` : esc(stripEmojis(deg.short))}</strong>
+            <small class="txt-muted">${lc.education.active ? `Ausbildung/Studium: ${lc.education.monthsDone}/${lc.education.monthsTotal} M.` : g.job.employed ? esc(g.job.positionTitle) : `Wunschberuf: ${esc(stripEmojis(dream.name))}`}</small>
           </div>
           <div class="immo-kpi-card">
-            <span>${ageYears < 18 ? 'ELTERNHAUS & VERTRAUEN' : 'GESAMTVERMÖGEN'}</span>
-            <strong>${ageYears < 18 ? `🤝 ${lc.parents.trust}% · +${lc.parents.allowance} €` : formatCompactEUR(m.totalFounderWealth)}</strong>
-            <small style="color:var(--text-muted);">${ageYears < 18 ? (lc.parents.startupConsent ? '✅ Startup-OK' : '⏳ Startup-OK nötig') : `Gemeinwohl ${m.impactMultiplier}x`}</small>
+            <span>${ageYears < 18 ? 'Elternhaus & Vertrauen' : 'Gesamtvermögen'}</span>
+            <strong>${ageYears < 18 ? `${lc.parents.trust} % · +${lc.parents.allowance} €` : formatCompactEUR(m.totalFounderWealth)}</strong>
+            <small class="txt-muted">${ageYears < 18 ? (lc.parents.startupConsent ? 'Gründung erlaubt' : 'Einwilligung offen') : `Gemeinwohl ${m.impactMultiplier}x`}</small>
           </div>
         </div>
 
         <div class="room-columns">
-          <!-- Linke Spalte: Aktuelle Lebens-Schwerpunkte -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <h3>🧭 Deine nächsten Schritte (${esc(phaseMeta.label)})</h3>
-              <div style="display:flex;flex-direction:column;gap:10px;">
+              <h3>Nächste Stationen (${esc(stripEmojis(phaseMeta.label))})</h3>
+              <div class="u-stack-sm">
                 ${
                   lc.school.inSchool
                     ? `
                   <div class="life-action-banner">
                     <div>
-                      <strong>🎒 Schule (${lc.school.gradeClass}. Klasse · Monat ${lc.school.monthInSchoolYear}/12)</strong>
-                      <div style="font-size:0.78rem;color:var(--text-body);">
-                        Aktueller Schnitt: <strong>${gpa.toFixed(2)}</strong> ${lc.school.blueLetterWarning ? '· ⚠️ Blauer Brief!' : ''} · ${activeSideJob ? `Nebenjob: ${activeSideJob.emoji} ${esc(activeSideJob.name)}` : 'Noch kein Nebenjob aktiv'}
+                      <strong>Schule (${lc.school.gradeClass}. Klasse · Monat ${lc.school.monthInSchoolYear}/12)</strong>
+                      <div class="u-text-xs txt-body">
+                        Notenschnitt: <strong>${gpa.toFixed(2)}</strong>${lc.school.blueLetterWarning ? ' · Versetzung gefährdet' : ''} · ${activeSideJob ? `Nebenjob: ${esc(stripEmojis(activeSideJob.name))}` : 'Kein Nebenjob aktiv'}
                       </div>
                     </div>
-                    <button type="button" class="btn-cta" style="margin:0;width:auto;padding:8px 14px;" data-action="open-view" data-view="school">Zur Schule →</button>
+                    <button type="button" class="btn btn--primary" data-action="open-view" data-view="school">Schule öffnen</button>
                   </div>`
                     : ''
                 }
 
                 <div class="life-action-banner">
                   <div>
-                    <strong>🎯 Wunschberuf: ${dream.emoji} ${esc(dream.name)}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-body);">
-                      ${dreamCheck.eligible ? '✅ Voraussetzungen erfüllt!' : `⏳ ${esc(dreamCheck.reasons[0])}`} · Top-Vorlieben: ${topInterests.map((i) => `${i.emoji} ${i.name}`).join(', ')}
+                    <strong>Wunschberuf: ${esc(stripEmojis(dream.name))}</strong>
+                    <div class="u-text-xs txt-body">
+                      ${dreamCheck.eligible ? 'Voraussetzungen erfüllt' : esc(stripEmojis(dreamCheck.reasons[0]))} · Schwerpunkte: ${topInterests.map((i) => esc(stripEmojis(i.name))).join(', ')}
                     </div>
                   </div>
-                  <button type="button" class="btn-soft" data-action="open-view" data-view="education">Berufswelt →</button>
+                  <button type="button" class="btn-soft" data-action="open-view" data-view="education">Berufswelt</button>
                 </div>
 
                 <div class="life-action-banner">
                   <div>
-                    <strong>${ys && !ys.scaledToBig && !ys.soldFor ? `${ys.emoji} Jugend-Startup: ${esc(ys.companyName)}` : lc.hasBigCompany ? `🏛️ Unternehmen: ${esc(g.companyName)}` : '🚀 Startup & Unternehmertum'}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-body);">
+                    <strong>${ys && !ys.scaledToBig && !ys.soldFor ? `Jugend-Projekt: ${esc(ys.companyName)}` : lc.hasBigCompany ? `Unternehmen: ${esc(g.companyName)}` : 'Eigenes Unternehmen'}</strong>
+                    <div class="u-text-xs txt-body">
                       ${
                         lc.hasBigCompany
-                          ? `Kasse ${formatEUR(g.cash)} · Bewertung ${formatCompactEUR(m.valuation)} · Team ${g.employees.length}`
+                          ? `Kasse ${formatEUR(g.cash)} · Firmenwert ${formatCompactEUR(m.valuation)} · Team ${g.employees.length}`
                           : ys && !ys.scaledToBig && !ys.soldFor
-                            ? `Stufe ${ys.level} · ${ys.customers} Kunden · Gewinn ${ym.monthlyProfit >= 0 ? '+' : ''}${formatEUR(ym.monthlyProfit)}/Mon. · Wert ${formatEUR(ym.valuation)}`
+                            ? `Stufe ${ys.level} · ${ys.customers} Kunden · Ergebnis ${ym.monthlyProfit >= 0 ? '+' : ''}${formatEUR(ym.monthlyProfit)}/Mon. · Wert ${formatEUR(ym.valuation)}`
                             : ageYears < 18
-                              ? 'Spare über Nebenjobs 250–550 € an und hol dir das Eltern-OK für dein erstes Jugend-Startup!'
-                              : 'Du bist volljährig! Gründe jetzt dein großes GründerWerk-Unternehmen (Tech, GreenTech oder Immobilien)!'
+                              ? 'Spare über Nebenjobs 250 bis 550 € an und bitte deine Eltern um Zustimmung für dein erstes Projekt.'
+                              : 'Ab 18 Jahren steht dir die reguläre Unternehmensgründung in allen Branchen offen.'
                       }
                     </div>
                   </div>
-                  <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="open-view" data-view="${lc.hasBigCompany ? 'tower' : ageYears < 18 ? 'school' : 'education'}">
-                    ${lc.hasBigCompany ? 'Zum HQ →' : 'Öffnen →'}
+                  <button type="button" class="btn-soft" data-action="open-view" data-view="${lc.hasBigCompany ? 'tower' : ageYears < 18 ? 'school' : 'education'}">
+                    ${lc.hasBigCompany ? 'Zur Zentrale' : 'Ansehen'}
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Gesundheit, Freizeit, Führerschein & Ehrenamt -->
             <div class="white-panel">
-              <h3>❤️ Gesundheit, Mobilität &amp; Gesellschaft</h3>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <h3>Gesundheit, Mobilität &amp; Engagement</h3>
+              <div class="u-row u-mb-3">
                 <button type="button" class="btn-soft" data-action="life-wellness" data-type="sport" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                  🏃 Sport &amp; Fitness (-${ageYears < 18 ? 20 : 65} € · +10 Ges., +18 En.)
+                  Sport &amp; Bewegung (-${ageYears < 18 ? 20 : 65} € · +10 Ges., +18 En.)
                 </button>
                 <button type="button" class="btn-soft" data-action="life-wellness" data-type="vacation" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                  🏖️ Urlaub / Auszeit (-${ageYears < 18 ? 150 : 1200} € · Burnout-Reset!)
+                  Erholungsurlaub (-${ageYears < 18 ? 150 : 1200} € · Abbau Erschöpfung)
                 </button>
                 <button type="button" class="btn-soft" data-action="life-wellness" data-type="checkup" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                  🩺 Vorsorge-Checkup (-180 € · +16 Gesundheit)
+                  Vorsorgeuntersuchung (-180 € · +16 Gesundheit)
                 </button>
                 ${
                   !lc.hasDriversLicense && ageYears >= 17
-                    ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="life-wellness" data-type="drivers-license" ${g.actionsLeft < 1 || g.privateLife.savings < 2400 ? 'disabled' : ''}>
-                        🚗 Führerschein machen (-2.400 € · schaltet Autos frei!)
+                    ? `<button type="button" class="btn-soft" data-action="life-wellness" data-type="drivers-license" ${g.actionsLeft < 1 || g.privateLife.savings < 2400 ? 'disabled' : ''}>
+                        Führerschein erwerben (-2.400 €)
                       </button>`
-                    : `<span class="rank-badge" style="align-self:center;">🚗 Führerschein: ${lc.hasDriversLicense ? '✅ Bestanden' : 'ab 17 Jahren'}</span>`
+                    : `<span class="gw-badge">Führerschein: ${lc.hasDriversLicense ? 'Vorhanden' : 'ab 17 Jahren'}</span>`
                 }
               </div>
 
               ${
                 ageYears >= 28
                   ? `
-                <div style="border-top:1px solid var(--border-light);padding-top:10px;">
-                  <strong style="font-size:0.84rem;display:block;margin-bottom:6px;">🌍 Ehrenamt &amp; gesellschaftliche Rollen:</strong>
-                  <div style="display:flex;flex-direction:column;gap:7px;">
+                <div class="u-mt-3">
+                  <strong class="u-text-sm u-mb-2 u-flex">Ehrenamt &amp; gesellschaftliche Aufgaben</strong>
+                  <div class="u-stack-xs">
                     ${CIVIC_ROLES.map((r) => {
                       const active = lc.civicRoles.includes(r.id);
                       const locked = ageYears < r.minAge;
                       return `
-                        <button type="button" class="sidehustle-toggle ${active ? 'on' : ''}" style="margin:0;text-align:left;" data-action="toggle-civic" data-id="${r.id}" ${locked ? 'disabled' : ''}>
+                        <button type="button" class="gw-card gw-card--sunk gw-card--interactive u-between ${active ? 'gw-card--selected' : ''}" data-action="toggle-civic" data-id="${r.id}" ${locked ? 'disabled' : ''}>
                           <div>
-                            <strong style="display:block;font-size:0.83rem;">${r.emoji} ${esc(r.name)} ${locked ? `(ab ${r.minAge} J.)` : ''}</strong>
-                            <span style="font-size:0.74rem;color:var(--text-muted);">${esc(r.desc)} (+${r.impactAdd.toFixed(2)}x Gemeinwohl${r.cost > 0 ? ` · -${r.cost} €/M.` : ''})</span>
+                            <strong class="u-text-sm">${esc(stripEmojis(r.name))} ${locked ? `(ab ${r.minAge} J.)` : ''}</strong>
+                            <div class="u-text-xs txt-muted">${esc(stripEmojis(r.desc))} (+${r.impactAdd.toFixed(2)}x Gemeinwohl${r.cost > 0 ? ` · -${r.cost} €/M.` : ''})</div>
                           </div>
-                          <span>${active ? '✅' : '○'}</span>
+                          <span class="gw-badge ${active ? 'gw-badge--good' : ''}">${active ? 'Aktiv' : 'Wählen'}</span>
                         </button>`;
                     }).join('')}
                   </div>
@@ -239,18 +206,17 @@ export function renderLifeHubView(g, m, renderTopGameBar) {
               }
             </div>
 
-            <!-- Mitwachsende Kinder & Ruhestand / Nachfolge -->
             ${
               lc.childrenProfiles.length > 0
                 ? `
               <div class="white-panel">
-                <h3>👨‍👩‍👧 Deine Familie &amp; mitwachsende Kinder</h3>
-                <div style="display:flex;flex-direction:column;gap:8px;">
+                <h3>Familie &amp; Kinder</h3>
+                <div class="u-stack-xs">
                   ${lc.childrenProfiles
                     .map((c) => {
                       const cy = Math.floor(c.ageMonths / 12);
-                      const stage = cy < 6 ? 'Kleinkind' : cy < 15 ? 'Schulkind' : cy < 19 ? 'Teenager' : 'Erwachsen (Nachfolge-fähig!)';
-                      return `<div class="stat-line"><span>🧒 <strong>${esc(c.name)}</strong> · ${cy} Jahre (${stage})</span><span class="rank-badge">Interesse: ${esc(c.interest)}</span></div>`;
+                      const stage = cy < 6 ? 'Kleinkind' : cy < 15 ? 'Schulkind' : cy < 19 ? 'Jugendalter' : 'Erwachsen (Nachfolge möglich)';
+                      return `<div class="stat-line"><span><strong>${esc(c.name)}</strong> · ${cy} Jahre (${stage})</span><span class="rank-badge">Neigung: ${esc(stripEmojis(c.interest))}</span></div>`;
                     })
                     .join('')}
                 </div>
@@ -261,32 +227,32 @@ export function renderLifeHubView(g, m, renderTopGameBar) {
             ${
               ageYears >= 63
                 ? `
-              <div class="white-panel" style="border:2px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#ffffff);">
-                <h3>🌅 Ruhestand, Rente &amp; Unternehmens-Nachfolge</h3>
-                <p style="font-size:0.82rem;color:var(--text-body);margin-top:0;">
+              <div class="white-panel">
+                <h3>Ruhestand, Rente &amp; Unternehmensnachfolge</h3>
+                <p class="u-text-sm txt-body u-mt-0">
                   ${
                     lc.retired
-                      ? `Du bist im Ruhestand! Monatliche Rente: <strong>+${formatEUR(lc.pensionMonthly)}</strong>.`
-                      : `Beitragsjahre: <strong>${Math.round((lc.careerContributionMonths || 0) / 12)} Jahre</strong>. Wähle deinen Ruhestand ${lc.hasBigCompany ? 'inklusive Nachfolge für dein Unternehmen' : ''}:`
+                      ? `Du befindest dich im Ruhestand. Monatliche Rente: <strong>+${formatEUR(lc.pensionMonthly)}</strong>.`
+                      : `Beitragsjahre: <strong>${Math.round((lc.careerContributionMonths || 0) / 12)} Jahre</strong>. Wähle den Übergang in den Ruhestand${lc.hasBigCompany ? ' samt Nachfolgeregelung' : ''}:`
                   }
                 </p>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div class="u-row">
                   ${
                     !lc.retired && !lc.hasBigCompany
-                      ? `<button type="button" class="btn-cta" style="margin:0;width:auto;" data-action="enter-retirement" data-succ="none">🌅 In den Ruhestand wechseln</button>`
+                      ? `<button type="button" class="btn btn--primary" data-action="enter-retirement" data-succ="none">In den Ruhestand eintreten</button>`
                       : ''
                   }
                   ${
                     lc.hasBigCompany && !lc.successionChoice
                       ? `
-                    <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="enter-retirement" data-succ="family">👨‍👩‍👧 Familien-Nachfolge (an erwachsenes Kind)</button>
-                    <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="enter-retirement" data-succ="mbo">🤝 Management-Buyout (Team übernimmt + Auszahlung)</button>
-                    <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="enter-retirement" data-succ="foundation">🌍 Gemeinwohl-Stiftung (+0,90x Impact &amp; +1.800 €/M. Rente)</button>`
+                    <button type="button" class="btn-soft" data-action="enter-retirement" data-succ="family">Familien-Nachfolge</button>
+                    <button type="button" class="btn-soft" data-action="enter-retirement" data-succ="mbo">Management-Buyout</button>
+                    <button type="button" class="btn-soft" data-action="enter-retirement" data-succ="foundation">Gemeinwohl-Stiftung (+0,90x)</button>`
                       : ''
                   }
                   ${
                     ageYears >= 65
-                      ? `<button type="button" class="btn-cta" style="margin:0;width:auto;background:linear-gradient(135deg,#b4532f,#9c4626);" data-action="finish-life-legacy">👑 Lebenswerk feierlich abschließen &amp; Biografie ansehen</button>`
+                      ? `<button type="button" class="btn btn--primary" data-action="finish-life-legacy">Lebenswerk abschließen &amp; Bilanz ziehen</button>`
                       : ''
                   }
                 </div>
@@ -295,22 +261,22 @@ export function renderLifeHubView(g, m, renderTopGameBar) {
             }
           </div>
 
-          <!-- Rechte Spalte: Lebens-Biografie-Chronik -->
           <div class="white-panel">
-            <h3>📖 Deine Lebens-Chronik (${lc.biographyLog.length} Meilensteine)</h3>
-            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0;">
-              Jede wichtige Etappe deines Lebens ab 14 Jahren wird hier festgehalten.
+            <h3>Lebenschronik (${lc.biographyLog.length} Einträge)</h3>
+            <p class="u-text-xs txt-muted u-mt-0">
+              Wichtige Stationen ab dem 14. Lebensjahr in zeitlicher Folge.
             </p>
-            <div style="display:flex;flex-direction:column;gap:9px;max-height:580px;overflow-y:auto;padding-right:4px;">
+            <div class="u-stack-sm">
               ${lc.biographyLog
+                .slice(0, 30)
                 .map(
                   (ev) => `
-                <div style="padding:10px 12px;border-radius:14px;background:var(--surface-soft);border-left:4px solid var(--brand-indigo);">
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-muted);">
-                    <strong>${ev.emoji} ${esc(ev.title)}</strong>
-                    <span>🎂 ${esc(ev.age)}</span>
+                <div class="gw-card gw-card--sunk u-stack-xs">
+                  <div class="u-between u-text-xs txt-muted">
+                    <strong class="txt-ink">${esc(stripEmojis(ev.title))}</strong>
+                    <span>${esc(ev.age)}</span>
                   </div>
-                  <div style="font-size:0.8rem;color:var(--text-body);margin-top:3px;">${esc(ev.detail)}</div>
+                  <div class="u-text-xs txt-body">${esc(stripEmojis(ev.detail))}</div>
                 </div>`
                 )
                 .join('')}
@@ -340,93 +306,92 @@ export function renderSchoolAndJobsView(g, m, renderTopGameBar) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">🎒 Schule, Elternhaus, Nebenjobs &amp; Jugend-Startup</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
-              🎂 ${formatAgeLabel(lc.ageMonths)} · ${lc.school.inSchool ? `${lc.school.gradeClass}. Klasse (Monat ${lc.school.monthInSchoolYear}/12) · Schnitt <strong>${gpa.toFixed(2)}</strong>` : `Abschluss: <strong>${esc(deg.label)}</strong>`} · Erspartes <strong>${formatEUR(g.privateLife.savings)}</strong>
+            <h2 class="u-m-0">Schule, Elternhaus, Nebenjobs &amp; Jugend-Projekt</h2>
+            <span class="u-text-sm txt-muted">
+              ${esc(formatAgeLabel(lc.ageMonths))} · ${lc.school.inSchool ? `${lc.school.gradeClass}. Klasse (Monat ${lc.school.monthInSchoolYear}/12) · Schnitt <strong>${gpa.toFixed(2)}</strong>` : `Abschluss: <strong>${esc(stripEmojis(deg.label))}</strong>`} · Erspartes <strong>${formatEUR(g.privateLife.savings)}</strong>
             </span>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn-soft" data-action="open-view" data-view="education">🎯 Wunschberufe &amp; Vorlieben</button>
-            <button type="button" class="btn-soft" data-action="open-view" data-view="life-hub">← Lebens-Zentrale</button>
+          <div class="u-row-tight">
+            <button type="button" class="btn-soft" data-action="open-view" data-view="education">Wunschberufe</button>
+            <button type="button" class="btn-soft" data-action="open-view" data-view="life-hub">${icon('arrowLeft', 14)}<span>Übersicht</span></button>
           </div>
         </div>
 
         ${renderClayDioramaBanner({
           imgSrc: './assets/scene_school_class.jpg',
-          badgeLeft: lc.school.inSchool ? `🎒 ${lc.school.gradeClass}. Klasse · Ø ${gpa.toFixed(2)}` : `🎓 ${deg.short}`,
-          title: '🏫 Schule, Schulhof, Kiez-Nebenjobs & Jugend-Startup-Werkstatt',
-          subtitle: 'Lerne für deinen Wunschberuf, verdiene Startkapital in der Stadt — oder verdiene direkt online über dein GründerPhone rechts!',
-          seasonLabel: getSeasonTheme(g.month).label,
+          badgeLeft: lc.school.inSchool ? `${lc.school.gradeClass}. Klasse · Schnitt ${gpa.toFixed(2)}` : stripEmojis(deg.short),
+          title: 'Schulalltag, Nebenjobs & erste Projektwerkstatt',
+          subtitle: 'Arbeite auf deinen Wunschabschluss hin und baue dir erstes Startkapital auf.',
+          seasonLabel: stripEmojis(getSeasonTheme(g.month).label),
           nightMode: Boolean(g.smartphone?.nightMode)
         })}
 
         <div class="room-columns">
-          <!-- Linke Spalte: Schule + Elternhaus -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             ${
               lc.school.inSchool
                 ? `
               <div class="white-panel">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                  <h3 style="margin:0;">📚 Schule · ${lc.school.gradeClass}. Klasse</h3>
-                  <span class="rank-badge" style="background:${gpa <= 2.0 ? '#e6f0e8' : gpa <= 3.5 ? '#f6e1d5' : '#f7e3de'};color:${gpa <= 2.0 ? '#24654a' : gpa <= 3.5 ? '#9c4626' : '#8e2d20'};">
+                <div class="u-between u-mb-2">
+                  <h3 class="u-m-0">Schule · ${lc.school.gradeClass}. Klasse</h3>
+                  <span class="gw-badge ${gpa <= 2.0 ? 'gw-badge--good' : gpa <= 3.5 ? 'gw-badge--accent' : 'gw-badge--bad'}">
                     Gesamtschnitt: ${gpa.toFixed(2)}
                   </span>
                 </div>
-                <p style="font-size:0.78rem;color:var(--text-muted);margin:6px 0 12px;">
-                  Halbjahreszeugnis in Monat 6 · Jahreszeugnis &amp; Abschluss-Chance in Monat 12. Gute Noten schalten anspruchsvolle Wunschberufe frei!
+                <p class="u-text-xs txt-muted u-mt-0">
+                  Halbjahreszeugnis in Monat 6, Jahreszeugnis in Monat 12. Gute Noten öffnen den Zugang zu zulassungsbeschränkten Berufen.
                 </p>
 
-                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+                <div class="u-stack-xs u-mb-3">
                   ${SCHOOL_SUBJECTS.map((s) => {
                     const gr = lc.school.grades[s.id] || 3.0;
-                    const color = gr <= 2.0 ? '#2e7d57' : gr <= 3.4 ? '#b4532f' : '#e11d48';
+                    const cls = gr <= 2.0 ? 'txt-good' : gr <= 3.4 ? 'txt-accent' : 'txt-bad';
                     return `
-                      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:12px;background:var(--surface-soft);">
+                      <div class="gw-card gw-card--sunk u-between">
                         <div>
-                          <strong>${s.emoji} ${esc(s.name)}</strong>
-                          <span style="margin-left:8px;font-weight:900;color:${color};">Note ${gr.toFixed(1)}</span>
+                          <strong class="u-text-sm">${esc(stripEmojis(s.name))}</strong>
+                          <span class="u-fw-800 num ${cls}"> · Note ${gr.toFixed(1)}</span>
                         </div>
-                        <button type="button" class="btn-soft" style="padding:5px 11px;font-size:0.78rem;" data-action="school-study" data-subject="${s.id}" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                          📖 Lernen (1 AP)
+                        <button type="button" class="btn-soft u-text-xs" data-action="school-study" data-subject="${s.id}" ${g.actionsLeft < 1 ? 'disabled' : ''}>
+                          Lernen (1 AP)
                         </button>
                       </div>`;
                   }).join('')}
                 </div>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:7px;">
-                  <strong style="font-size:0.84rem;">🏆 Lernen, Noten-Booster &amp; Wettbewerbe (bis zu 2×/Monat):</strong>
-                  <span style="font-size:0.74rem;font-weight:700;color:#b4532f;">⚡ Tipp: Energie ≥ 70 % + AG oder Lernplan = 4 AP/Monat!</span>
+                <div class="u-between u-mb-2">
+                  <strong class="u-text-sm">Zusatzleistungen &amp; Wettbewerbe (max. 2 pro Monat)</strong>
+                  <span class="u-text-xs txt-accent u-fw-700">Ab 70 % Energie + AG: +1 Zusatz-AP</span>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-                  <button type="button" class="btn-soft" style="border-color:#3f9a6e;color:#24654a;" data-action="school-extra" data-type="homework-sprint" ${lc.school.homeworkSprintDoneThisMonth ? 'disabled' : ''}>
-                    ⚡ Hausaufgaben-Turbo (0 AP · -0,22 Note)
+                <div class="u-row u-mb-3">
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="homework-sprint" ${lc.school.homeworkSprintDoneThisMonth ? 'disabled' : ''}>
+                    Hausaufgaben-Runde (0 AP · -0,22 Note)
                   </button>
-                  <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="school-extra" data-type="tutoring" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 || g.privateLife.savings < 35 ? 'disabled' : ''}>
-                    👩‍🏫 Nachhilfe-Stunde (-35 € · -0,45 Note!)
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="tutoring" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 || g.privateLife.savings < 35 ? 'disabled' : ''}>
+                    Nachhilfe (-35 € · -0,45 Note)
                   </button>
-                  <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="school-extra" data-type="exam-prep" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
-                    📝 Probe-Klausur &amp; Lernplan (alle Fächer -0,18 · +4. AP)
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="exam-prep" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
+                    Probeklausur &amp; Lernplan (-0,18 alle Fächer)
                   </button>
-                  <button type="button" class="btn-soft" data-action="school-extra" data-type="presentation" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
-                    🎤 Referat übernehmen (-0,32 Note)
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="presentation" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
+                    Referat halten (-0,32 Note)
                   </button>
-                  <button type="button" class="btn-soft" data-action="school-extra" data-type="study-group" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
-                    👥 Lerngruppe (+alle Fächer &amp; Glück)
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="study-group" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 ? 'disabled' : ''}>
+                    Lerngruppe (+Noten &amp; Zufriedenheit)
                   </button>
-                  <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="school-extra" data-type="competition" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 || lc.school.competitionDoneYear === lc.school.gradeClass ? 'disabled' : ''}>
-                    🧪 Jugend forscht / Gründer-Wettbewerb (1×/Jahr · Preisgeld!)
+                  <button type="button" class="btn-soft u-text-xs" data-action="school-extra" data-type="competition" ${g.actionsLeft < 1 || (lc.school.extraTasksCount || 0) >= 2 || lc.school.competitionDoneYear === lc.school.gradeClass ? 'disabled' : ''}>
+                    Schülerwettbewerb (1× jährlich)
                   </button>
                 </div>
 
-                <strong style="font-size:0.84rem;display:block;margin-bottom:7px;">🎭 Schul-AG &amp; Verantwortung (stärkt jeden Monat Fach &amp; Vorliebe):</strong>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:7px;">
+                <strong class="u-text-sm u-flex u-mb-2">Arbeitsgemeinschaften (monatlicher Bonus)</strong>
+                <div class="u-grid-2">
                   ${SCHOOL_CLUBS.map((cl) => {
                     const active = lc.school.clubId === cl.id;
                     return `
-                      <button type="button" class="mode-choice ${active ? 'active-casual' : ''}" style="padding:8px 10px;" data-action="join-club" data-id="${cl.id}">
-                        <strong style="font-size:0.8rem;display:block;">${cl.emoji} ${esc(cl.name)} ${active ? '✅' : ''}</strong>
-                        <span style="font-size:0.71rem;color:var(--text-muted);">${esc(cl.desc)}</span>
+                      <button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs ${active ? 'gw-card--selected' : ''}" data-action="join-club" data-id="${cl.id}">
+                        <strong class="u-text-xs">${esc(stripEmojis(cl.name))}${active ? ' (Aktiv)' : ''}</strong>
+                        <span class="u-text-xs txt-muted">${esc(stripEmojis(cl.desc))}</span>
                       </button>`;
                   }).join('')}
                 </div>
@@ -434,10 +399,10 @@ export function renderSchoolAndJobsView(g, m, renderTopGameBar) {
                 ${
                   lc.school.gradeClass >= 9 && gpa <= 4.0
                     ? `
-                  <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span style="font-size:0.78rem;color:var(--text-muted);">Du kannst jederzeit nach Erreichen deiner Wunsch-Klasse abgehen (oder bis zum Abitur weitermachen).</span>
-                    <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="school-graduate">
-                      🎓 Schule mit aktuellem Abschluss beenden
+                  <div class="u-between u-mt-3">
+                    <span class="u-text-xs txt-muted">Ab Klasse 9 kannst du mit dem erreichten Abschluss abgehen oder bis zum Abitur bleiben.</span>
+                    <button type="button" class="btn-soft" data-action="school-graduate">
+                      Mit aktuellem Abschluss abgehen
                     </button>
                   </div>`
                     : ''
@@ -445,34 +410,33 @@ export function renderSchoolAndJobsView(g, m, renderTopGameBar) {
               </div>`
                 : `
               <div class="white-panel">
-                <h3>🎓 Schulzeit abgeschlossen (${esc(deg.label)})</h3>
-                <p style="font-size:0.84rem;color:var(--text-body);">Abschlussschnitt: <strong>${(lc.school.finalGpa || gpa).toFixed(2)}</strong>. Gehe jetzt zu <strong>🎓 Berufe &amp; Studium</strong> für Ausbildung, Uni, 2. Bildungsweg oder Firmengründung!</p>
-                <button type="button" class="btn-cta" style="margin:0;" data-action="open-view" data-view="education">🎓 Zu Berufe, Studium &amp; Gründung →</button>
+                <h3>Schulzeit abgeschlossen (${esc(stripEmojis(deg.label))})</h3>
+                <p class="u-text-sm txt-body">Abschlussnote: <strong>${(lc.school.finalGpa || gpa).toFixed(2)}</strong>. Wechsle in die Berufswelt für Ausbildung, Studium oder Gründung.</p>
+                <button type="button" class="btn btn--primary" data-action="open-view" data-view="education">Zur Berufswelt wechseln</button>
               </div>`
             }
 
-            <!-- Elternhaus -->
             <div class="white-panel">
-              <h3>🏠 Elternhaus &amp; Vertrauen</h3>
-              <div class="stat-line"><span>Wohnsituation</span><strong>${lc.parents.livingWithParents ? '🏠 Bei den Eltern (0 € Miete unter 18!)' : '🔑 Bereits ausgezogen'}</strong></div>
-              <div class="stat-line"><span>Eltern-Vertrauen</span><strong style="color:${lc.parents.trust >= 65 ? '#2e7d57' : '#e11d48'};">${lc.parents.trust} / 100</strong></div>
-              <div class="stat-line"><span>Monatliches Taschengeld</span><strong style="color:var(--emerald);">+${lc.parents.allowance} €/Mon.</strong></div>
-              <div class="stat-line"><span>Einwilligung fürs Jugend-Startup (§ 112 BGB)</span><strong>${lc.parents.startupConsent ? '✅ Erteilt!' : '⏳ Noch nicht erteilt'}</strong></div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <h3>Elternhaus &amp; Rückhalt</h3>
+              <div class="stat-line"><span>Wohnsituation</span><strong>${lc.parents.livingWithParents ? 'Elternhaus (mietfrei unter 18)' : 'Eigener Haushalt'}</strong></div>
+              <div class="stat-line"><span>Vertrauen</span><strong class="${lc.parents.trust >= 65 ? 'txt-good' : 'txt-bad'}">${lc.parents.trust} / 100</strong></div>
+              <div class="stat-line"><span>Taschengeld</span><strong class="txt-good">+${lc.parents.allowance} €/Mon.</strong></div>
+              <div class="stat-line"><span>Geschäftsfähigkeit (§ 112 BGB)</span><strong>${lc.parents.startupConsent ? 'Einwilligung erteilt' : 'Noch offen'}</strong></div>
+              <div class="u-row u-mt-3">
                 <button type="button" class="btn-soft" data-action="parent-act" data-type="help-home" ${g.actionsLeft < 1 || lc.parents.helpedThisMonth ? 'disabled' : ''}>
-                  🧹 Im Haushalt helfen (+9 Vertrauen, +Taschengeld · 1 AP)
+                  Im Haushalt mitanpacken (+9 Vertrauen · 1 AP)
                 </button>
                 ${
                   !lc.parents.startupConsent
-                    ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="parent-act" data-type="ask-startup-consent">
-                        ✍️ Um Startup-Einwilligung bitten
+                    ? `<button type="button" class="btn-soft" data-action="parent-act" data-type="ask-startup-consent">
+                        Einwilligung für Jugend-Projekt erbitten
                       </button>`
                     : ''
                 }
                 ${
                   lc.parents.loanTaken === 0
-                    ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="parent-act" data-type="ask-loan" ${lc.parents.trust < 75 ? 'disabled' : ''}>
-                        🤝 500 € Starthilfe erbitten (ab 75 % Vertrauen)
+                    ? `<button type="button" class="btn-soft" data-action="parent-act" data-type="ask-loan" ${lc.parents.trust < 75 ? 'disabled' : ''}>
+                        500 € Familien-Darlehen anfragen (ab 75 %)
                       </button>`
                     : ''
                 }
@@ -480,118 +444,118 @@ export function renderSchoolAndJobsView(g, m, renderTopGameBar) {
             </div>
           </div>
 
-          <!-- Rechte Spalte: Nebenjobs + Altersgemäßes Jugend-Startup -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <h3 style="margin:0;">💶 Minijobs &amp; Nebenjobs (Stadt &amp; Nachbarschaft)</h3>
+              <div class="u-between u-mb-2">
+                <h3 class="u-m-0">Nebenjobs in Stadt &amp; Nachbarschaft</h3>
                 ${
                   lc.sideJob.activeJobId
-                    ? `<button type="button" class="btn-soft" style="padding:4px 10px;font-size:0.74rem;" data-action="pick-sidejob" data-id="">Beenden</button>`
+                    ? `<button type="button" class="btn-soft u-text-xs" data-action="pick-sidejob" data-id="">Kündigen</button>`
                     : ''
                 }
               </div>
-              <p style="font-size:0.78rem;color:var(--text-muted);margin:5px 0 10px;">
-                Verdiene dein eigenes Startkapital! Mit 15, 16 und 18 Jahren schalten sich immer besser bezahlte Jobs frei.
+              <p class="u-text-xs txt-muted u-mt-0">
+                Mit 15, 16 und 18 Jahren stehen dir besser vergütete Tätigkeiten offen.
               </p>
 
-              <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="u-stack-xs">
                 ${YOUTH_SIDE_JOBS.map((sj) => {
                   const active = lc.sideJob.activeJobId === sj.id;
                   const lockedAge = ageYears < sj.minAge;
                   const lockedGpa = sj.minGpaMax && lc.school.inSchool && gpa > sj.minGpaMax;
                   const pay = Math.round(sj.monthlyPay * diff.payMult);
                   return `
-                    <div style="padding:9px 12px;border-radius:13px;border:2px solid ${active ? '#2e7d57' : 'var(--border-light)'};background:${active ? '#e6f0e8' : 'var(--surface-soft)'};opacity:${lockedAge ? '0.62' : '1'};">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div class="gw-card gw-card--sunk u-stack-xs ${active ? 'gw-card--selected' : ''}">
+                      <div class="u-between">
                         <div>
-                          <strong>${sj.emoji} ${esc(sj.name)}</strong>
-                          <span class="rank-badge" style="margin-left:5px;">${esc(sj.zone)} · ab ${sj.minAge} J.</span>
+                          <strong class="u-text-sm">${esc(stripEmojis(sj.name))}</strong>
+                          <span class="gw-badge">${esc(stripEmojis(sj.zone))} · ab ${sj.minAge} J.</span>
                         </div>
-                        <strong style="color:#2e7d57;">+${pay} €/Mon.</strong>
+                        <strong class="txt-good num">+${pay} €/Mon.</strong>
                       </div>
-                      <div style="font-size:0.75rem;color:var(--text-body);margin:3px 0 7px;">${esc(sj.desc)}</div>
-                      <button type="button" class="btn-soft" style="padding:5px 12px;font-size:0.76rem;" data-action="pick-sidejob" data-id="${sj.id}" ${active || lockedAge || lockedGpa ? 'disabled' : ''}>
-                        ${active ? '✅ Aktiver Nebenjob' : lockedAge ? `🔒 Erst ab ${sj.minAge} Jahren` : lockedGpa ? `📚 Schnitt ≤ ${sj.minGpaMax} nötig` : 'Job annehmen'}
-                      </button>
+                      <div class="u-text-xs txt-body">${esc(stripEmojis(sj.desc))}</div>
+                      <div>
+                        <button type="button" class="btn-soft u-text-xs" data-action="pick-sidejob" data-id="${sj.id}" ${active || lockedAge || lockedGpa ? 'disabled' : ''}>
+                          ${active ? 'Aktiver Nebenjob' : lockedAge ? `Erst ab ${sj.minAge} Jahren` : lockedGpa ? `Schnitt max. ${sj.minGpaMax} nötig` : 'Tätigkeit annehmen'}
+                        </button>
+                      </div>
                     </div>`;
                 }).join('')}
               </div>
 
-              <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-light);">
-                <button type="button" class="btn-soft" style="width:100%;border-color:#d97706;color:#92400e;" data-action="holiday-job" ${ageYears < 15 || !isHolidaySeason || g.actionsLeft < 1 ? 'disabled' : ''}>
-                  🏭 Ferienjob machen (${isHolidaySeason ? 'Sommer-/Herbstferien aktiv! +980–1.350 € · 1 AP' : 'Verfügbar in Jul/Aug/Okt · ab 15 J.'})
+              <div class="u-mt-3">
+                <button type="button" class="btn-soft u-w-full" data-action="holiday-job" ${ageYears < 15 || !isHolidaySeason || g.actionsLeft < 1 ? 'disabled' : ''}>
+                  Ferienarbeit annehmen (${isHolidaySeason ? 'Ferienzeit aktiv: +980 bis 1.350 € · 1 AP' : 'Nur in Ferienmonaten Jul/Aug/Okt ab 15 J.'})
                 </button>
               </div>
             </div>
 
-            <!-- Altersgemäßes Jugend-Startup -->
-            <div class="white-panel" style="border:2px solid #e8c9b8;">
-              <h3>🚀 Altersgemäßes Jugend-Startup</h3>
+            <div class="white-panel">
+              <h3>Eigenes Jugend-Projekt</h3>
               ${
                 ys && !ys.scaledToBig && !ys.soldFor
                   ? `
-                <div style="padding:12px;border-radius:14px;background:#f8ece3;margin-bottom:12px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <strong style="font-size:1.05rem;">${ys.emoji} ${esc(ys.companyName)}</strong>
+                <div class="gw-callout gw-callout--accent u-mb-3">
+                  <div class="u-between">
+                    <strong class="u-text-md">${esc(ys.companyName)}</strong>
                     <span class="rank-badge">Stufe ${ys.level} · ${ys.customers} Kunden</span>
                   </div>
-                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">${esc(ys.name)} · Mini-Team: ${ys.helpers}/3 Schulfreund:innen</div>
-                  <div class="stat-line" style="margin-top:8px;"><span>Monatsumsatz / Kosten</span><strong>+${formatEUR(ym.monthlyRevenue)} / -${formatEUR(ym.monthlyCost)}</strong></div>
-                  <div class="stat-line"><span>Monatsgewinn aufs Privatkonto</span><strong style="color:${ym.monthlyProfit >= 0 ? '#2e7d57' : '#e11d48'};">${ym.monthlyProfit >= 0 ? '+' : ''}${formatEUR(ym.monthlyProfit)}/Mon.</strong></div>
-                  <div class="stat-line"><span>Aktuelle Bewertung</span><strong style="color:var(--brand-indigo);">${formatEUR(ym.valuation)}</strong></div>
+                  <div class="u-text-xs txt-muted">${esc(stripEmojis(ys.name))} · Mithilfe: ${ys.helpers}/3 Mitschüler</div>
+                  <div class="stat-line u-mt-2"><span>Monatsumsatz / Ausgaben</span><strong class="num">+${formatEUR(ym.monthlyRevenue)} / -${formatEUR(ym.monthlyCost)}</strong></div>
+                  <div class="stat-line"><span>Überschuss aufs Privatkonto</span><strong class="num ${ym.monthlyProfit >= 0 ? 'txt-good' : 'txt-bad'}">${ym.monthlyProfit >= 0 ? '+' : ''}${formatEUR(ym.monthlyProfit)}/Mon.</strong></div>
+                  <div class="stat-line"><span>Schätzwert</span><strong class="num txt-accent">${formatEUR(ym.valuation)}</strong></div>
                 </div>
 
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-                  <button type="button" class="btn-soft" data-action="youth-startup-act" data-type="improve" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                    🛠️ Produkt verbessern (-${120 + ys.level * 90} € · 1 AP)
+                <div class="u-row u-mb-3">
+                  <button type="button" class="btn-soft u-text-xs" data-action="youth-startup-act" data-type="improve" ${g.actionsLeft < 1 ? 'disabled' : ''}>
+                    Angebot ausbauen (-${120 + ys.level * 90} € · 1 AP)
                   </button>
-                  <button type="button" class="btn-soft" data-action="youth-startup-act" data-type="promote" ${g.actionsLeft < 1 ? 'disabled' : ''}>
-                    📣 Kiez- &amp; Schul-Werbung (-60 € · 1 AP)
+                  <button type="button" class="btn-soft u-text-xs" data-action="youth-startup-act" data-type="promote" ${g.actionsLeft < 1 ? 'disabled' : ''}>
+                    Bekanntmachen (-60 € · 1 AP)
                   </button>
-                  <button type="button" class="btn-soft" data-action="youth-startup-act" data-type="hire-friend" ${g.actionsLeft < 1 || ys.helpers >= 3 ? 'disabled' : ''}>
-                    🤝 Schulfreund:in holen (${ys.helpers}/3 · 1 AP)
+                  <button type="button" class="btn-soft u-text-xs" data-action="youth-startup-act" data-type="hire-friend" ${g.actionsLeft < 1 || ys.helpers >= 3 ? 'disabled' : ''}>
+                    Mitschüler einbinden (${ys.helpers}/3 · 1 AP)
                   </button>
                 </div>
 
-                <div style="border-top:1px solid var(--border-light);padding-top:10px;">
-                  <strong style="font-size:0.82rem;display:block;margin-bottom:6px;">🎉 Ab 18 Jahren — Was wird aus deinem Jugend-Startup?</strong>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" class="btn-cta" style="margin:0;width:auto;padding:8px 14px;" data-action="transition-youth-startup" data-mode="scale-big" ${ageYears < 18 || lc.hasBigCompany ? 'disabled' : ''}>
-                      🚀 Ins große GründerWerk-HQ skalieren (ab 18)
+                <div class="u-stack-xs">
+                  <strong class="u-text-xs">Ab 18 Jahren: Übergang in ein reguläres Unternehmen</strong>
+                  <div class="u-row">
+                    <button type="button" class="btn btn--primary" data-action="transition-youth-startup" data-mode="scale-big" ${ageYears < 18 || lc.hasBigCompany ? 'disabled' : ''}>
+                      In Kapitalgesellschaft überführen (ab 18)
                     </button>
-                    <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="transition-youth-startup" data-mode="sell-exit" ${ageYears < 18 ? 'disabled' : ''}>
-                      💰 Mini-Exit verkaufen (~${formatEUR(ym.valuation)})
+                    <button type="button" class="btn-soft" data-action="transition-youth-startup" data-mode="sell-exit" ${ageYears < 18 ? 'disabled' : ''}>
+                      Verkaufen (ca. ${formatEUR(ym.valuation)})
                     </button>
                   </div>
                 </div>`
                   : ys && (ys.scaledToBig || ys.soldFor)
-                    ? `<p style="font-size:0.84rem;color:#2e7d57;font-weight:700;">
-                        ✅ Dein Jugend-Startup „${esc(ys.companyName)}“ wurde erfolgreich ${ys.scaledToBig ? 'in dein großes GründerWerk-Unternehmen skaliert!' : `für ${formatEUR(ys.soldFor)} verkauft!`}
-                      </p>`
+                    ? `<div class="gw-callout gw-callout--good">
+                        Dein Jugend-Projekt „${esc(ys.companyName)}“ wurde ${ys.scaledToBig ? 'in dein Hauptunternehmen überführt.' : `für ${formatEUR(ys.soldFor)} veräußert.`}
+                      </div>`
                     : `
-                <p style="font-size:0.8rem;color:var(--text-body);margin-top:0;">
-                  Starte dein erstes altersgemäßes Projekt! ${ageYears < 18 ? (lc.parents.startupConsent ? '✅ Eltern-Einwilligung liegt vor!' : '⚠️ Hol dir links das Eltern-OK — oder starte heimlich auf eigenes Risiko!') : '✅ Du bist volljährig und frei in deiner Wahl!'}
+                <p class="u-text-xs txt-body u-mt-0">
+                  Starte erste unternehmerische Schritte im kleinen Rahmen. ${ageYears < 18 ? (lc.parents.startupConsent ? 'Die Einwilligung deiner Eltern liegt vor.' : 'Ohne Eltern-Einwilligung bleibt nur der inoffizielle Start auf eigenes Risiko.') : 'Du bist volljährig und kannst frei starten.'}
                 </p>
-                <div style="display:flex;flex-direction:column;gap:8px;">
+                <div class="u-stack-xs">
                   ${YOUTH_STARTUPS.map((tpl) => {
                     const canAfford = g.privateLife.savings >= tpl.setupCost;
                     const needsConsent = ageYears < 18 && !lc.parents.startupConsent;
                     return `
-                      <div style="padding:10px 12px;border-radius:13px;background:var(--surface-soft);border:1.5px solid var(--border-light);">
-                        <div style="display:flex;justify-content:space-between;align-items:center;">
-                          <strong>${tpl.emoji} ${esc(tpl.name)}</strong>
-                          <span class="rank-badge">Start: ${tpl.setupCost} €</span>
+                      <div class="gw-card gw-card--sunk u-stack-xs">
+                        <div class="u-between">
+                          <strong class="u-text-sm">${esc(stripEmojis(tpl.name))}</strong>
+                          <span class="rank-badge">Startbedarf: ${tpl.setupCost} €</span>
                         </div>
-                        <div style="font-size:0.75rem;color:var(--text-body);margin:3px 0 8px;">${esc(tpl.desc)}</div>
-                        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                          <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);padding:5px 12px;font-size:0.76rem;" data-action="found-youth-startup" data-id="${tpl.id}" data-secret="false" ${!canAfford || needsConsent ? 'disabled' : ''}>
-                            ${needsConsent ? '🔒 Erst Eltern-OK holen' : !canAfford ? `Noch ${tpl.setupCost - g.privateLife.savings} € sparen` : `🚀 Offiziell gründen (-${tpl.setupCost} €)`}
+                        <div class="u-text-xs txt-body">${esc(stripEmojis(tpl.desc))}</div>
+                        <div class="u-row-tight">
+                          <button type="button" class="btn-soft u-text-xs" data-action="found-youth-startup" data-id="${tpl.id}" data-secret="false" ${!canAfford || needsConsent ? 'disabled' : ''}>
+                            ${needsConsent ? 'Eltern-Einwilligung nötig' : !canAfford ? `Noch ${tpl.setupCost - g.privateLife.savings} € fehlen` : `Offiziell starten (-${tpl.setupCost} €)`}
                           </button>
                           ${
                             needsConsent && canAfford
-                              ? `<button type="button" class="btn-soft" style="border-color:#e11d48;color:#8e2d20;padding:5px 12px;font-size:0.76rem;" data-action="found-youth-startup" data-id="${tpl.id}" data-secret="true">
-                                  🤫 Heimlich starten (Risiko!)
+                              ? `<button type="button" class="btn-soft u-text-xs txt-bad" data-action="found-youth-startup" data-id="${tpl.id}" data-secret="true">
+                                  Inoffiziell starten (Risiko)
                                 </button>`
                               : ''
                           }
@@ -623,42 +587,41 @@ export function renderCareerAndEduView(g, m, renderTopGameBar) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">🎯 Vorlieben, Moderne Berufswelt, Studium &amp; Großgründung</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
-              Abschluss: <strong>${esc(deg.label)}</strong> · Schnitt <strong>${(lc.school.finalGpa || computeGpa(lc.school.grades)).toFixed(2)}</strong>${edu.tmsPassed ? ' · 🧪 TMS bestanden (-0,6 NC)' : ''}${edu.hasMeister ? ' · 🏅 Meisterbrief' : ''}
+            <h2 class="u-m-0">Neigungen, Berufswelt, Studium &amp; Unternehmensgründung</h2>
+            <span class="u-text-sm txt-muted">
+              Abschluss: <strong>${esc(stripEmojis(deg.label))}</strong> · Schnitt <strong>${(lc.school.finalGpa || computeGpa(lc.school.grades)).toFixed(2)}</strong>${edu.tmsPassed ? ' · Medizinertest bestanden (-0,6 NC)' : ''}${edu.hasMeister ? ' · Meisterbrief vorhanden' : ''}
             </span>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${lc.school.inSchool ? `<button type="button" class="btn-soft" data-action="open-view" data-view="school">🎒 Zurück zur Schule</button>` : ''}
-            <button type="button" class="btn-soft" data-action="open-view" data-view="life-hub">← Lebens-Zentrale</button>
+          <div class="u-row-tight">
+            ${lc.school.inSchool ? `<button type="button" class="btn-soft" data-action="open-view" data-view="school">Zur Schule</button>` : ''}
+            <button type="button" class="btn-soft" data-action="open-view" data-view="life-hub">${icon('arrowLeft', 14)}<span>Übersicht</span></button>
           </div>
         </div>
 
         ${renderClayDioramaBanner({
           imgSrc: './assets/scene_campus_edu.jpg',
-          badgeLeft: `🎓 ${deg.label}`,
-          title: '🎓 Campus, Meister-Werkstatt & Moderne Berufswelt',
-          subtitle: 'Alle 13 Wunschberufe, Duales Studium, 2. Bildungsweg, TMS-Test & Sprungbrett ins große GründerWerk-HQ!',
-          seasonLabel: getSeasonTheme(g.month).label,
+          badgeLeft: stripEmojis(deg.label),
+          title: 'Campus, Handwerkskammer & Berufseinstieg',
+          subtitle: '13 Berufswege, Duales Studium, Zweiter Bildungsweg und der Schritt ins eigene Unternehmen.',
+          seasonLabel: stripEmojis(getSeasonTheme(g.month).label),
           nightMode: Boolean(g.smartphone?.nightMode)
         })}
 
         <div class="room-columns">
-          <!-- Linke Spalte: Vorlieben + Laufende Ausbildung/Studium + 2. Bildungsweg -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <h3>✨ Deine entwickelten Vorlieben &amp; Talente</h3>
-              <div style="display:flex;flex-direction:column;gap:8px;">
+              <h3>Ausgeprägte Neigungen &amp; Stärken</h3>
+              <div class="u-stack-sm">
                 ${topInterests
                   .map(
                     (it) => `
                   <div>
-                    <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;">
-                      <span>${it.emoji} ${esc(it.name)}</span>
-                      <span>${it.score} %</span>
+                    <div class="u-between u-text-xs u-fw-700">
+                      <span>${esc(stripEmojis(it.name))}</span>
+                      <span class="num">${it.score} %</span>
                     </div>
-                    <div style="height:8px;border-radius:999px;background:#e0d3bd;overflow:hidden;margin-top:3px;">
-                      <div style="height:100%;width:${it.score}%;background:linear-gradient(90deg,#b4532f,#3f9a6e);"></div>
+                    <div class="mini-progress">
+                      <span style="width:${it.score}%;"></span>
                     </div>
                   </div>`
                   )
@@ -669,70 +632,68 @@ export function renderCareerAndEduView(g, m, renderTopGameBar) {
             ${
               edu.active
                 ? `
-              <div class="white-panel" style="border:2px solid var(--brand-indigo);background:#f8ece3;">
-                <h3>🎓 Aktiv: ${edu.mode === 'second_chance' ? `2. Bildungsweg (${getDegreeObj(edu.targetDegree).short})` : activeEduCareer ? `${activeEduCareer.emoji} ${esc(activeEduCareer.name)}` : 'Ausbildung'}</h3>
-                <div class="stat-line"><span>Fortschritt</span><strong>${edu.monthsDone} / ${edu.monthsTotal} Monate (${Math.round((edu.monthsDone / Math.max(1, edu.monthsTotal)) * 100)}%)</strong></div>
-                <div class="stat-line"><span>Prüfungs-Vorbereitung</span><strong>${edu.examScore} / 100</strong></div>
-                <div class="stat-line"><span>Monatliche Unterstützung (Azubi/BAföG)</span><strong style="color:#2e7d57;">+${formatEUR(m.priv.educationIncome)}/Mon.</strong></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <div class="white-panel">
+                <h3>Laufend: ${edu.mode === 'second_chance' ? `Zweiter Bildungsweg (${esc(stripEmojis(getDegreeObj(edu.targetDegree).short))})` : activeEduCareer ? esc(stripEmojis(activeEduCareer.name)) : 'Ausbildung'}</h3>
+                <div class="stat-line"><span>Zeitraum</span><strong>${edu.monthsDone} / ${edu.monthsTotal} Monate (${Math.round((edu.monthsDone / Math.max(1, edu.monthsTotal)) * 100)} %)</strong></div>
+                <div class="stat-line"><span>Prüfungsvorbereitung</span><strong>${edu.examScore} / 100</strong></div>
+                <div class="stat-line"><span>Vergütung / Förderung</span><strong class="txt-good">+${formatEUR(m.priv.educationIncome)}/Mon.</strong></div>
+                <div class="u-row u-mt-3">
                   <button type="button" class="btn-soft" data-action="edu-act" data-type="study-exam" ${g.actionsLeft < 1 || edu.actionDoneThisMonth ? 'disabled' : ''}>
-                    📖 Prüfungsphase pauken (+9 Punkte · 1 AP)
+                    Für Prüfung lernen (+9 Punkte · 1 AP)
                   </button>
-                  <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="edu-act" data-type="abroad" ${g.actionsLeft < 1 || edu.abroadDone || g.privateLife.savings < 2400 ? 'disabled' : ''}>
-                    ${edu.abroadDone ? '✅ Auslandssemester absolviert' : '✈️ Auslandssemester (-2.400 € · +18 Glück & Karriere-Bonus)'}
+                  <button type="button" class="btn-soft" data-action="edu-act" data-type="abroad" ${g.actionsLeft < 1 || edu.abroadDone || g.privateLife.savings < 2400 ? 'disabled' : ''}>
+                    ${edu.abroadDone ? 'Auslandsaufenthalt absolviert' : 'Auslandssemester (-2.400 € · Karriere-Bonus)'}
                   </button>
                 </div>
               </div>`
                 : ''
             }
 
-            <!-- Zweite Chancen & Qualifizierungen -->
             <div class="white-panel">
-              <h3>🪜 Zweiter Bildungsweg, TMS &amp; Meister (Keine Sackgassen!)</h3>
-              <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0;">
-                Jeder Wunschberuf bleibt erreichbar — hol Abschlüsse abends nach, verbessere deinen Medizin-/Psychologie-NC per TMS oder mach den Meisterbrief!
+              <h3>Zweiter Bildungsweg, Eignungstest &amp; Meisterbrief</h3>
+              <p class="u-text-xs txt-muted u-mt-0">
+                Abschlüsse lassen sich berufsbegleitend nachholen; der Medizinertest verbessert den NC um 0,6 Notenpunkte.
               </p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn-soft" data-action="take-tms" ${edu.tmsPassed || ageYears < 17 || g.actionsLeft < 1 || g.privateLife.savings < 180 ? 'disabled' : ''}>
-                  ${edu.tmsPassed ? '✅ TMS bestanden (-0,6 NC)' : '🧪 TMS-Eignungstest (-180 € · -0,6 NC · ab 17 J.)'}
+              <div class="u-row">
+                <button type="button" class="btn-soft u-text-xs" data-action="take-tms" ${edu.tmsPassed || ageYears < 17 || g.actionsLeft < 1 || g.privateLife.savings < 180 ? 'disabled' : ''}>
+                  ${edu.tmsPassed ? 'Eignungstest bestanden (-0,6 NC)' : 'TMS-Eignungstest ablegen (-180 € · ab 17 J.)'}
                 </button>
                 ${
                   !lc.school.inSchool && !edu.active && deg.rank < 4
                     ? `
-                  ${deg.rank < 2 ? `<button type="button" class="btn-soft" data-action="second-chance" data-degree="realschule">🌙 Mittlere Reife nachholen (12 M.)</button>` : ''}
-                  ${deg.rank < 3 ? `<button type="button" class="btn-soft" data-action="second-chance" data-degree="fachabi">🌙 Fachabitur / FOS nachholen</button>` : ''}
-                  <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="second-chance" data-degree="abitur">🌙 Abendgymnasium: Abitur nachholen</button>`
+                  ${deg.rank < 2 ? `<button type="button" class="btn-soft u-text-xs" data-action="second-chance" data-degree="realschule">Mittlere Reife nachholen (12 M.)</button>` : ''}
+                  ${deg.rank < 3 ? `<button type="button" class="btn-soft u-text-xs" data-action="second-chance" data-degree="fachabi">Fachhochschulreife nachholen</button>` : ''}
+                  <button type="button" class="btn-soft u-text-xs" data-action="second-chance" data-degree="abitur">Abendgymnasium: Abitur</button>`
                     : ''
                 }
                 ${
                   !edu.hasMeister && edu.completedCareers.some((id) => MODERN_CAREERS.find((c) => c.id === id)?.canMeister)
-                    ? `<button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="edu-act" data-type="meister" ${g.actionsLeft < 1 || g.privateLife.savings < 3500 ? 'disabled' : ''}>
-                        🏅 Meisterbrief machen (-3.500 € · +22% Gehalt &amp; Uni-Zugang!)
+                    ? `<button type="button" class="btn-soft u-text-xs" data-action="edu-act" data-type="meister" ${g.actionsLeft < 1 || g.privateLife.savings < 3500 ? 'disabled' : ''}>
+                        Meisterprüfung ablegen (-3.500 € · +22 % Gehalt)
                       </button>`
                     : ''
                 }
               </div>
             </div>
 
-            <!-- Großes GründerWerk-Unternehmen gründen (ab 18) -->
             ${
               !lc.hasBigCompany
                 ? `
-              <div class="white-panel" style="border:2px solid #3f9a6e;background:linear-gradient(135deg,#e6f0e8,#ffffff);">
-                <h3>🏛️ Großes GründerWerk-Unternehmen gründen (ab 18)</h3>
-                <p style="font-size:0.79rem;color:var(--text-body);margin-top:0;">
-                  Schalte den kompletten GründerWerk-Tower frei (Team, Steuern, Immobilien-Portfolio, 5-Phasen-Bauträger, Börsengang &amp; Nora)! Deine erlernten Berufs-Perks werden automatisch übernommen!
+              <div class="white-panel">
+                <h3>Unternehmen gründen (ab 18 Jahren)</h3>
+                <p class="u-text-xs txt-body u-mt-0">
+                  Eröffnet das vollständige Kontor-Hauptquartier mit Personal, Steuerrecht, Immobilienbestand und Bauträger-Projekten. Erworbene Berufsvorteile bleiben erhalten.
                 </p>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+                <div class="u-grid-2">
                   ${STARTUP_IDEAS.map((idea) => {
                     const minCap = idea.isRealEstateStartup ? 15000 : 2500;
                     const canStart = ageYears >= 18 && g.privateLife.savings >= minCap;
                     return `
-                      <div style="padding:9px 11px;border-radius:12px;background:var(--gw-surface);border:1.5px solid var(--border-light);">
-                        <strong style="font-size:0.84rem;display:block;">${idea.emoji} ${esc(idea.name)}</strong>
-                        <div style="font-size:0.72rem;color:var(--text-muted);margin:2px 0 7px;">ab ${formatEUR(minCap)} Privat-EK${idea.isRealEstateStartup ? ' (+Bank-Objektpool!)' : ''}</div>
-                        <button type="button" class="btn-soft" style="padding:5px 10px;font-size:0.75rem;border-color:#2e7d57;color:#24654a;" data-action="launch-big-co" data-id="${idea.id}" data-invest="${minCap}" ${!canStart ? 'disabled' : ''}>
-                          ${ageYears < 18 ? '🔒 Ab 18 Jahren' : !canStart ? `Spare ${formatEUR(minCap)}` : `🚀 Jetzt gründen`}
+                      <div class="gw-card gw-card--sunk u-stack-xs">
+                        <strong class="u-text-sm">${esc(stripEmojis(idea.name))}</strong>
+                        <div class="u-text-xs txt-muted">ab ${formatEUR(minCap)} Eigenkapital${idea.isRealEstateStartup ? ' (+Objektkreditrahmen)' : ''}</div>
+                        <button type="button" class="btn btn--primary u-text-xs" data-action="launch-big-co" data-id="${idea.id}" data-invest="${minCap}" ${!canStart ? 'disabled' : ''}>
+                          ${ageYears < 18 ? 'Ab 18 Jahren' : !canStart ? `${formatEUR(minCap)} nötig` : 'Gründen'}
                         </button>
                       </div>`;
                   }).join('')}
@@ -742,13 +703,12 @@ export function renderCareerAndEduView(g, m, renderTopGameBar) {
             }
           </div>
 
-          <!-- Rechte Spalte: Alle 13 modernen Wunschberufe -->
           <div class="white-panel">
-            <h3>💼 Moderne Berufswelt (13 Wunschberufe — alle erreichbar!)</h3>
-            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:0;">
-              Wähle deinen Wunschberuf, prüfe die echten Schul-Voraussetzungen und schalte starke Gründer-Perks frei!
+            <h3>Berufswege (13 Fachrichtungen)</h3>
+            <p class="u-text-xs txt-muted u-mt-0">
+              Jeder abgeschlossene Berufsweg bringt dauerhafte Fachvorteile für deine spätere Unternehmensführung.
             </p>
-            <div style="display:flex;flex-direction:column;gap:10px;max-height:820px;overflow-y:auto;padding-right:4px;">
+            <div class="u-stack-sm">
               ${MODERN_CAREERS.map((c) => {
                 const isDream = lc.dreamCareerId === c.id;
                 const isCompleted = edu.completedCareers.includes(c.id);
@@ -762,35 +722,35 @@ export function renderCareerAndEduView(g, m, renderTopGameBar) {
                       : c.pathType === 'quereinstieg'
                         ? 'Quereinstieg'
                         : c.pathType === 'ausbildung_or_uni'
-                          ? 'Ausbildung / Uni'
+                          ? 'Ausbildung / Studium'
                           : 'Ausbildung';
 
                 return `
-                  <div style="padding:11px 13px;border-radius:14px;border:2px solid ${isWorking ? '#2e7d57' : isDream ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isWorking ? '#e6f0e8' : isDream ? '#f8ece3' : 'var(--surface-soft)'};">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                  <div class="gw-card gw-card--sunk u-stack-xs ${isWorking || isDream ? 'gw-card--selected' : ''}">
+                    <div class="u-between-start">
                       <div>
-                        <strong style="font-size:0.93rem;">${c.emoji} ${esc(c.name)}</strong>
-                        <div style="font-size:0.73rem;color:var(--text-muted);">${pathTxt} (${Math.round(c.trainingMonths / 12)} J.) · Einstieg ${formatEUR(c.entrySalary)} → bis ${formatEUR(c.topSalary)}/M.</div>
+                        <strong class="u-text-sm">${esc(stripEmojis(c.name))}</strong>
+                        <div class="u-text-xs txt-muted">${pathTxt} (${Math.round(c.trainingMonths / 12)} J.) · Einstieg ${formatEUR(c.entrySalary)} bis ${formatEUR(c.topSalary)}/M.</div>
                       </div>
-                      <span class="rank-badge" style="background:${isCompleted ? '#e6f0e8' : chk.eligible ? '#f3dccf' : '#fee2e2'};color:${isCompleted ? '#24654a' : chk.eligible ? '#9c4626' : '#8e2d20'};">
-                        ${isCompleted ? '✅ Qualifiziert' : chk.eligible ? '✅ Bereit' : `Min: ${chk.reqDeg.short} ≤ ${c.maxGpa.toFixed(1)}`}
+                      <span class="gw-badge ${isCompleted ? 'gw-badge--good' : chk.eligible ? 'gw-badge--accent' : 'gw-badge--bad'}">
+                        ${isCompleted ? 'Abgeschlossen' : chk.eligible ? 'Zulassung erfüllt' : `${stripEmojis(chk.reqDeg.short)} bis ${c.maxGpa.toFixed(1)}`}
                       </span>
                     </div>
-                    <p style="font-size:0.76rem;color:var(--text-body);margin:5px 0;">${esc(c.desc)}</p>
-                    <div style="font-size:0.73rem;font-weight:700;color:#9c4626;margin-bottom:7px;">✨ Gründer-Perk: ${esc(c.perkLabel)}</div>
-                    ${!chk.eligible && !isCompleted ? `<div style="font-size:0.72rem;color:#8e2d20;margin-bottom:7px;">⚠️ ${esc(chk.reasons.join(' · '))}</div>` : ''}
-                    <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                      <button type="button" class="btn-soft" style="padding:5px 10px;font-size:0.75rem;" data-action="set-dream-career" data-id="${c.id}" ${isDream ? 'disabled' : ''}>
-                        ${isDream ? '🎯 Dein Wunschberuf' : '🎯 Als Wunschberuf wählen'}
+                    <p class="u-text-xs txt-body u-m-0">${esc(stripEmojis(c.desc))}</p>
+                    <div class="u-text-xs u-fw-700 txt-accent">Fachvorteil: ${esc(stripEmojis(c.perkLabel))}</div>
+                    ${!chk.eligible && !isCompleted ? `<div class="u-text-xs txt-bad">${esc(stripEmojis(chk.reasons.join(' · ')))}</div>` : ''}
+                    <div class="u-row-tight">
+                      <button type="button" class="btn-soft u-text-xs" data-action="set-dream-career" data-id="${c.id}" ${isDream ? 'disabled' : ''}>
+                        ${isDream ? 'Aktives Berufsziel' : 'Als Ziel vormerken'}
                       </button>
                       ${
                         isCompleted
-                          ? `<button type="button" class="btn-cta" style="margin:0;width:auto;padding:5px 12px;font-size:0.76rem;" data-action="start-career-job" data-id="${c.id}" ${isWorking ? 'disabled' : ''}>
-                              ${isWorking ? '💼 Aktueller Hauptberuf' : '💼 In diesem Beruf arbeiten'}
+                          ? `<button type="button" class="btn btn--primary u-text-xs" data-action="start-career-job" data-id="${c.id}" ${isWorking ? 'disabled' : ''}>
+                              ${isWorking ? 'Aktive Anstellung' : 'Stelle antreten'}
                             </button>`
                           : !lc.school.inSchool && !edu.active
-                            ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;padding:5px 12px;font-size:0.76rem;" data-action="start-career-edu" data-id="${c.id}" ${!chk.eligible ? 'disabled' : ''}>
-                                🎓 ${pathTxt} starten
+                            ? `<button type="button" class="btn-soft u-text-xs" data-action="start-career-edu" data-id="${c.id}" ${!chk.eligible ? 'disabled' : ''}>
+                                ${pathTxt} beginnen
                               </button>`
                             : ''
                       }

@@ -1,0 +1,480 @@
+/* ==========================================================================
+   KOMPONENTEN-SYSTEM: Kontor-Karten, Status-Boxen, Tabellen & Formulare
+   Ersetzt hartcodierte Inline-Styles und funktioniert identisch in Hell & Dunkel.
+   ========================================================================== */
+
+/* Icon-Basis */
+.gw-icon {
+  display: inline-block;
+  vertical-align: -0.16em;
+  flex-shrink: 0;
+}
+
+/* Grundlegende Interaktions-Affordanzen (Anti-Slop R-39 & R-32) */
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+label[for],
+input[type='checkbox']:not(:disabled),
+input[type='radio']:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+[role='tab']:not([aria-disabled='true']),
+[role='switch']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--gw-accent);
+  outline-offset: 2px;
+}
+
+.modern-topbar :focus-visible,
+.tycoon-hud :focus-visible {
+  outline-color: var(--gw-hud-gold);
+}
+
+/* Tabellenziffern für alle Geldbeträge und Quoten */
+.num,
+.kpi-val,
+.hud-stat-val,
+.stat-line strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wiederverwendbare Oberflächen-Karten */
+.gw-card,
+.gw-panel {
+  background: var(--gw-surface);
+  color: var(--gw-ink);
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-lg);
+  padding: var(--gw-space-4);
+}
+
+.gw-card--sunk {
+  background: var(--gw-surface-sunk);
+  border-color: var(--gw-line);
+}
+
+.gw-card--raised {
+  background: var(--gw-surface);
+  box-shadow: var(--gw-shadow-1);
+}
+
+.gw-card--interactive {
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.gw-card--interactive:hover {
+  border-color: var(--gw-accent);
+}
+
+.gw-card--selected {
+  background: var(--gw-accent-soft);
+  border: 2px solid var(--gw-accent);
+}
+
+/* Semantische Hinweis- & Status-Boxen (statt Inline-Pastellfarben!) */
+.gw-callout {
+  border-radius: var(--gw-radius-md);
+  padding: 12px 14px;
+  border: 1px solid var(--gw-line);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink);
+  font-size: var(--gw-text-sm);
+  line-height: 1.45;
+}
+
+.gw-callout--good {
+  background: var(--gw-good-soft);
+  border-color: var(--gw-good-border);
+  color: var(--gw-ink);
+}
+.gw-callout--good strong { color: var(--gw-good-ink); }
+
+.gw-callout--bad {
+  background: var(--gw-bad-soft);
+  border-color: var(--gw-bad-border);
+  color: var(--gw-ink);
+}
+.gw-callout--bad strong { color: var(--gw-bad-ink); }
+
+.gw-callout--warn {
+  background: var(--gw-warn-soft);
+  border-color: var(--gw-warn-border);
+  color: var(--gw-ink);
+}
+.gw-callout--warn strong { color: var(--gw-warn-ink); }
+
+.gw-callout--info {
+  background: var(--gw-info-soft);
+  border-color: var(--gw-info-border);
+  color: var(--gw-ink);
+}
+.gw-callout--info strong { color: var(--gw-info-ink); }
+
+.gw-callout--accent {
+  background: var(--gw-accent-soft);
+  border-color: var(--gw-accent-border);
+  color: var(--gw-ink);
+}
+.gw-callout--accent strong { color: var(--gw-accent-text); }
+
+/* Sachliche Status-Abzeichen (keine Glow-Kapseln, Anti-Slop R-09) */
+.gw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--gw-radius-xs);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  border: 1px solid var(--gw-line);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink-2);
+  white-space: nowrap;
+}
+
+.gw-badge--good {
+  background: var(--gw-good-soft);
+  border-color: var(--gw-good-border);
+  color: var(--gw-good-ink);
+}
+
+.gw-badge--bad {
+  background: var(--gw-bad-soft);
+  border-color: var(--gw-bad-border);
+  color: var(--gw-bad-ink);
+}
+
+.gw-badge--warn {
+  background: var(--gw-warn-soft);
+  border-color: var(--gw-warn-border);
+  color: var(--gw-warn-ink);
+}
+
+.gw-badge--info {
+  background: var(--gw-info-soft);
+  border-color: var(--gw-info-border);
+  color: var(--gw-info-ink);
+}
+
+.gw-badge--accent {
+  background: var(--gw-accent-soft);
+  border-color: var(--gw-accent-border);
+  color: var(--gw-accent-text);
+}
+
+/* Textfarben-Helfer mit garantiertem Kontrast in Hell & Dunkel */
+.txt-ink { color: var(--gw-ink); }
+.txt-body { color: var(--gw-ink-2); }
+.txt-muted { color: var(--gw-ink-3); }
+.txt-accent { color: var(--gw-accent-text); }
+.txt-good { color: var(--gw-good); }
+.txt-bad { color: var(--gw-bad); }
+.txt-warn { color: var(--gw-warn); }
+.txt-info { color: var(--gw-info); }
+
+/* Layout- & Abstands-Helfer für saubere View-Templates ohne style="..." */
+.u-flex { display: flex; }
+.u-flex-wrap { display: flex; flex-wrap: wrap; }
+.u-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.u-between-start { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.u-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.u-row-tight { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.u-stack-xs { display: flex; flex-direction: column; gap: 4px; }
+.u-stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.u-stack-md { display: flex; flex-direction: column; gap: 12px; }
+.u-stack-lg { display: flex; flex-direction: column; gap: 18px; }
+.u-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.u-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.u-grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+
+@media (max-width: 680px) {
+  .u-grid-2,
+  .u-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.u-mt-0 { margin-top: 0; }
+.u-mt-1 { margin-top: 4px; }
+.u-mt-2 { margin-top: 8px; }
+.u-mt-3 { margin-top: 12px; }
+.u-mt-4 { margin-top: 16px; }
+.u-mb-0 { margin-bottom: 0; }
+.u-mb-1 { margin-bottom: 4px; }
+.u-mb-2 { margin-bottom: 8px; }
+.u-mb-3 { margin-bottom: 12px; }
+.u-mb-4 { margin-bottom: 16px; }
+.u-m-0 { margin: 0; }
+.u-text-xs { font-size: var(--gw-text-xs); }
+.u-text-sm { font-size: var(--gw-text-sm); }
+.u-text-md { font-size: var(--gw-text-md); }
+.u-text-lg { font-size: var(--gw-text-lg); }
+.u-fw-600 { font-weight: 600; }
+.u-fw-700 { font-weight: 700; }
+.u-fw-800 { font-weight: 800; }
+.u-w-full { width: 100%; }
+.u-flex-1 { flex: 1; min-width: 160px; }
+.u-text-center { text-align: center; }
+.u-text-right { text-align: right; }
+.u-text-left { text-align: left; }
+.u-italic { font-style: italic; }
+.u-border-top { border-top: 1px solid var(--gw-line); padding-top: 10px; margin-top: 12px; }
+.u-scroll-y { max-height: 220px; overflow-y: auto; }
+.u-scroll-y-lg { max-height: 55vh; overflow-y: auto; }
+
+/* Semantische Button-Varianten (ersetzen Inline-Rahmen- & Textfarben) */
+.btn--sm {
+  padding: 4px 9px;
+  font-size: var(--gw-text-xs);
+}
+
+.btn--inline {
+  width: auto;
+  margin: 0;
+}
+
+.btn--good {
+  border-color: var(--gw-good-border);
+  color: var(--gw-good-ink);
+  background: var(--gw-good-soft);
+}
+.btn--good:hover:not(:disabled) {
+  border-color: var(--gw-good);
+  background: var(--gw-surface-sunk);
+}
+
+.btn--warn {
+  border-color: var(--gw-warn-border);
+  color: var(--gw-warn-ink);
+  background: var(--gw-warn-soft);
+}
+.btn--warn:hover:not(:disabled) {
+  border-color: var(--gw-warn);
+  background: var(--gw-surface-sunk);
+}
+
+.btn--bad {
+  border-color: var(--gw-bad-border);
+  color: var(--gw-bad-ink);
+  background: var(--gw-bad-soft);
+}
+.btn--bad:hover:not(:disabled) {
+  border-color: var(--gw-bad);
+  background: var(--gw-surface-sunk);
+}
+
+.btn--accent {
+  border-color: var(--gw-accent-border);
+  color: var(--gw-accent-text);
+}
+
+.btn-primary--good,
+.btn-cta--good {
+  background: var(--gw-good);
+  color: #ffffff;
+  border-color: transparent;
+}
+.btn-primary--good:hover:not(:disabled),
+.btn-cta--good:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+/* Kostenbalken-Segmente & Fortschrittsbalken ohne Inline-Hexfarben */
+.cost-seg--personnel { background: var(--gw-accent); }
+.cost-seg--overhead  { background: var(--gw-warn); }
+.cost-seg--variable  { background: var(--gw-info); }
+.cost-seg--office    { background: var(--gw-hud); }
+.cost-seg--marketing { background: var(--gw-accent-hover); }
+.cost-seg--debt      { background: var(--gw-bad); }
+.cost-seg--tax       { background: var(--gw-good); }
+
+.ratio-fill--good   { background: var(--gw-good); }
+.ratio-fill--warn   { background: var(--gw-warn); }
+.ratio-fill--bad    { background: var(--gw-bad); }
+.ratio-fill--accent { background: var(--gw-accent); }
+
+.mini-progress__fill        { background: var(--gw-accent); }
+.mini-progress__fill--good  { background: var(--gw-good); }
+.mini-progress__fill--warn  { background: var(--gw-warn); }
+.mini-progress__fill--bad   { background: var(--gw-bad); }
+
+/* Raum-Detailleiste & Sprechblasen-Bedienung */
+.room-ap-box {
+  background: var(--gw-hud);
+  border: 1px solid var(--gw-hud-border);
+  padding: 6px 11px;
+  border-radius: var(--gw-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.speech-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid var(--gw-line-strong);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink-2);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  flex-shrink: 0;
+}
+.speech-close-btn:hover {
+  border-color: var(--gw-accent);
+  color: var(--gw-ink);
+}
+
+/* Modal-Größen, Avatare, Notariat & Urkunden */
+.modal-box--sm { max-width: 560px; }
+.modal-box--md { max-width: 660px; }
+.modal-box--lg { max-width: 780px; }
+.modal-box--xl { max-width: 940px; }
+.modal-box--scroll { max-height: 88vh; overflow-y: auto; }
+
+.avatar-frame {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--gw-radius-md);
+  overflow: hidden;
+  border: 2px solid var(--gw-line-strong);
+  flex-shrink: 0;
+}
+
+.avatar-frame--sm {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--gw-radius-sm);
+}
+
+.nora-advice-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface-sunk);
+  border: 1.5px solid var(--gw-accent-border);
+  margin: 12px 0;
+  text-align: left;
+}
+
+.legal-card--recommended {
+  border-color: var(--gw-accent);
+  background: var(--gw-accent-soft);
+}
+
+.diploma-formula {
+  background: var(--gw-surface-sunk);
+  border: 1.5px solid var(--gw-line-strong);
+  border-radius: var(--gw-radius-lg);
+  padding: 18px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1.2fr;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 640px) {
+  .diploma-formula {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+.contract-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 2px solid var(--gw-line-strong);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.tutorial-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 14px 0 16px;
+}
+
+.tutorial-dot {
+  width: 28px;
+  height: 6px;
+  border-radius: var(--gw-radius-xs);
+  background: var(--gw-line-strong);
+}
+
+.tutorial-dot.is-active {
+  background: var(--gw-accent);
+}
+
+.terminal-cmd-box {
+  flex: 1;
+  padding: 8px 11px;
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-hud);
+  color: var(--gw-hud-ink);
+  border: 1px solid var(--gw-hud-border);
+  font-size: var(--gw-text-xs);
+  overflow-x: auto;
+}
+
+.crash-card {
+  max-width: 620px;
+  margin: 48px auto;
+  padding: 22px;
+  border-radius: var(--gw-radius-lg);
+  background: var(--gw-surface);
+  border: 2px solid var(--gw-bad);
+  color: var(--gw-ink);
+  box-shadow: var(--gw-shadow-2);
+}
+
+.crash-pre {
+  background: var(--gw-bad-soft);
+  color: var(--gw-bad-ink);
+  border: 1px solid var(--gw-bad-border);
+  padding: 10px;
+  border-radius: var(--gw-radius-sm);
+  font-size: var(--gw-text-xs);
+  overflow: auto;
+}
+
+/* Dezentes geometrisches Papierkonfetti für echte Meilensteine (keine System-Emojis!) */
+.confetti-piece {
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  font-size: 0;
+}
+.confetti-piece--gold   { background: var(--gw-hud-gold); }
+.confetti-piece--good   { background: var(--gw-good); }
+.confetti-piece--accent { background: var(--gw-accent); }
+
+/* Bewegungsreduktion gemäß Anti-Slop R-39 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

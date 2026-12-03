@@ -1,0 +1,167 @@
+/* ==========================================================================
+   DESIGN-TOKENS: Kontor & Indie-Tycoon ("Papier, Kiefer & Terrakotta")
+   Alle Text-/Hintergrund-Paare sind mathematisch gegen WCAG AA/AAA geprüft
+   (siehe DESIGN.md, Minimum 5.6:1 bis 15.7:1 in Hell- und Dunkelmodus).
+   ========================================================================== */
+
+:root {
+  /* Arbeitsflächen & Karten (Tageslicht-Kontor) */
+  --gw-bg: #efe6d5;
+  --gw-surface: #faf5eb;
+  --gw-surface-sunk: #e6dac5;
+  --gw-surface-raised: #ffffff;
+  --gw-line: #cfc0a8;
+  --gw-line-strong: #8c7b65;
+
+  /* Typografische Tinte */
+  --gw-ink: #221c17;
+  --gw-ink-2: #4a3f35;
+  --gw-ink-3: #5e5043;
+
+  /* Primär-Akzent (Gebranntes Terrakotta) */
+  --gw-accent: #a3401d;
+  --gw-accent-hover: #8a3416;
+  --gw-accent-ink: #ffffff;
+  --gw-accent-text: #963918;
+  --gw-accent-soft: #f6e1d5;
+  --gw-accent-border: #d9a084;
+
+  /* Spiel-HUD & Raum-Plaketten (Tiefes Kiefern-Schiefergrün) */
+  --gw-hud: #1d312b;
+  --gw-hud-surface: #28423a;
+  --gw-hud-hover: #335248;
+  --gw-hud-border: #496b60;
+  --gw-hud-ink: #f7efe2;
+  --gw-hud-muted: #c8dcd2;
+  --gw-hud-good: #8ce5b1;
+  --gw-hud-bad: #ffaca0;
+  --gw-hud-gold: #f5d487;
+  --gw-gold: #f5d487;
+  --gw-plaque: #192420;
+  --gw-plaque-ink: #f7efe2;
+  --gw-plaque-muted: #c6d6ce;
+
+  /* Semantische Status-Paare (jeweils mit geprüfter Soft-Fläche & Rahmen) */
+  --gw-good: #1c6642;
+  --gw-good-ink: #165436;
+  --gw-good-soft: #dff2e7;
+  --gw-good-border: #8ec9a8;
+
+  --gw-bad: #9e2a1c;
+  --gw-bad-ink: #822014;
+  --gw-bad-soft: #fae2de;
+  --gw-bad-border: #dfa096;
+
+  --gw-warn: #784d06;
+  --gw-warn-ink: #633f04;
+  --gw-warn-soft: #faefd6;
+  --gw-warn-border: #dfc07c;
+
+  --gw-info: #1f4e78;
+  --gw-info-ink: #194063;
+  --gw-info-soft: #dfecf7;
+  --gw-info-border: #97bddf;
+
+  --gw-life: #58438c;
+  --gw-life-soft: #ebe5f7;
+  --gw-life-border: #b8a8de;
+
+  /* Typografie & Maßsystem */
+  --gw-font-ui: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --gw-font-display: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  --gw-text-xs: 0.75rem;    /* 12px - harte Untergrenze für Lesbarkeit */
+  --gw-text-sm: 0.875rem;   /* 14px */
+  --gw-text-md: 1rem;       /* 16px */
+  --gw-text-lg: 1.2rem;     /* 19.2px */
+  --gw-text-xl: 1.65rem;    /* 26.4px */
+  --gw-text-2xl: 2.5rem;    /* 40px */
+
+  /* Kantenradien: bewusste Hierarchie statt Einheits-Pillen (Anti-Slop R-11) */
+  --gw-radius-xs: 4px;
+  --gw-radius-sm: 6px;
+  --gw-radius-md: 10px;
+  --gw-radius-lg: 14px;
+
+  /* Sparsame Tiefenstaffelung (Anti-Slop R-12) */
+  --gw-shadow-1: 0 1px 3px rgb(34 28 23 / 0.08), 0 1px 2px rgb(34 28 23 / 0.05);
+  --gw-shadow-2: 0 12px 30px rgb(24 20 17 / 0.18);
+
+  --gw-space-1: 4px;
+  --gw-space-2: 8px;
+  --gw-space-3: 12px;
+  --gw-space-4: 16px;
+  --gw-space-5: 24px;
+  --gw-space-6: 32px;
+
+  /* Abwärtskompatible Aliase auf geprüfte Tokens */
+  --bg-pastel-1: var(--gw-bg);
+  --bg-pastel-2: var(--gw-bg);
+  --bg-pastel-3: var(--gw-bg);
+  --surface-white: var(--gw-surface);
+  --surface-soft: var(--gw-surface-sunk);
+  --navy-dark: var(--gw-hud);
+  --brand-indigo: var(--gw-accent);
+  --gold-accent: var(--gw-warn);
+  --emerald: var(--gw-good);
+  --coral: var(--gw-bad);
+  --text-dark: var(--gw-ink);
+  --text-strong: var(--gw-ink);
+  --text-body: var(--gw-ink-2);
+  --text-muted: var(--gw-ink-3);
+  --border-light: var(--gw-line);
+  --shadow-soft: var(--gw-shadow-1);
+  --shadow-elevated: var(--gw-shadow-2);
+}
+
+/* Abend-Kontor (Vollwertiger Dunkelmodus gemäß Anti-Slop R-21 & R-34) */
+body.dark-mode {
+  --gw-bg: #161412;
+  --gw-surface: #211d1a;
+  --gw-surface-sunk: #191614;
+  --gw-surface-raised: #2b2622;
+  --gw-line: #3d352f;
+  --gw-line-strong: #6e6054;
+
+  --gw-ink: #f5ece0;
+  --gw-ink-2: #d6c8b6;
+  --gw-ink-3: #b3a390;
+
+  --gw-accent: #e88358;
+  --gw-accent-hover: #f29872;
+  --gw-accent-ink: #1a120e;
+  --gw-accent-text: #f29b74;
+  --gw-accent-soft: #36231b;
+  --gw-accent-border: #824932;
+
+  --gw-hud: #13211d;
+  --gw-hud-surface: #1d312b;
+  --gw-hud-hover: #28423a;
+  --gw-hud-border: #3f5e54;
+
+  --gw-good: #7fdba8;
+  --gw-good-ink: #9ce8bd;
+  --gw-good-soft: #163024;
+  --gw-good-border: #2c6147;
+
+  --gw-bad: #ff9e91;
+  --gw-bad-ink: #ffb3a8;
+  --gw-bad-soft: #361916;
+  --gw-bad-border: #73322b;
+
+  --gw-warn: #f5c96b;
+  --gw-warn-ink: #fad789;
+  --gw-warn-soft: #332510;
+  --gw-warn-border: #6e501f;
+
+  --gw-info: #8ec5f8;
+  --gw-info-ink: #a9d5fc;
+  --gw-info-soft: #172838;
+  --gw-info-border: #2e5478;
+
+  --gw-life: #c7b5f5;
+  --gw-life-soft: #271f3b;
+  --gw-life-border: #52417a;
+
+  --gw-shadow-1: 0 1px 3px rgb(0 0 0 / 0.36);
+  --gw-shadow-2: 0 14px 36px rgb(0 0 0 / 0.55);
+}

@@ -1,0 +1,723 @@
+/* ==========================================================================
+   INDIE-TYCOON HUD, SYSTEM-MENÜ, HAUPTBUCH-SIDEBAR & GEBÄUDE-BÜHNE
+   Einstufige 56px Kontor-Kopfzeile statt 4 gestapelter SaaS-Bannerleisten.
+   ========================================================================== */
+
+.play-shell {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0 clamp(12px, 1.8vw, 24px) 32px;
+  user-select: none;
+}
+
+.play-shell input,
+.play-shell select,
+.play-shell textarea {
+  user-select: text;
+}
+
+/* ---------- 1. EINSTUFIGES TOP-HUD ---------- */
+.tycoon-hud {
+  position: sticky;
+  top: 0;
+  z-index: 55;
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto minmax(260px, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  margin: 0 calc(clamp(12px, 1.8vw, 24px) * -1) 14px;
+  padding: 6px clamp(12px, 1.8vw, 24px);
+  background: var(--gw-hud);
+  color: var(--gw-hud-ink);
+  border-bottom: 2px solid #12201c;
+  box-shadow: 0 2px 10px rgb(18 24 21 / 0.22);
+}
+
+.tycoon-hud__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tycoon-hud__avatar-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: var(--gw-radius-sm);
+  border: 1.5px solid var(--gw-hud-border);
+  background: var(--gw-hud-surface);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.tycoon-hud__avatar-btn:hover {
+  border-color: var(--gw-hud-gold);
+}
+
+.tycoon-hud__identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tycoon-hud__title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tycoon-hud__company {
+  font-family: var(--gw-font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--gw-hud-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tycoon-hud__meta {
+  font-size: var(--gw-text-xs);
+  color: var(--gw-hud-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tycoon-hud__treasury {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tycoon-hud__cash {
+  color: var(--gw-hud-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tycoon-hud__flow {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tycoon-hud__flow.is-pos { color: var(--gw-hud-good); }
+.tycoon-hud__flow.is-neg { color: var(--gw-hud-bad); }
+
+/* Mittlere Welt-Umschalter (nur echte Hauptansichten, keine Modals!) */
+.tycoon-hud__worlds {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  background: #14231e;
+  border: 1px solid var(--gw-hud-border);
+  border-radius: var(--gw-radius-md);
+}
+
+.hud-world-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--gw-radius-sm);
+  background: transparent;
+  color: var(--gw-hud-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.hud-world-btn:hover {
+  background: var(--gw-hud-surface);
+  color: var(--gw-hud-ink);
+}
+
+.hud-world-btn.is-active {
+  background: var(--gw-surface);
+  color: var(--gw-ink);
+  border-color: var(--gw-line);
+}
+
+body.dark-mode .hud-world-btn.is-active {
+  background: var(--gw-hud-hover);
+  color: var(--gw-hud-ink);
+  border-color: var(--gw-hud-gold);
+}
+
+.hud-world-count {
+  font-size: 0.72rem;
+  opacity: 0.86;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rechte Steuerleiste: AP, Vorspulen, Monat beenden, Nora, Phone & System-Menü */
+.tycoon-hud__controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.hud-ap-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-hud-surface);
+  border: 1px solid var(--gw-hud-border);
+  color: var(--gw-hud-ink);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-tool-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 9px;
+  border-radius: var(--gw-radius-sm);
+  border: 1px solid var(--gw-hud-border);
+  background: var(--gw-hud-surface);
+  color: var(--gw-hud-ink);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.hud-tool-btn:hover {
+  background: var(--gw-hud-hover);
+  border-color: var(--gw-hud-ink);
+}
+
+.hud-tool-btn.is-active {
+  background: var(--gw-accent);
+  border-color: var(--gw-accent);
+  color: var(--gw-accent-ink);
+}
+
+.hud-badge-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #b83224;
+  color: #ffffff;
+  border: 1.5px solid var(--gw-hud);
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-ready-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gw-hud-good);
+}
+
+.hud-end-month-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--gw-radius-sm);
+  border: 1px solid transparent;
+  background: var(--gw-accent);
+  color: var(--gw-accent-ink);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color 0.14s ease;
+}
+
+.hud-end-month-btn:hover {
+  background: var(--gw-accent-hover);
+}
+
+/* Popover für Vorspulen & System-Menü */
+.hud-popover-anchor {
+  position: relative;
+}
+
+.hud-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 90;
+  width: 288px;
+  padding: 12px;
+  background: var(--gw-surface);
+  color: var(--gw-ink);
+  border: 1.5px solid var(--gw-line-strong);
+  border-radius: var(--gw-radius-md);
+  box-shadow: var(--gw-shadow-2);
+}
+
+.hud-popover--speed {
+  width: 224px;
+}
+
+.hud-popover__section-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gw-ink-3);
+  margin: 8px 4px 4px;
+}
+
+.hud-popover__section-lbl:first-child {
+  margin-top: 0;
+}
+
+.hud-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hud-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--gw-radius-xs);
+  background: transparent;
+  color: var(--gw-ink);
+  font-size: var(--gw-text-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.hud-menu-item:hover {
+  background: var(--gw-surface-sunk);
+}
+
+.hud-menu-item__left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-menu-item__meta {
+  font-size: var(--gw-text-xs);
+  color: var(--gw-ink-3);
+  font-weight: 700;
+}
+
+.hud-speed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Schlanke Sekundär-Leiste NUR im Lebensweg-Modus (Schule / Ausbildung / Beruf) */
+.life-subnav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: -6px 0 12px;
+  padding: 6px 10px;
+  background: var(--gw-surface);
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-md);
+}
+
+.life-subnav__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gw-ink-2);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+}
+
+.life-subnav__btn:hover {
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink);
+}
+
+.life-subnav__btn.is-active {
+  background: var(--gw-accent-soft);
+  border-color: var(--gw-accent-border);
+  color: var(--gw-accent-text);
+}
+
+/* ---------- 2. HAUPTBUCH-SIDEBAR (LINKS) & GEBÄUDE-BÜHNE (RECHTS) ---------- */
+.tower-workspace {
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.kontor-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Aktuelle Kapitel- / Auftragskarte oben im Hauptbuch */
+.quest-ledger-card {
+  background: var(--gw-surface);
+  border: 1.5px solid var(--gw-accent-border);
+  border-radius: var(--gw-radius-md);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-ledger-card.is-ready {
+  background: var(--gw-good-soft);
+  border-color: var(--gw-good-border);
+}
+
+.quest-ledger-card__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gw-accent-text);
+}
+
+.quest-ledger-card.is-ready .quest-ledger-card__eyebrow {
+  color: var(--gw-good-ink);
+}
+
+.quest-ledger-card__title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--gw-ink);
+  line-height: 1.25;
+}
+
+.quest-ledger-card__tip {
+  font-size: var(--gw-text-xs);
+  color: var(--gw-ink-2);
+  line-height: 1.38;
+}
+
+.quest-ledger-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* Kompakte Bilanz-Tabelle im linken Hauptbuch (kein Abschneiden am unteren Rand!) */
+.ledger-sheet {
+  background: var(--gw-surface);
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-md);
+  overflow: hidden;
+}
+
+.ledger-sheet__head {
+  padding: 8px 12px;
+  background: var(--gw-surface-sunk);
+  border-bottom: 1px solid var(--gw-line);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gw-ink-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 12px;
+  border: none;
+  border-bottom: 1px solid var(--gw-line);
+  background: transparent;
+  color: var(--gw-ink);
+  text-align: left;
+  font-size: var(--gw-text-xs);
+}
+
+.ledger-row:last-child {
+  border-bottom: none;
+}
+
+button.ledger-row:hover {
+  background: var(--gw-surface-sunk);
+}
+
+.ledger-row.is-alert {
+  background: var(--gw-bad-soft);
+}
+
+.ledger-row__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gw-ink-2);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.ledger-row__val {
+  font-weight: 800;
+  color: var(--gw-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Direktzugriffe unten im linken Panel */
+.kontor-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kontor-shortcut-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--gw-radius-sm);
+  border: 1px solid var(--gw-line);
+  background: var(--gw-surface);
+  color: var(--gw-ink);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  text-align: left;
+}
+
+.kontor-shortcut-btn:hover {
+  background: var(--gw-surface-sunk);
+  border-color: var(--gw-accent);
+}
+
+.kontor-ticker {
+  padding: 8px 10px;
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-surface-sunk);
+  border: 1px solid var(--gw-line);
+  font-size: var(--gw-text-xs);
+  color: var(--gw-ink-2);
+  line-height: 1.38;
+}
+
+/* ---------- 3. GEBÄUDE-QUERSCHNITT (PUPPENHAUS-BÜHNE) ---------- */
+.building-exterior {
+  background: var(--gw-surface);
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-lg);
+  padding: 12px;
+  box-shadow: var(--gw-shadow-1);
+}
+
+.building-roof {
+  background: var(--gw-hud);
+  color: var(--gw-hud-ink);
+  border-radius: var(--gw-radius-md) var(--gw-radius-md) 0 0;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 3px solid #12201c;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.roof-location-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--gw-hud-surface);
+  border: 1px solid var(--gw-hud-border);
+  color: var(--gw-hud-ink);
+  padding: 4px 10px;
+  border-radius: var(--gw-radius-xs);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kontor-company-sign {
+  background: #12201c;
+  border: 1.5px solid var(--gw-hud-gold);
+  color: var(--gw-hud-ink);
+  padding: 5px 22px;
+  border-radius: var(--gw-radius-sm);
+  font-family: var(--gw-font-display);
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.building-body {
+  background: var(--gw-surface-sunk);
+  border: 3px solid #2b2420;
+  border-top: none;
+  border-radius: 0 0 var(--gw-radius-md) var(--gw-radius-md);
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.floor-row {
+  padding: 12px 12px 16px;
+  border-bottom: 8px solid #3a312a;
+  background: var(--gw-surface-sunk);
+  position: relative;
+}
+
+.room-diorama-card {
+  position: relative;
+  height: 172px;
+  border-radius: var(--gw-radius-md);
+  overflow: hidden;
+  border: 2px solid #3a312a;
+  background: #192420;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+  display: block;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.room-diorama-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gw-accent);
+}
+
+.room-diorama-card.quest-target {
+  border-color: var(--gw-hud-gold);
+  box-shadow: 0 0 0 2px var(--gw-accent);
+}
+
+/* Einheitliches, hochkontrastiges Raum-Namensschild (14:1 statt bunter KI-Pillen!) */
+.room-nameplate {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  max-width: calc(100% - 44px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: var(--gw-radius-xs);
+  background: var(--gw-plaque);
+  color: var(--gw-plaque-ink);
+  border: 1px solid rgb(247 239 226 / 0.24);
+  font-size: var(--gw-text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  z-index: 2;
+}
+
+.quest-pin {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--gw-radius-xs);
+  background: var(--gw-accent);
+  color: var(--gw-accent-ink);
+  border: 1.5px solid #ffffff;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+/* Solide dunkle Lese-Plakette am unteren Bildrand (garantiert > 12:1 Kontrast!) */
+.room-card-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 10px;
+  background: rgb(25 36 32 / 0.92);
+  border-top: 1px solid rgb(247 239 226 / 0.16);
+  color: var(--gw-plaque-ink);
+  font-size: var(--gw-text-xs);
+  font-weight: 600;
+  text-align: left;
+  z-index: 2;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-card-footer .gold {
+  color: var(--gw-hud-gold);
+  font-weight: 700;
+}
+
+@media (max-width: 1120px) {
+  .tycoon-hud {
+    grid-template-columns: 1fr auto;
+  }
+  .tycoon-hud__worlds {
+    grid-column: 1 / -1;
+    order: 3;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .tower-workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .tycoon-hud__meta,
+  .hud-tool-lbl {
+    display: none;
+  }
+  .hud-world-btn,
+  .hud-tool-btn,
+  .hud-end-month-btn {
+    min-height: 44px;
+  }
+}

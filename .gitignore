@@ -4,6 +4,9 @@ dist/
 # Lokale Nutzer- & Feedback-Daten
 data/
 
+# Lokale Prüf-Werkzeuge
+tools/antislop/
+
 # Abhängigkeiten & Systemdateien
 node_modules/
 .DS_Store

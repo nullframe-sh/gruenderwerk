@@ -1,12 +1,16 @@
-const CACHE_NAME = 'gruenderwerk-app-v22.0';
+const CACHE_NAME = 'gruenderwerk-app-v22.1';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './styles/tokens.css',
   './styles/main.css',
+  './styles/components.css',
+  './styles/hud.css',
   './manifest.webmanifest',
   './assets/app-icon.svg',
   './assets/world-map.svg',
   './js/app.js',
+  './js/ui/icons.js',
   './js/engine.js',
   './js/data.js',
   './js/life_and_proptech.js',
@@ -37,21 +41,7 @@ const CORE_ASSETS = [
   './js/v18_realism.js',
   './js/v19_features.js',
   './js/feedback.js',
-  './js/v22_onboarding_rivals.js',
-  './js/changelog.js',
-  './js/masterplan.js',
-  './js/crashguard.js',
-  './js/privatelife_deep.js',
-  './js/global_empire.js',
-  './js/legal_and_tax.js',
-  './js/bitlife_pack.js',
-  './js/changelog.js',
-  './js/masterplan.js',
-  './js/crashguard.js',
-  './js/privatelife_deep.js',
-  './js/global_empire.js',
-  './js/legal_and_tax.js',
-  './js/bitlife_pack.js'
+  './js/v22_onboarding_rivals.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -78,7 +68,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.pathname.includes('/api/')) return;
 
-  // Network-first mit cache: 'no-store' für HTML, JS & CSS, damit Updates sofort aktiv sind!
   const isCode = url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
   const fetchReq = isCode ? new Request(req, { cache: 'no-store' }) : req;
   event.respondWith(

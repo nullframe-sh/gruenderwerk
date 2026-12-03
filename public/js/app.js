@@ -355,6 +355,7 @@ import {
   joinGuild,
   contributeGuildProject
 } from './v22_onboarding_rivals.js?v=22.0.0';
+import { icon, roomIcon, stripLeadingEmoji, stripEmojis } from './ui/icons.js';
 const THEME_KEY = 'gruenderwerk_theme_v1';
 function loadDarkMode() {
   try { return localStorage.getItem(THEME_KEY) === 'dark'; } catch { return false; }
@@ -417,6 +418,8 @@ const ui = {
   hideBubble: false,
   inspectContractDeal: null,
   modal: null,
+  hudMenuOpen: false,
+  speedMenuOpen: false,
   glossaryKey: 'startup',
   leaderboardEntries: [],
   scoreSubmitted: false,
@@ -925,9 +928,9 @@ function renderStartScreen() {
               : `
           <div class="sector-picker">
             ${STARTER_SECTORS.map(
-              (s) => `
+              (s, idx) => `
             <button type="button" class="sector-tile" aria-pressed="${idea.id === s.id}" data-action="select-idea" data-id="${s.id}">
-              <img src="${s.img}" alt="" class="sector-tile__img" loading="lazy" />
+              <img src="${s.img}" alt="" width="240" height="180" class="sector-tile__img" ${idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} />
               <span class="sector-tile__title">${s.title}</span>
               <span class="sector-tile__hint">${s.hint}</span>
             </button>`
@@ -1007,17 +1010,17 @@ function renderStartMoreOptions(arch, goal, lifePath) {
       </div>`
       }
 
-      <div class="option-group">
+        <div class="option-group">
         <span class="option-group__label">Gründer-Persönlichkeit · ${ui.archIndex + 1} von ${FOUNDER_ARCHETYPES.length}</span>
         <div class="persona">
-          <button type="button" class="icon-btn" data-action="prev-arch" aria-label="Vorherige Persönlichkeit">‹</button>
-          <div class="persona__avatar">${renderCharacterAvatar(arch.id, arch.emoji, '#efdcc8')}</div>
+          <button type="button" class="icon-btn" data-action="prev-arch" aria-label="Vorherige Persönlichkeit">${icon('arrowLeft', 14)}</button>
+          <div class="persona__avatar">${renderCharacterAvatar(arch.id, '', '#e6dac5')}</div>
           <div>
-            <span class="persona__name">${esc(arch.name)}</span>
-            <span class="persona__tagline">${esc(arch.tagline)}</span>
-            <span class="persona__perk">${esc(arch.perks[0])} · ${esc(arch.perks[1])}</span>
+            <span class="persona__name">${esc(stripEmojis(arch.name))}</span>
+            <span class="persona__tagline">${esc(stripEmojis(arch.tagline))}</span>
+            <span class="persona__perk">${esc(stripEmojis(arch.perks[0]))} · ${esc(stripEmojis(arch.perks[1]))}</span>
           </div>
-          <button type="button" class="icon-btn" data-action="next-arch" aria-label="Nächste Persönlichkeit">›</button>
+          <button type="button" class="icon-btn" data-action="next-arch" aria-label="Nächste Persönlichkeit">${icon('chevronRight', 14)}</button>
         </div>
       </div>
 
@@ -1074,9 +1077,9 @@ function renderStartMoreOptions(arch, goal, lifePath) {
   `;
 }
 
-// ==================== 2. GESCHÄFTSMODELL-AUSWAHL (INKL. 2 IMMOBILIEN-STARTUPS!) ====================
+// ==================== 2. GESCHÄFTSMODELL-AUSWAHL ====================
 function renderDots(count) {
-  return `<span class="dots">${[1, 2, 3, 4, 5].map((n) => `<span class="dot-pip ${n <= count ? 'filled' : ''}"></span>`).join('')}</span>`;
+  return `<span class="dots" aria-label="${count} von 5">${[1, 2, 3, 4, 5].map((n) => `<span class="dot-pip ${n <= count ? 'filled' : ''}"></span>`).join('')}</span>`;
 }
 
 function renderIdeasScreen() {
@@ -1088,11 +1091,11 @@ function renderIdeasScreen() {
   });
 
   const sectorBadgeFor = (idea) => {
-    if (idea.id === 'immo-bestand') return '🏘️ vvGmbH · Bestands-Portfolio & AfA';
-    if (idea.id === 'immo-dev') return '🏗️ 5-Phasen-Bauträger · MaBV & KfW';
-    if (idea.id === 'proptech-living') return '🏭 Gewerbe-Konversion & Quartier';
-    if (getSectorType(idea.id) === 'hardware_green') return `⚙️ Serien-Fertigung · ${idea.fairPrice} €/M.`;
-    return `💻 SaaS-Plattform · ${idea.fairPrice} €/M.`;
+    if (idea.id === 'immo-bestand') return 'vvGmbH · Bestands-Portfolio & AfA';
+    if (idea.id === 'immo-dev') return '5-Phasen-Bauträger · MaBV & KfW';
+    if (idea.id === 'proptech-living') return 'Gewerbe-Konversion & Quartier';
+    if (getSectorType(idea.id) === 'hardware_green') return `Serienfertigung · ${idea.fairPrice} €/M.`;
+    return `Plattform & Dienstleistung · ${idea.fairPrice} €/M.`;
   };
 
   const selectedIdea = STARTUP_IDEAS.find((i) => i.id === ui.setup.ideaId) || STARTUP_IDEAS[0];
@@ -1101,36 +1104,37 @@ function renderIdeasScreen() {
   return `
     <main class="wizard-wrap">
       <div class="wizard-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div class="u-between">
           <div>
-            <h1 style="margin:0;font-size:1.68rem;">Welches Unternehmen gründest du, ${esc(ui.setup.founderName)}?</h1>
-            <p style="margin:4px 0 0;color:var(--text-muted);font-size:0.9rem;">
-              Gründungsschritte, Rechtsformen, Hauptquartier-Räume, Fachrollen und Kennzahlen passen sich automatisch an deine Branche an!
+            <h1 class="u-m-0 u-text-xl">Welches Unternehmen gründest du, ${esc(ui.setup.founderName)}?</h1>
+            <p class="u-mt-1 u-mb-0 txt-muted u-text-sm">
+              Gründungsschritte, Rechtsformen, Räume, Fachrollen und Kennzahlen passen sich an deine Branche an.
             </p>
           </div>
-          <button type="button" class="btn-soft" data-action="back-start">← Zurück</button>
+          <button type="button" class="btn-soft" data-action="back-start">${icon('arrowLeft', 14)}<span>Zurück</span></button>
         </div>
 
         <div class="sector-filter-bar" role="tablist" aria-label="Branchenfilter">
-          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'all' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="all">Alle (${STARTUP_IDEAS.length})</button>
-          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'immo' ? 'background:#2e7d57;color:#fff;border-color:#2e7d57;' : ''}" data-action="filter-idea-sector" data-sec="immo">🏘️ Immobilien-Unternehmen (3)</button>
-          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'hw' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="hw">⚙️ Produktion &amp; GreenTech (4)</button>
-          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'saas' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="saas">💻 Software &amp; KI (5)</button>
+          <button type="button" class="btn-soft ${ui.ideaSectorFilter === 'all' ? 'is-selected' : ''}" data-action="filter-idea-sector" data-sec="all">Alle (${STARTUP_IDEAS.length})</button>
+          <button type="button" class="btn-soft ${ui.ideaSectorFilter === 'immo' ? 'is-selected' : ''}" data-action="filter-idea-sector" data-sec="immo">${icon('portfolio', 14)}<span>Immobilien</span></button>
+          <button type="button" class="btn-soft ${ui.ideaSectorFilter === 'hw' ? 'is-selected' : ''}" data-action="filter-idea-sector" data-sec="hw">${icon('wrench', 14)}<span>Produktion &amp; Handwerk</span></button>
+          <button type="button" class="btn-soft ${ui.ideaSectorFilter === 'saas' ? 'is-selected' : ''}" data-action="filter-idea-sector" data-sec="saas">${icon('layers', 14)}<span>Software &amp; Dienste</span></button>
         </div>
 
-        <div style="margin-top:12px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:var(--surface-soft);padding:11px 15px;border-radius:14px;">
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <label for="inp-company-name" style="font-weight:700;font-size:0.88rem;">🏷️ Firmenname:</label>
-            <input id="inp-company-name" class="clean-input" style="max-width:260px;padding:7px 12px;" value="${esc(ui.setup.companyName)}" maxlength="28" />
+        <div class="gw-callout u-mt-3 u-between">
+          <div class="u-row">
+            <label for="inp-company-name" class="u-fw-700 u-text-sm">Firmenname:</label>
+            <input id="inp-company-name" class="clean-input" value="${esc(ui.setup.companyName)}" maxlength="28" />
           </div>
-          <div style="font-size:0.79rem;color:var(--text-body);">
-            🧭 <strong>Angepasster Pfad für ${esc(selectedIdea.name)}</strong> <span class="rank-badge" style="margin-left:4px;">${esc(getQualificationInfo(selectedIdea.id).badge)}</span>:
+          <div class="u-text-xs txt-body">
+            <strong>Branchenprofil (${esc(stripEmojis(selectedIdea.name))})</strong>
+            <span class="rank-badge">${esc(stripEmojis(getQualificationInfo(selectedIdea.id).badge))}</span>:
             ${
               selLabels.isImmo
-                ? 'Immobilien-Kalkulation (Faktor/DSCR) · Notar-Wahl (vvGmbH / Holding / Bauträger-GmbH) · +235.000 € Objekt-EK-Pool'
+                ? 'Immobilienkalkulation (Faktor/DSCR), Rechtsformwahl (vvGmbH / Holding / Bauträger-GmbH) und +235.000 € Objektkreditrahmen'
                 : getSectorType(selectedIdea.id) === 'hardware_green'
-                  ? 'Stücklisten- & Serienfertigungs-Werkstatt · Ingenieur- & Serviceteam · Forschungszulage'
-                  : 'SaaS-Unit-Economics · Produktlabor & Kanal-Steuerpult · VC-Skalierung'
+                  ? 'Stücklisten- & Fertigungskalkulation, Ingenieur- & Serviceteam sowie Forschungszulage'
+                  : 'Stückdeckungsbeitrag, Produktlabor, Kanal-Steuerung und Wachstumskapital'
             }
           </div>
         </div>
@@ -1140,13 +1144,13 @@ function renderIdeasScreen() {
             .map(
               (idea) => `
             <button type="button" class="idea-card ${ui.setup.ideaId === idea.id ? 'selected' : ''}" data-action="select-idea" data-id="${idea.id}">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
-                <strong style="font-size:0.98rem;">${idea.emoji} ${esc(idea.name)}</strong>
-                <span style="font-size:0.71rem;font-weight:800;color:${idea.isRealEstateStartup ? '#2e7d57' : 'var(--brand-indigo)'};">
-                  ${sectorBadgeFor(idea)}
+              <div class="u-between-start">
+                <strong class="u-text-md">${esc(stripEmojis(idea.name))}</strong>
+                <span class="gw-badge ${idea.isRealEstateStartup ? 'gw-badge--good' : 'gw-badge--accent'}">
+                  ${esc(sectorBadgeFor(idea))}
                 </span>
               </div>
-              <p style="font-size:0.78rem;color:var(--text-body);margin:6px 0 8px;">${esc(idea.desc)}</p>
+              <p class="u-text-xs txt-body u-mt-2 u-mb-2">${esc(stripEmojis(idea.desc))}</p>
               <div class="dot-row"><span>Kapitalbedarf</span> ${renderDots(idea.ratings.kosten)}</div>
               <div class="dot-row"><span>Skalierbarkeit</span> ${renderDots(idea.ratings.wachstum)}</div>
               <div class="dot-row"><span>Gemeinwohl</span> ${renderDots(idea.ratings.impact)}</div>
@@ -1156,14 +1160,15 @@ function renderIdeasScreen() {
             .join('')}
         </div>
 
-        <div style="margin-top:20px;display:flex;justify-content:flex-end;">
-          <button type="button" class="btn-cta" style="max-width:360px;margin:0;" data-action="confirm-idea">
+        <div class="u-between u-mt-4">
+          <span class="u-text-xs txt-muted">Auswahl: <strong>${esc(stripEmojis(selectedIdea.name))}</strong></span>
+          <button type="button" class="btn btn--primary btn--lg" data-action="confirm-idea">
             ${
               ui.setup.mode === 'ceo'
                 ? isRealEstateSector(selectedIdea.id)
-                  ? '🏛️ Weiter zur Immobilien-Prüfung (6 Schritte) →'
-                  : '🎓 Weiter zur Branchen-Werkstatt (6 Schritte) →'
-                : '🚀 Direkt gründen & starten!'
+                  ? 'Zur Immobilien-Prüfung (6 Schritte)'
+                  : 'Zur Branchen-Werkstatt (6 Schritte)'
+                : 'Unternehmen jetzt gründen'
             }
           </button>
         </div>
@@ -1178,47 +1183,49 @@ function renderWorkshopScreen() {
   const steps = getSectorBusinessPlanSteps(idea);
   const current = steps[ui.setup.bpStepIdx];
   const sectorTitle = isRealEstateSector(idea.id)
-    ? '🏘️ Immobilien-Ankaufs- & Bankenprüfung'
+    ? 'Immobilien-Ankaufs- & Bankenprüfung'
     : getSectorType(idea.id) === 'hardware_green'
-      ? '⚙️ Serien- & Fertigungs-Werkstatt'
-      : '💻 SaaS- & Plattform-Werkstatt';
+      ? 'Serien- & Fertigungswerkstatt'
+      : 'Geschäftsmodell-Werkstatt';
 
   return `
-    <main class="wizard-wrap" style="max-width:820px;">
+    <main class="wizard-wrap">
       <div class="wizard-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span style="font-size:0.8rem;font-weight:800;color:${isRealEstateSector(idea.id) ? '#2e7d57' : 'var(--brand-indigo)'};text-transform:uppercase;">
-            ${sectorTitle} · ${esc(current.title)}
+        <div class="u-between">
+          <span class="gw-badge ${isRealEstateSector(idea.id) ? 'gw-badge--good' : 'gw-badge--accent'}">
+            ${sectorTitle} · ${esc(stripEmojis(current.title))}
           </span>
-          <span style="font-size:0.8rem;color:var(--text-muted);">
+          <span class="u-text-xs txt-muted">
             ${
               isRealEstateSector(idea.id)
-                ? '🏦 +235.000 € Objekt-Eigenkapitalpool bei Freigabe'
+                ? '+235.000 € Objekt-Eigenkapitalrahmen bei Freigabe'
                 : ui.setup.sideHustle
-                  ? '💼 Nebenerwerbs-Start'
-                  : '👵 Familien-Startkapital: 5.000 €'
+                  ? 'Gründung im Nebenerwerb'
+                  : 'Eigenes Startkapital: 5.000 €'
             }
           </span>
         </div>
-        <div class="mini-progress" style="height:8px;margin-top:9px;">
-          <span style="width:${((ui.setup.bpStepIdx + 1) / steps.length) * 100}%;background:${isRealEstateSector(idea.id) ? '#2e7d57' : 'var(--brand-indigo)'};"></span>
+        <div class="mini-progress u-mt-2">
+          <span style="width:${((ui.setup.bpStepIdx + 1) / steps.length) * 100}%;"></span>
         </div>
         <div class="advisor-banner">
-          <div class="advisor-portrait">${renderCharacterAvatar('kanzlei', '🏛️', '#f3dccf')}</div>
+          <div class="advisor-portrait">${renderCharacterAvatar('kanzlei', '', '#e6dac5')}</div>
           <div>
-            <strong style="display:block;font-size:0.94rem;">Dr. Henrik Thaler · ${isRealEstateSector(idea.id) ? 'Immobilienfinanzierung, Steuerrecht & Kreditausschuss' : 'Kanzlei & Förderbank'}</strong>
-            <p style="margin:5px 0 0;font-size:0.96rem;">${esc(current.question)}</p>
+            <strong class="u-text-sm">Dr. Henrik Thaler · ${isRealEstateSector(idea.id) ? 'Immobilienfinanzierung, Steuerrecht & Kreditausschuss' : 'Kanzlei & Förderbank'}</strong>
+            <p class="u-mt-1 u-mb-0 u-text-md">${esc(stripEmojis(current.question))}</p>
           </div>
         </div>
         ${
           ui.setup.bpFeedback
             ? `
-          <div style="background:#e6f0e8;border:2px solid #2e7d57;border-radius:16px;padding:15px 18px;">
-            <strong style="color:#24654a;">💡 Einschätzung:</strong>
-            <p style="margin:6px 0 12px;">${esc(ui.setup.bpFeedback)}</p>
-            <button type="button" class="btn-cta" style="margin:0;max-width:220px;padding:10px 16px;" data-action="next-bp-step">Weiter →</button>
+          <div class="gw-callout gw-callout--good u-stack-sm">
+            <strong>Einschätzung der Kanzlei</strong>
+            <p class="u-m-0">${esc(stripEmojis(ui.setup.bpFeedback))}</p>
+            <div>
+              <button type="button" class="btn btn--primary" data-action="next-bp-step">Nächster Schritt</button>
+            </div>
           </div>`
-            : `<div class="bp-options-stack">${current.options.map((opt, idx) => `<button type="button" class="bp-option-btn" data-action="answer-bp" data-idx="${idx}"><strong style="font-size:0.98rem;display:block;">${esc(opt.label)}</strong><span style="font-size:0.84rem;color:var(--text-body);">${esc(opt.desc)}</span></button>`).join('')}</div>`
+            : `<div class="bp-options-stack">${current.options.map((opt, idx) => `<button type="button" class="bp-option-btn u-stack-xs" data-action="answer-bp" data-idx="${idx}"><strong class="u-text-md">${esc(stripEmojis(opt.label))}</strong><span class="u-text-sm txt-body">${esc(stripEmojis(opt.desc))}</span></button>`).join('')}</div>`
         }
       </div>
     </main>
@@ -1228,324 +1235,492 @@ function renderWorkshopScreen() {
 function renderBankResultScreen() {
   const idea = STARTUP_IDEAS.find((i) => i.id === ui.setup.ideaId) || STARTUP_IDEAS[0];
   return `
-    <main class="wizard-wrap" style="max-width:700px;">
-      <div class="wizard-card" style="text-align:center;">
-        <div style="width:96px;height:96px;margin:0 auto 12px;border-radius:22px;overflow:hidden;border:3px solid #ebcdbd;">
-          ${renderCharacterAvatar('kanzlei', '🏛️', '#f3dccf')}
-        </div>
-        <span style="background:#fef3c7;color:#92400e;padding:5px 14px;border-radius:999px;font-weight:800;font-size:0.84rem;">
-          📋 Konzept-Note ${esc(ui.setup.planGrade)}
-        </span>
-        <h1 style="margin:12px 0 8px;">Bereit zum Start, ${esc(ui.setup.founderName)}!</h1>
-        <p style="color:var(--text-body);max-width:540px;margin:0 auto 16px;">
-          ${
-            isRealEstateSector(idea.id)
-              ? `Der Kreditausschuss gibt grünes Licht: ${esc(ui.setup.companyName)} startet inklusive +235.000 € Objekt-Eigenkapital und +${formatEUR(ui.setup.bankGrant)} Zuschuss für deinen ersten Hausankauf oder Bauträger-Start!`
-              : ui.setup.sideHustle
-                ? 'Du startest sicher aus deinem Angestelltenverhältnis heraus mit 10.000 € Firmenkapital und 15.000 € privatem Erspartem!'
-                : `Zu den 5.000 € Familien-Startgeld erhält ${esc(ui.setup.companyName)} +${formatEUR(ui.setup.bankGrant)} Gründerzuschuss!`
-          }
-        </p>
-        <div style="text-align:left;background:var(--surface-soft);border:1px solid var(--border-light);border-radius:14px;padding:12px 14px;margin:12px 0 14px;">
-          <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;">💻 Flexibler Start: Hardware &amp; Software wählen (jederzeit upgradebar!)</div>
-          <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">🖥️ Hardware-Ausstattung (einmalig, voll AfA-fähig):</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
-            ${HARDWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft" style="font-size:0.74rem;padding:5px 9px;${ui.setup.hardwareTier === t.id ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="select-start-hw" data-tier="${t.id}">${t.icon} ${esc(t.name)} (${t.cost === 0 ? '0 €' : formatCompactEUR(t.cost)})</button>`).join('')}
+    <main class="wizard-wrap">
+      <div class="wizard-card u-stack-md">
+        <div class="u-row">
+          <div class="advisor-portrait">
+            ${renderCharacterAvatar('kanzlei', '', '#e6dac5')}
           </div>
-          <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">☁️ Software-Stack (Setup + laufende Lizenz):</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${SOFTWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft" style="font-size:0.74rem;padding:5px 9px;${ui.setup.softwareTier === t.id ? 'background:#2e7d57;color:#fff;' : ''}" data-action="select-start-sw" data-tier="${t.id}">${t.icon} ${esc(t.name)} (${t.setupCost === 0 ? 'Gratis' : `${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.`})</button>`).join('')}
+          <div>
+            <span class="gw-badge gw-badge--warn">Konzeptbewertung: Note ${esc(ui.setup.planGrade)}</span>
+            <h1 class="u-mt-1 u-mb-1 u-text-xl">Freigabe für ${esc(ui.setup.companyName)}, ${esc(ui.setup.founderName)}</h1>
+            <p class="txt-body u-m-0 u-text-sm">
+              ${
+                isRealEstateSector(idea.id)
+                  ? `Der Kreditausschuss erteilt die Freigabe: ${esc(ui.setup.companyName)} startet mit +235.000 € Objekt-Eigenkapital und +${formatEUR(ui.setup.bankGrant)} Förderzuschuss.`
+                  : ui.setup.sideHustle
+                    ? 'Du startest abgesichert neben deinem Hauptberuf mit 10.000 € Betriebskapital und 15.000 € privater Rücklage.'
+                    : `Zusätzlich zu den 5.000 € Eigenmitteln erhält ${esc(ui.setup.companyName)} +${formatEUR(ui.setup.bankGrant)} Gründerzuschuss.`
+              }
+            </p>
           </div>
         </div>
-        <button type="button" class="btn-cta" style="max-width:340px;margin:10px auto 0;" data-action="launch-from-workshop">
-          🏢 Notariat &amp; Hauptquartier öffnen!
-        </button>
+
+        <div class="gw-card gw-card--sunk u-stack-sm">
+          <strong class="u-text-sm">Erstausstattung für Büro &amp; IT (später jederzeit erweiterbar)</strong>
+          <div class="u-text-xs txt-muted">Arbeitsplatz-Hardware (einmalig, steuerlich abschreibbar):</div>
+          <div class="u-row-tight">
+            ${HARDWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft u-text-xs ${ui.setup.hardwareTier === t.id ? 'is-selected' : ''}" data-action="select-start-hw" data-tier="${t.id}">${esc(stripEmojis(t.name))} (${t.cost === 0 ? '0 €' : formatCompactEUR(t.cost)})</button>`).join('')}
+          </div>
+          <div class="u-text-xs txt-muted">Betriebs-Software (Einrichtung + Monatslizenz):</div>
+          <div class="u-row-tight">
+            ${SOFTWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft u-text-xs ${ui.setup.softwareTier === t.id ? 'is-selected' : ''}" data-action="select-start-sw" data-tier="${t.id}">${esc(stripEmojis(t.name))} (${t.setupCost === 0 ? 'Kostenfrei' : `${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.`})</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="u-between">
+          <button type="button" class="btn-soft" data-action="back-start">${icon('arrowLeft', 14)}<span>Zurück</span></button>
+          <button type="button" class="btn btn--primary btn--lg" data-action="launch-from-workshop">
+            Notariat &amp; Zentrale öffnen
+          </button>
+        </div>
       </div>
     </main>
   `;
 }
 
-// ==================== 4. TOPBAR & HAUPTQUARTIER ====================
+// ==================== 4. INDIE-TYCOON HUD & HAUPTQUARTIER ====================
 function renderApDots(current, max) {
   return Array.from({ length: max }).map((_, i) => `<span class="ap-dot ${i < current ? 'filled' : ''}"></span>`).join('');
 }
 
 function formatLegalFormBadge(g) {
-  if (g.isPublicIpo) return 'REIT/AG 🔔';
+  if (g.isPublicIpo) return 'REIT / AG';
   if (!g.legalForm) return '';
   return getLegalFormDef(g.legalForm).short;
 }
 
 function renderTopGameBar(g, m) {
-  const idea = STARTUP_IDEAS.find((i) => i.id === g.ideaId) || STARTUP_IDEAS[0];
   const lc = g.lifecycle;
   const isLc = Boolean(lc?.enabled);
   const hasBigCo = !isLc || Boolean(lc.hasBigCompany);
-  const ageLabel = isLc ? formatAgeLabel(lc.ageMonths) : '';
   const netFlow = Math.round(m.netCashflow || 0);
   const unreadPhone = g.smartphone?.unreadCount || 0;
-  const companyViews = new Set(['tower', 'immo-hub', 'costs', 'penthouse', 'chef', 'scale', 'studio', 'lab', 'hype', 'people', 'cafe', 'impact', 'bank']);
+  const roomSet = new Set(['tower', 'chef', 'scale', 'studio', 'lab', 'hype', 'cafe', 'impact', 'bank']);
   const lifeViews = new Set(['life-hub', 'school', 'education', 'privatelife', 'job']);
-  const inCompany = companyViews.has(g.view);
+  const inHq = roomSet.has(g.view);
   const inLife = lifeViews.has(g.view);
 
-  const v22 = ensureV22State(g);
   const beginner = isBeginnerMode(g);
   const plain = isPlainMode(g);
-
-  const subLinks = [];
-  if (hasBigCo && inCompany) {
-    subLinks.push(`<button type="button" class="sub-pill ${g.view === 'tower' ? 'active' : ''}" data-action="open-view" data-view="tower">🏛️ Zentrale</button>`);
-    if (g.isRealEstateStartup || m.pf.buildingCount > 0 || g.realEstate.devProjects.length > 0) {
-      subLinks.push(`<button type="button" class="sub-pill ${g.view === 'immo-hub' ? 'active' : ''}" data-action="open-immo-hub">🏘️ Portfolio (${m.pf.totalUnits})</button>`);
-    }
-    subLinks.push(`<button type="button" class="sub-pill ${g.view === 'costs' ? 'active' : ''}" data-action="open-view" data-view="costs">💸 ${labelPlain(g, 'Kosten', 'Ausgaben')}</button>`);
-    subLinks.push(`<button type="button" class="sub-pill ${g.view === 'people' ? 'active' : ''}" data-action="quick-nav" data-room="people">👥 Team (${g.employees.length}${g.employeeIdeas?.length ? ` · 💡${g.employeeIdeas.length}` : ''})</button>`);
-    subLinks.push(`<button type="button" class="sub-pill ${ui.modal === 'rivals' ? 'active' : ''}" data-action="open-modal" data-modal="rivals">⚔️ Rivalen &amp; Allianz${v22.rivals.defenseMonths > 0 ? ` · 🛡️` : ''}</button>`);
-    if (!beginner) {
-      subLinks.push(`<button type="button" class="sub-pill ${ui.modal === 'legal-tax' ? 'active' : ''}" data-action="open-modal" data-modal="legal-tax">⚖️ ${labelPlain(g, 'Rechtsform & Finanzamt', 'Firmen-Art & Steuern')} (${(m.effectiveTaxRate * 100).toFixed(0)}%)</button>`);
-      subLinks.push(`<button type="button" class="sub-pill ${ui.modal === 'world-empire' ? 'active' : ''}" data-action="open-modal" data-modal="world-empire">🌍 Weltkarte &amp; M&amp;A</button>`);
-      subLinks.push(`<button type="button" class="sub-pill ${g.view === 'penthouse' ? 'active' : ''}" data-action="open-view" data-view="penthouse">🏙️ Imperium</button>`);
-    } else {
-      subLinks.push(`<button type="button" class="sub-pill" style="opacity:0.82;border-style:dashed;" data-action="toggle-ui-mode" title="Alle Experten-Menüs (Steuern, Weltkarte, Börse, Dynastie) einblenden">⚡ Profi-Menüs (+3)</button>`);
-    }
-  } else if (inLife) {
-    if (isLc) {
-      subLinks.push(`<button type="button" class="sub-pill ${g.view === 'life-hub' ? 'active' : ''}" data-action="open-view" data-view="life-hub">🌱 Übersicht</button>`);
-      if (lc.school.inSchool) subLinks.push(`<button type="button" class="sub-pill ${g.view === 'school' ? 'active' : ''}" data-action="open-view" data-view="school">🎒 Schule (Ø ${computeGpa(lc.school.grades).toFixed(1)})</button>`);
-      subLinks.push(`<button type="button" class="sub-pill ${g.view === 'education' ? 'active' : ''}" data-action="open-view" data-view="education">🎓 Karriere &amp; Gründung</button>`);
-    }
-    if (g.job.employed) subLinks.push(`<button type="button" class="sub-pill ${g.view === 'job' ? 'active' : ''}" data-action="open-view" data-view="job">💼 Beruf</button>`);
-    subLinks.push(`<button type="button" class="sub-pill ${g.view === 'privatelife' ? 'active' : ''}" data-action="open-view" data-view="privatelife">🏡 Privat (${formatCompactEUR(g.privateLife.savings)})</button>`);
-  }
-
   const founderAge = getFounderAgeYears(g);
   const ageStage = getAgeStageInfo(founderAge);
+  const yr = getCalendarYear(g);
+  const era = getCurrentEra(yr);
   const liveLb = buildLiveLeaderboard(ui.leaderboardEntries, g, m, ui.mp.user);
+  const showPortfolio = hasBigCo && (g.isRealEstateStartup || m.pf.buildingCount > 0 || g.realEstate.devProjects.length > 0);
+  const showNora = !isLc || Boolean(lc.hasBigCompany);
+  const noraReady = showNora && g.assistant?.directTaskUsedMonth !== g.month;
+
+  // Welt-Navigation: ausschließlich echte Hauptansichten (keine Pop-up-Modals gem. Anti-Slop R-24)
+  const worldTabs = [];
+  if (hasBigCo) {
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${inHq ? 'is-active' : ''}" data-action="open-view" data-view="tower" ${inHq ? 'aria-current="page"' : ''}>${icon('hq', 15)}<span>Zentrale</span></button>`
+    );
+    if (showPortfolio) {
+      worldTabs.push(
+        `<button type="button" class="hud-world-btn ${g.view === 'immo-hub' ? 'is-active' : ''}" data-action="open-immo-hub" ${g.view === 'immo-hub' ? 'aria-current="page"' : ''}>${icon('portfolio', 15)}<span>Portfolio</span><span class="hud-world-count">${m.pf.totalUnits}</span></button>`
+      );
+    }
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${g.view === 'costs' ? 'is-active' : ''}" data-action="open-view" data-view="costs" ${g.view === 'costs' ? 'aria-current="page"' : ''}>${icon('ledger', 15)}<span>${labelPlain(g, 'Finanzen', 'Ausgaben')}</span></button>`
+    );
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${g.view === 'people' ? 'is-active' : ''}" data-action="quick-nav" data-room="people" ${g.view === 'people' ? 'aria-current="page"' : ''}>${icon('team', 15)}<span>Team</span><span class="hud-world-count">${g.employees.length}</span></button>`
+    );
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${inLife ? 'is-active' : ''}" data-action="open-view" data-view="${isLc ? 'life-hub' : 'privatelife'}" ${inLife ? 'aria-current="page"' : ''}>${icon('life', 15)}<span>Privat</span></button>`
+    );
+    if (!beginner || m.valuation >= 1000000) {
+      worldTabs.push(
+        `<button type="button" class="hud-world-btn ${g.view === 'penthouse' ? 'is-active' : ''}" data-action="open-view" data-view="penthouse" ${g.view === 'penthouse' ? 'aria-current="page"' : ''}>${icon('empire', 15)}<span>Imperium</span></button>`
+      );
+    }
+  } else {
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${g.view === 'life-hub' ? 'is-active' : ''}" data-action="open-view" data-view="life-hub" ${g.view === 'life-hub' ? 'aria-current="page"' : ''}>${icon('life', 15)}<span>Übersicht</span></button>`
+    );
+    if (lc?.school?.inSchool) {
+      worldTabs.push(
+        `<button type="button" class="hud-world-btn ${g.view === 'school' ? 'is-active' : ''}" data-action="open-view" data-view="school" ${g.view === 'school' ? 'aria-current="page"' : ''}>${icon('school', 15)}<span>Schule</span><span class="hud-world-count">${computeGpa(lc.school.grades).toFixed(1)}</span></button>`
+      );
+    }
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${g.view === 'education' ? 'is-active' : ''}" data-action="open-view" data-view="education" ${g.view === 'education' ? 'aria-current="page"' : ''}>${icon('award', 15)}<span>Karriere</span></button>`
+    );
+    if (g.job?.employed) {
+      worldTabs.push(
+        `<button type="button" class="hud-world-btn ${g.view === 'job' ? 'is-active' : ''}" data-action="open-view" data-view="job" ${g.view === 'job' ? 'aria-current="page"' : ''}>${icon('briefcase', 15)}<span>Beruf</span></button>`
+      );
+    }
+    worldTabs.push(
+      `<button type="button" class="hud-world-btn ${g.view === 'privatelife' ? 'is-active' : ''}" data-action="open-view" data-view="privatelife" ${g.view === 'privatelife' ? 'aria-current="page"' : ''}>${icon('home', 15)}<span>Haushalt</span></button>`
+    );
+  }
+
+  // Schlanke Unterleiste nur, wenn man im Lebensbereich mehrere Stationen hat (z. B. Nebenjob + Privatleben)
+  const lifeSubLinks = [];
+  if (hasBigCo && inLife) {
+    if (isLc) {
+      lifeSubLinks.push(`<button type="button" class="life-subnav__btn ${g.view === 'life-hub' ? 'is-active' : ''}" data-action="open-view" data-view="life-hub">${icon('layers', 14)}<span>Lebensweg</span></button>`);
+      if (lc.school.inSchool) {
+        lifeSubLinks.push(`<button type="button" class="life-subnav__btn ${g.view === 'school' ? 'is-active' : ''}" data-action="open-view" data-view="school">${icon('school', 14)}<span>Schule (${computeGpa(lc.school.grades).toFixed(1)})</span></button>`);
+      }
+      lifeSubLinks.push(`<button type="button" class="life-subnav__btn ${g.view === 'education' ? 'is-active' : ''}" data-action="open-view" data-view="education">${icon('award', 14)}<span>Ausbildung &amp; Karriere</span></button>`);
+    }
+    if (g.job.employed) {
+      lifeSubLinks.push(`<button type="button" class="life-subnav__btn ${g.view === 'job' ? 'is-active' : ''}" data-action="open-view" data-view="job">${icon('briefcase', 14)}<span>Hauptberuf</span></button>`);
+    }
+    lifeSubLinks.push(`<button type="button" class="life-subnav__btn ${g.view === 'privatelife' ? 'is-active' : ''}" data-action="open-view" data-view="privatelife">${icon('home', 14)}<span>Privatleben (${formatCompactEUR(g.privateLife.savings)})</span></button>`);
+  }
+
+  const welcomeBanner = ui.welcomeBack
+    ? `<div class="gw-callout gw-callout--info u-between u-mb-3">
+        <span><strong>${esc(stripEmojis(ui.welcomeBack.title))}</strong> ${esc(stripEmojis(ui.welcomeBack.detail))}</span>
+        <button type="button" class="btn-soft" data-action="dismiss-welcome">Verstanden</button>
+      </div>`
+    : '';
 
   return `
-    <header class="game-topbar modern-topbar">
-      <div class="topbar-brand">
-        <button type="button" style="border:none;background:none;padding:0;cursor:pointer;" data-action="back-to-tower" title="${esc(g.founderName)} · ${founderAge} J. (${ageStage.label})">
-          ${renderFounderAvatarWithAge(g.archetypeId, founderAge, 40)}
+    <header class="tycoon-hud">
+      <div class="tycoon-hud__brand">
+        <button
+          type="button"
+          class="tycoon-hud__avatar-btn"
+          data-action="back-to-tower"
+          aria-label="Zur Übersicht: ${esc(g.founderName)}, ${founderAge} Jahre (${esc(ageStage.label)})"
+          title="${esc(g.founderName)} · ${founderAge} J. (${esc(ageStage.label)})"
+        >
+          ${renderFounderAvatarWithAge(g.archetypeId, founderAge, 36)}
         </button>
-        <div>
-          ${(() => {
-            const yr = getCalendarYear(g);
-            const era = getCurrentEra(yr);
-            return `<div class="topbar-title">${esc(hasBigCo ? g.companyName : g.founderName)} <span class="topbar-meta" title="${esc(era.name)}: ${esc(era.bonus)}">${era.icon} ${yr} · 🎂 ${founderAge} J. · Mon. ${g.month}</span></div>`;
-          })()}
-          <div class="topbar-kpis">
-            <span class="kpi-cash" title="Dein verfügbares Geld">💶 ${plain ? 'Konto: ' : ''}${formatCompactEUR(hasBigCo ? g.cash : g.privateLife.savings)}</span>
-            ${hasBigCo ? `<span class="kpi-flow ${netFlow >= 0 ? 'pos' : 'neg'}" title="${plain ? 'So viel Geld bleibt am Monatsende wirklich übrig' : 'Monatlicher Netto-Cashflow'}">${plain ? (netFlow >= 0 ? '📈 Plus: +' : '📉 Minus: ') : (netFlow >= 0 ? '+' : '')}${formatCompactEUR(netFlow)}/M.</span>` : ''}
+        <div class="tycoon-hud__identity">
+          <div class="tycoon-hud__title-row">
+            <span class="tycoon-hud__company">${esc(hasBigCo ? g.companyName : g.founderName)}</span>
+            <span class="tycoon-hud__meta" title="${esc(stripEmojis(era.name))}: ${esc(stripEmojis(era.bonus))}">${yr} · Mon. ${g.month} · ${founderAge} J.</span>
+          </div>
+          <div class="tycoon-hud__treasury">
+            <span class="tycoon-hud__cash" title="Verfügbares Guthaben">
+              ${icon('cash', 14)}
+              <span>${plain ? 'Kasse: ' : ''}${formatCompactEUR(hasBigCo ? g.cash : g.privateLife.savings)}</span>
+            </span>
+            ${
+              hasBigCo
+                ? `<span class="tycoon-hud__flow ${netFlow >= 0 ? 'is-pos' : 'is-neg'}" title="Monatlicher Netto-Cashflow">
+                    ${icon(netFlow >= 0 ? 'trendUp' : 'trendDown', 13)}
+                    <span>${netFlow >= 0 ? '+' : ''}${formatCompactEUR(netFlow)}/M.</span>
+                  </span>`
+                : ''
+            }
           </div>
         </div>
       </div>
 
-      <nav class="topbar-segments" aria-label="Hauptbereiche">
-        ${hasBigCo ? `<button type="button" class="seg-btn ${inCompany ? 'active' : ''}" data-action="open-view" data-view="tower">🏢 Firma</button>` : ''}
-        <button type="button" class="seg-btn ${inLife ? 'active' : ''}" data-action="open-view" data-view="${isLc ? 'life-hub' : 'privatelife'}">🌱 Leben</button>
-        ${hasBigCo ? `<button type="button" class="seg-btn ${ui.modal === 'rivals' ? 'active' : ''}" data-action="open-modal" data-modal="rivals">⚔️ Rivalen</button>` : ''}
-        ${!beginner ? `<button type="button" class="seg-btn ${ui.modal === 'strategy' ? 'active' : ''}" data-action="open-modal" data-modal="strategy">🃏 Strategie${(g.engagement?.fame || 0) >= 25 && (g.engagement?.perks?.length || 0) < PERK_CATALOG.length ? ' <span class="tab-dot"></span>' : ''}</button>` : ''}
-        ${!beginner ? `<button type="button" class="seg-btn ${ui.modal === 'dynasty' ? 'active' : ''}" data-action="open-modal" data-modal="dynasty">🏛️ Dynastie</button>` : ''}
+      <nav class="tycoon-hud__worlds" aria-label="Hauptbereiche">
+        ${worldTabs.join('')}
       </nav>
 
-      <div class="topbar-utils">
-        <button type="button" class="util-btn ${beginner ? 'active' : ''}" style="width:auto;padding:0 9px;font-weight:800;font-size:0.74rem;gap:4px;" data-action="toggle-ui-mode" title="${beginner ? 'Einsteiger-Modus aktiv (aufgeräumt) — Klick für Profi-Ansicht' : 'Profi-Modus aktiv — Klick für aufgeräumten Einsteiger-Modus'}">${beginner ? '🌱 Einsteiger' : '⚡ Profi'}</button>
-        <button type="button" class="util-btn" style="width:auto;padding:0 8px;font-weight:700;font-size:0.74rem;" data-action="open-modal" data-modal="glossary" title="Finanz-Wörterbuch in Klartext & Nora-Steuer-Autopilot">📖 Klartext</button>
-        <button type="button" class="util-btn" data-action="start-tutorial" title="Optionales 60-Sekunden-Tutorial mit Nora starten">🎓</button>
-        <button type="button" class="util-btn ${ui.mp.user ? 'active' : ''}" data-action="open-modal" data-modal="multiplayer" title="${ui.mp.user ? `Multiplayer (${ui.mp.user.displayName})` : 'Multiplayer & Konto'}">🌐</button>
-        <button type="button" class="util-btn" style="width:auto;padding:0 9px;font-weight:800;font-size:0.76rem;gap:4px;" data-action="open-leaderboard" title="Bestenliste — Dein Platz: #${liveLb.myRank || '-'} von ${liveLb.totalPlayers}">🏆 #${liveLb.myRank || '-'}</button>
-        <button type="button" class="util-btn" data-action="open-modal" data-modal="feedback" title="Feedback, Anregungen & Erweiterungs-Vorschläge">💬</button>
-        <button type="button" class="util-btn ${g.smartphone?.isOpen ? 'active' : ''}" data-action="toggle-phone" title="GründerPhone & Spieler-Chat">
-          📱${unreadPhone > 0 ? `<span class="util-dot">${unreadPhone}</span>` : ''}
+      <div class="tycoon-hud__controls">
+        <span class="hud-ap-box" title="Verfügbare Aktionspunkte in diesem Monat">
+          ${icon('ap', 14)}
+          <span>${g.actionsLeft}/${m.maxAp} AP</span>
+        </span>
+
+        <div class="hud-popover-anchor">
+          <button
+            type="button"
+            class="hud-tool-btn ${ui.speedMenuOpen ? 'is-active' : ''}"
+            data-action="toggle-speed-menu"
+            aria-expanded="${ui.speedMenuOpen ? 'true' : 'false'}"
+            aria-label="Zeit vorspulen"
+            title="Mehrere Monate oder Jahre vorspulen (stoppt automatisch bei wichtigen Ereignissen)"
+          >
+            ${icon('fastForward', 14)}
+            <span class="hud-tool-lbl">Tempo</span>
+          </button>
+          ${
+            ui.speedMenuOpen
+              ? `<div class="hud-popover hud-popover--speed" role="region" aria-label="Zeitraffer">
+                  <div class="hud-popover__section-lbl">Automatischer Zeitraffer</div>
+                  <div class="u-text-xs txt-muted u-mb-2">Pausiert selbstständig bei Krisen, Prüfungen und Angeboten.</div>
+                  <div class="hud-speed-grid">
+                    ${isLc ? `<button type="button" class="btn btn--secondary" data-action="fast-forward" data-months="3">+3 Monate</button>` : ''}
+                    <button type="button" class="btn btn--secondary" data-action="fast-forward" data-months="12">1 Jahr</button>
+                    <button type="button" class="btn btn--secondary" data-action="fast-forward" data-months="24">2 Jahre</button>
+                    <button type="button" class="btn btn--secondary" data-action="fast-forward" data-months="60">5 Jahre</button>
+                    <button type="button" class="btn btn--secondary" data-action="fast-forward" data-months="120">10 Jahre</button>
+                  </div>
+                </div>`
+              : ''
+          }
+        </div>
+
+        <button
+          type="button"
+          class="hud-end-month-btn"
+          data-action="end-month"
+          title="${g.actionsLeft > 0 ? `Monat abschließen (${g.actionsLeft} AP noch offen)` : 'Monat abschließen'}"
+        >
+          ${icon('play', 13)}
+          <span>Monat beenden</span>
         </button>
-        <button type="button" class="util-btn" data-action="toggle-theme" title="Hell / Dunkel umschalten">${ui.darkMode ? '☀️' : '🌙'}</button>
-        <button type="button" class="util-btn" data-action="toggle-sound" title="Ton an/aus">${isSoundEnabled() ? '🔊' : '🔇'}</button>
-        <button type="button" class="util-btn ${ui.update.updateAvailable ? 'update-ready' : ''}" data-action="open-update-modal" title="${ui.update.updateAvailable ? `Update v${ui.update.latestVersion} verfügbar` : `Version ${ui.update.currentVersion}`}">${ui.update.updateAvailable ? '⬆️' : '🔄'}</button>
-        <button type="button" class="util-btn" data-action="go-home" title="Startbildschirm">🏠</button>
+
+        ${
+          showNora
+            ? `<button
+                type="button"
+                class="hud-tool-btn ${ui.showNovaModal ? 'is-active' : ''}"
+                data-action="open-nova"
+                aria-label="Stabschefin Nora öffnen"
+                title="Stabschefin Nora: Rat & Direktaufträge"
+              >
+                ${icon('nora', 15)}
+                <span class="hud-tool-lbl">Nora</span>
+                ${noraReady ? '<span class="hud-ready-pip" aria-hidden="true"></span>' : ''}
+              </button>`
+            : ''
+        }
+
+        <button
+          type="button"
+          class="hud-tool-btn ${g.smartphone?.isOpen ? 'is-active' : ''}"
+          data-action="toggle-phone"
+          aria-label="GründerPhone öffnen${unreadPhone > 0 ? ` (${unreadPhone} ungelesen)` : ''}"
+          title="GründerPhone: Kontakte, Nachrichten, Depot & Stadtkarte"
+        >
+          ${icon('phone', 15)}
+          ${unreadPhone > 0 ? `<span class="hud-badge-dot">${unreadPhone}</span>` : ''}
+        </button>
+
+        <div class="hud-popover-anchor">
+          <button
+            type="button"
+            class="hud-tool-btn ${ui.hudMenuOpen ? 'is-active' : ''}"
+            data-action="toggle-hud-menu"
+            aria-expanded="${ui.hudMenuOpen ? 'true' : 'false'}"
+            aria-label="Kontor-Menü öffnen"
+            title="Akten, Einstellungen & Übersicht"
+          >
+            ${icon('menu', 15)}
+            <span class="hud-tool-lbl">Menü</span>
+            ${ui.update.updateAvailable ? '<span class="hud-ready-pip" aria-hidden="true"></span>' : ''}
+          </button>
+          ${
+            ui.hudMenuOpen
+              ? `<div class="hud-popover" role="menu" aria-label="Kontor-Menü">
+                  <div class="hud-popover__section-lbl">Akten &amp; Wettbewerb</div>
+                  <div class="hud-menu-list">
+                    ${
+                      hasBigCo
+                        ? `<button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="rivals">
+                            <span class="hud-menu-item__left">${icon('rivals', 15)}<span>Rivalen &amp; Gilde</span></span>
+                          </button>
+                          <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="legal-tax">
+                            <span class="hud-menu-item__left">${icon('tax', 15)}<span>Rechtsform &amp; Steuern</span></span>
+                            <span class="hud-menu-item__meta">${(m.effectiveTaxRate * 100).toFixed(0)} %</span>
+                          </button>
+                          <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="strategy">
+                            <span class="hud-menu-item__left">${icon('strategy', 15)}<span>Strategie &amp; Synergien</span></span>
+                          </button>
+                          <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="world-empire">
+                            <span class="hud-menu-item__left">${icon('world', 15)}<span>Weltkarte &amp; Zukäufe</span></span>
+                          </button>`
+                        : ''
+                    }
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="dynasty">
+                      <span class="hud-menu-item__left">${icon('award', 15)}<span>Dynastie &amp; Chronik</span></span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-leaderboard">
+                      <span class="hud-menu-item__left">${icon('trophy', 15)}<span>Rangliste</span></span>
+                      <span class="hud-menu-item__meta">#${liveLb.myRank || '-'}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="multiplayer">
+                      <span class="hud-menu-item__left">${icon('usersGlobe', 15)}<span>Mehrspieler &amp; Koop</span></span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="glossary">
+                      <span class="hud-menu-item__left">${icon('book', 15)}<span>Finanz-Lexikon (Klartext)</span></span>
+                    </button>
+                  </div>
+
+                  <div class="hud-popover__section-lbl">Ansicht &amp; System</div>
+                  <div class="hud-menu-list">
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-ui-mode">
+                      <span class="hud-menu-item__left">${icon('layers', 15)}<span>Detailtiefe</span></span>
+                      <span class="hud-menu-item__meta">${beginner ? 'Einsteiger' : 'Profi'}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-theme">
+                      <span class="hud-menu-item__left">${icon(ui.darkMode ? 'sun' : 'moon', 15)}<span>Darstellung</span></span>
+                      <span class="hud-menu-item__meta">${ui.darkMode ? 'Abend-Kontor' : 'Tageslicht'}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-sound">
+                      <span class="hud-menu-item__left">${icon(isSoundEnabled() ? 'volumeOn' : 'volumeOff', 15)}<span>Spielton</span></span>
+                      <span class="hud-menu-item__meta">${isSoundEnabled() ? 'Ein' : 'Aus'}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="start-tutorial">
+                      <span class="hud-menu-item__left">${icon('info', 15)}<span>Kurze Einführung</span></span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="feedback">
+                      <span class="hud-menu-item__left">${icon('chat', 15)}<span>Feedback &amp; Vorschläge</span></span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-update-modal">
+                      <span class="hud-menu-item__left">${icon('refresh', 15)}<span>Versionsprüfung</span></span>
+                      <span class="hud-menu-item__meta">v${esc(ui.update.currentVersion)}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="go-home">
+                      <span class="hud-menu-item__left">${icon('home', 15)}<span>Zum Startbildschirm</span></span>
+                    </button>
+                  </div>
+                </div>`
+              : ''
+          }
+        </div>
       </div>
     </header>
-    ${subLinks.length > 1 ? `<div class="sub-nav-bar">${subLinks.join('')}</div>` : ''}
-    ${renderEngagementStrip(g, m)}
+    ${lifeSubLinks.length > 1 ? `<nav class="life-subnav" aria-label="Lebensbereiche">${lifeSubLinks.join('')}</nav>` : ''}
+    ${welcomeBanner}
   `;
 }
 
-function renderEngagementStrip(g, m) {
-  const e = g.engagement;
+// Kompakte Auftrags- & Kapitelkarte für das linke Kontor-Hauptbuch (ersetzt die 3 horizontalen Bannerleisten)
+function renderKontorQuestCard(g, m) {
   const v22 = ensureV22State(g);
-  const beginner = isBeginnerMode(g);
-  const welcomeHtml = ui.welcomeBack
-    ? `<div class="welcome-banner"><span><strong>${esc(ui.welcomeBack.title)}</strong> ${esc(ui.welcomeBack.detail)}</span><button type="button" class="btn-soft" style="padding:2px 8px;font-size:0.75rem;" data-action="dismiss-welcome">OK</button></div>`
-    : '';
+  const e = g.engagement;
+  const story = getCurrentStoryChapter(g, m || computeMetrics(g));
+  const showTutHint = g.month <= 2 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial';
 
-  // Optionales Tutorial-Angebot im 1. Monat (1 Klick zum Starten oder Überspringen)
-  const tutOfferHtml = (g.month <= 2 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial')
-    ? `<div class="welcome-banner" style="background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border-color:#b4532f;">
-        <span>👩‍💼 <strong>Nora:</strong> Neu bei GründerWerk? Ich zeige dir in 60 Sekunden alles ganz entspannt ohne Finanzchinesisch!</span>
-        <span style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-primary" style="padding:3px 10px;font-size:0.76rem;" data-action="start-tutorial">🎓 Kurze Führung starten</button>
-          <button type="button" class="btn-soft" style="padding:3px 9px;font-size:0.75rem;" data-action="dismiss-tutorial-offer">🚀 Direkt loslegen</button>
-        </span>
+  const tutBar = showTutHint
+    ? `<div class="gw-callout gw-callout--info u-stack-xs">
+        <div class="u-text-xs"><strong>Nora:</strong> Neu hier? Ich führe dich auf Wunsch in 60 Sekunden durch die wichtigsten Räume.</div>
+        <div class="u-row-tight">
+          <button type="button" class="btn btn--secondary u-text-xs" data-action="start-tutorial">Einführung starten</button>
+          <button type="button" class="link u-text-xs" data-action="dismiss-tutorial-offer">Ausblenden</button>
+        </div>
       </div>`
     : '';
 
-  // ROTER FADEN: 10-Kapitel-Begleitung von Nora (klar, motivierend, 1 Ziel + Belohnung)
-  const story = getCurrentStoryChapter(g, m || computeMetrics(g));
-  let focusHtml = '';
+  const flashHtml = e?.flashDeal
+    ? `<div class="gw-callout gw-callout--warn u-between">
+        <span class="u-text-xs"><strong>Gelegenheit:</strong> ${esc(stripEmojis(e.flashDeal.desc))}</span>
+        <button type="button" class="btn btn--secondary u-text-xs" data-action="claim-flash-deal">Annehmen (-${formatCompactEUR(e.flashDeal.cost)})</button>
+      </div>`
+    : '';
+
   if (!story.doneAll && story.chapter) {
     const ch = story.chapter;
-    focusHtml = `<div class="focus-goal" style="flex-wrap:wrap;gap:8px;">
-      <span class="focus-badge" style="background:${story.ready ? '#16a34a' : '#b4532f'};color:#fff;">🧭 KAPITEL ${ch.chapter}/${story.total}</span>
-      <span>${ch.icon} <strong>${esc(ch.title)}</strong> · <span style="color:var(--text-muted);">${esc(ch.noraTip)}</span></span>
-      <span style="font-size:0.76rem;font-weight:800;color:${story.ready ? '#2e7d57' : '#9c4626'};">(${esc(story.progressText)})</span>
-      ${story.ready
-        ? `<button type="button" class="btn-primary" style="padding:3px 10px;font-size:0.76rem;background:#16a34a;" data-action="claim-story-chapter" data-chapter="${ch.id}">🎁 +${ch.reward.cash.toLocaleString('de-DE')} € &amp; +${ch.reward.rep} Ruf abholen!</button>`
-        : `<button type="button" class="btn-soft" style="padding:2px 9px;font-size:0.74rem;" data-action="story-jump" data-chapter="${ch.id}">👉 Hinbringen</button>`}
-    </div>`;
-  } else if (e?.goals?.[0]) {
-    const goal = e.goals[0];
-    const prog = goalProgress(g, goal);
-    const pct = Math.min(100, Math.round((prog / Math.max(1, goal.target)) * 100));
-    const left = Math.max(0, goal.deadline - g.month);
-    focusHtml = `<div class="focus-goal">
-      <span class="focus-badge ${left <= 1 ? 'urgent' : ''}">ZIEL · ${left} M.</span>
-      <span class="focus-text">${esc(goal.label)}</span>
-      <div class="focus-bar"><div class="focus-bar-fill" style="width:${pct}%;"></div></div>
-      <span class="focus-pct">${pct}%</span>
-    </div>`;
+    return `
+      ${tutBar}
+      <section class="quest-ledger-card ${story.ready ? 'is-ready' : ''}" aria-label="Aktuelles Kapitelziel">
+        <div class="quest-ledger-card__eyebrow">
+          <span>${icon('target', 13)} Kapitel ${ch.chapter} von ${story.total}</span>
+          <span>${esc(stripEmojis(story.progressText))}</span>
+        </div>
+        <div class="quest-ledger-card__title">${esc(stripEmojis(ch.title))}</div>
+        <div class="quest-ledger-card__tip">${esc(stripEmojis(ch.noraTip))}</div>
+        <div class="quest-ledger-card__foot">
+          <span class="u-text-xs txt-muted">Prämie: +${ch.reward.cash.toLocaleString('de-DE')} €</span>
+          ${
+            story.ready
+              ? `<button type="button" class="btn btn--primary u-text-xs" data-action="claim-story-chapter" data-chapter="${ch.id}">Prämie einlösen</button>`
+              : `<button type="button" class="btn btn--secondary u-text-xs" data-action="story-jump" data-chapter="${ch.id}">Öffnen</button>`
+          }
+        </div>
+      </section>
+      ${flashHtml}
+    `;
   }
 
-  // Im Einsteiger-Modus nur ruhige Kern-Anzeige (keine 6 blinkenden Profi-Badges!)
-  let statusPills = '';
-  if (!beginner && e) {
-    const rv = e.lastReview;
-    const reviewHtml = rv
-      ? `<details class="eng-review"><summary>📊 ${rv.cashDelta >= 0 ? '+' : ''}${formatCompactEUR(rv.cashDelta)}</summary>
-          <div class="review-pop">
-            <div><strong>Monat ${rv.month}</strong> · Einnahmen ${formatEUR(rv.income)} · Ausgaben ${formatEUR(rv.outflow)}</div>
-            <ul>${rv.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
-          </div>
-        </details>`
-      : '';
-
-    const phase = COMPANY_PHASES[e.phaseIdx || 0] || COMPANY_PHASES[0];
-    const synCount = getActiveSynergies(g).length;
-    const vic = evaluateVictoryGoal(g);
-    const vicPill = vic.def.id !== 'sandbox'
-      ? `<span class="mini-stat ${e.victoryAchieved ? 'streak' : 'strat'}" title="${esc(vic.def.name)}: ${esc(vic.statusText)}">${vic.def.icon} ${e.victoryAchieved ? 'Geschafft!' : `${vic.pct}%`}</span>`
-      : '';
-    const cyc = getMarketCycle(g);
-    const flowMult = getFlowMultiplier(g);
-    const fd = e.flashDeal;
-    const flashHtml = fd
-      ? `<button type="button" class="mini-stat flash-deal-btn" data-action="claim-flash-deal" title="${esc(fd.desc)}">${fd.icon} Flash-Deal (-${formatCompactEUR(fd.cost)})</button>`
-      : '';
-    statusPills = [
-      flashHtml,
-      `<span class="mini-stat" title="Konjunktur: ${esc(cyc.desc)}">${cyc.icon} ${cyc.name}</span>`,
-      vicPill,
-      e.streak >= 2 ? `<span class="mini-stat streak" title="Plus-Serie · Flow-Multiplikator ${flowMult.toFixed(2)}x auf Prämien">🔥 ${e.streak}${flowMult > 1 ? ` · ×${flowMult}` : ''}</span>` : '',
-      g.month >= 3 ? `<button type="button" class="mini-stat strat" data-action="open-modal" data-modal="strategy" title="Phase, Mentor & Synergien">${phase.icon} ${phase.name}${synCount ? ` · ⚡${synCount}` : ''}</button>` : '',
-      `<span class="mini-stat fame" title="Ruhmpunkte für Perks">🏆 ${e.fame}</span>`,
-      reviewHtml
-    ].filter(Boolean).join('');
-  } else {
-    const gb = getGuildBonuses(g);
-    const pills = [
-      v22.noraTaxAutopilot ? `<button type="button" class="mini-stat" data-action="open-modal" data-modal="glossary" title="Nora kümmert sich automatisch um Steuer-Kleinigkeiten">🤖 Nora-Autopilot</button>` : '',
-      gb.def ? `<button type="button" class="mini-stat strat" data-action="open-modal" data-modal="rivals" title="Deine aktive Gilde">${gb.def.icon} ${esc(gb.def.name)} Lv.${gb.level}</button>` : ''
-    ].filter(Boolean).join('');
-    statusPills = pills;
+  if (m.activeMilestone) {
+    return `
+      ${tutBar}
+      <section class="quest-ledger-card" aria-label="Nächstes Etappenziel">
+        <div class="quest-ledger-card__eyebrow">
+          <span>${icon('target', 13)} Etappenziel</span>
+        </div>
+        <div class="quest-ledger-card__title">${esc(stripEmojis(m.activeMilestone.title))}</div>
+        <div class="quest-ledger-card__foot">
+          <button type="button" class="btn btn--secondary u-text-xs" data-action="open-modal" data-modal="milestones">Alle Ziele ansehen</button>
+        </div>
+      </section>
+      ${flashHtml}
+    `;
   }
 
-  if (!welcomeHtml && !tutOfferHtml && !focusHtml && !statusPills) return '';
-  return `<div class="focus-strip">${welcomeHtml}${tutOfferHtml}<div class="focus-row">${focusHtml}<div class="focus-right">${statusPills}</div></div></div>`;
+  return `${tutBar}${flashHtml}`;
 }
 
 function spawnFloatText(text, kind = 'gain') {
   const el = document.createElement('div');
   el.className = `float-text float-${kind}`;
-  el.textContent = text;
-  el.style.left = `${40 + Math.random() * 20}vw`;
+  el.textContent = stripEmojis(text);
+  el.style.left = `${42 + Math.random() * 16}vw`;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1900);
+  setTimeout(() => el.remove(), 1650);
 }
 
 function shakeScreen() {
   document.body.classList.add('screen-shake');
-  setTimeout(() => document.body.classList.remove('screen-shake'), 450);
+  setTimeout(() => document.body.classList.remove('screen-shake'), 380);
 }
 
-// Juice: fliegende Zahlen, Konfetti, Sounds und kurzer Monatsbericht
+// Gezieltes Feedback (Anti-Slop R-19, MOTION 1): Konfetti nur bei echten Meilensteinen (Phasenaufstieg / Spielsieg).
 function applyEngagementEffects(report) {
   if (!report) return '';
   const parts = [];
   if (report.cashDelta > 0) spawnFloatText(`+${formatNumber(report.cashDelta)} €`, 'gain');
   else if (report.cashDelta < 0) {
     spawnFloatText(`${formatNumber(report.cashDelta)} €`, 'loss');
-    if (report.cashDelta < -20000) shakeScreen();
+    if (report.cashDelta < -50000) shakeScreen();
   }
   report.completed.forEach((goal, i) => {
     setTimeout(() => {
-      spawnFloatText(`🎯 Ziel erreicht! +${formatNumber(goal.reward)} €`, 'goal');
+      spawnFloatText(`Ziel erreicht: +${formatNumber(goal.reward)} €`, 'goal');
       playTone('win');
-    }, 500 + i * 700);
-    parts.push(`🎯 ${goal.label}`);
+    }, 350 + i * 550);
+    parts.push(stripEmojis(goal.label));
   });
-  if (report.completed.length) spawnConfetti();
   if (report.streakReward) {
-    spawnFloatText(`🔥 ${report.streak} Monate im Plus! +${formatNumber(report.streakReward)} €`, 'goal');
-    spawnConfetti();
-    parts.push(`🔥 Serie ${report.streak}`);
+    spawnFloatText(`${report.streak} Monate im Plus: +${formatNumber(report.streakReward)} €`, 'goal');
+    parts.push(`Serie ${report.streak}`);
   }
   if (report.wish) {
-    setTimeout(() => spawnFloatText(`💭 Wunsch erfüllt! +${formatNumber(report.wish.reward)} €`, 'goal'), 300);
-    playTone('win');
-    parts.push(`💭 ${report.wish.label}`);
+    parts.push(stripEmojis(report.wish.label));
   }
   if (report.fearConquered) {
-    spawnFloatText(`🛡️ ${report.fearConquered.label} überwunden!`, 'goal');
-    spawnConfetti();
-    parts.push('🛡️ Angst überwunden');
+    parts.push(stripEmojis(report.fearConquered.label));
   }
   if (report.rivalOvertake) {
-    setTimeout(() => spawnFloatText('👑 Du hast den Rivalen überholt!', 'goal'), 900);
-    spawnConfetti();
-    parts.push('👑 Rivale überholt');
+    parts.push('Rivale überholt');
   }
   if (report.rivalOvertaken) {
-    shakeScreen();
-    parts.push('⚔️ Rivale zieht vorbei');
+    parts.push('Rivale zieht vorbei');
   }
   if (report.phaseUp) {
-    spawnFloatText(`${report.phaseUp.icon} Neue Phase: ${report.phaseUp.name}!`, 'goal');
+    spawnFloatText(`Neue Unternehmensphase: ${stripEmojis(report.phaseUp.name)}`, 'goal');
     spawnConfetti();
     playTone('win');
-    parts.push(`${report.phaseUp.icon} Phase ${report.phaseUp.name}`);
+    parts.push(`Phase ${stripEmojis(report.phaseUp.name)}`);
   }
   if (report.victory) {
     ui.dynasty.legacyPoints = (ui.dynasty.legacyPoints || 0) + 50;
     saveDynasty(ui.dynasty);
-    spawnFloatText(`🏆 SPIELZIEL ERREICHT: ${report.victory.name}! +50 ✨`, 'goal');
+    spawnFloatText(`Spielziel erreicht: ${stripEmojis(report.victory.name)} (+50 Vermächtnis)`, 'goal');
     spawnConfetti();
     playTone('win');
-    parts.push(`🏆 Sieg: ${report.victory.name} (+50 ✨)`);
+    parts.push(`Sieg: ${stripEmojis(report.victory.name)}`);
   }
-  if (report.drama) setTimeout(() => playTone(report.drama === 'crisis' || report.drama === 'rival' ? 'warn' : 'action'), 400);
+  if (report.drama) setTimeout(() => playTone(report.drama === 'crisis' || report.drama === 'rival' ? 'warn' : 'action'), 350);
   report.onboarding.forEach((s) => {
-    spawnFloatText(`${s.icon} Startziel geschafft! +${s.reward} €`, 'goal');
-    parts.push(`${s.icon} ${s.label}`);
+    parts.push(stripEmojis(s.label));
   });
   return parts.length ? ` · ${parts.join(' · ')}` : '';
 }
 
-// Vorschau: zeigt vor der Entscheidung, was eine Option bewirkt
+// Vorschau: zeigt vor der Entscheidung sachlich, was eine Option bewirkt
 function renderFxPreview(c) {
-  const chip = (f) => `<span class="fx-chip ${f.good ? 'good' : 'bad'}">${f.icon} ${esc(f.text)}</span>`;
+  const chip = (f) => `<span class="fx-chip ${f.good ? 'good' : 'bad'}">${esc(stripEmojis(f.text))}</span>`;
   if (c.gamble) {
     const pct = Math.round((c.gamble.chance ?? 0.5) * 100);
-    return `<div class="fx-preview"><span class="fx-chip risk">🎲 ${pct}% Chance</span>
+    return `<div class="fx-preview"><span class="fx-chip risk">${pct} % Wahrscheinlichkeit</span>
       <span class="fx-label">Erfolg:</span>${describeFx(c.gamble.win?.fx).map(chip).join('')}
       <span class="fx-label">Fehlschlag:</span>${describeFx(c.gamble.lose?.fx).map(chip).join('')}</div>`;
   }
@@ -1558,25 +1733,25 @@ function renderRoomFooterHint(room, g, m, labels) {
     case 'chef':
       return g.isRealEstateStartup
         ? `Verwaltung (${g.price} €) · Kaltmiete <span class="gold">+${formatCompactEUR(m.pf.monthlyColdRent)}/M.</span>`
-        : `${esc(labels.priceNoun)} (${g.price} €) ${g.job.employed ? '· <span class="gold">💼 Nebenjob</span>' : '· <span class="gold">gratis</span>'}`;
+        : `${esc(labels.priceNoun)} (${g.price} €) · <span class="gold">${g.job.employed ? 'Nebenerwerb' : '0 AP'}</span>`;
     case 'scale':
       return g.isRealEstateStartup
         ? `${g.realEstate.marketDeals.length} Exposés · <span class="gold">${m.pf.buildingCount} Häuser / ${g.realEstate.devProjects.length} Bau</span>`
-        : `${g.markets} Markt · Auslastung ${Math.min(100, Math.round((g.customers / m.maxCapacity) * 100))}%`;
+        : `${g.markets} ${g.markets === 1 ? 'Markt' : 'Märkte'} · Auslastung ${Math.min(100, Math.round((g.customers / m.maxCapacity) * 100))} %`;
     case 'studio':
-      return g.isRealEstateStartup ? `Richtfest &amp; PR · <span class="gold">-3.000 €</span>` : `Live-Auftritt · <span class="gold">-3.000 €</span>`;
+      return g.isRealEstateStartup ? `Richtfest &amp; PR · <span class="gold">-3.000 €</span>` : `Presse &amp; Auftritt · <span class="gold">-3.000 €</span>`;
     case 'lab':
-      return `${g.isRealEstateStartup ? 'BIM &amp; Sanierung' : 'Entwickeln'} · <span class="gold">ab -${formatNumber(Math.round(m.baseDevCost * 0.45))} €</span>`;
+      return `${g.isRealEstateStartup ? 'BIM &amp; Sanierung' : 'Weiterentwickeln'} · <span class="gold">ab -${formatNumber(Math.round(m.baseDevCost * 0.45))} €</span>`;
     case 'hype':
-      return `Kanal-Pult (${formatEUR(g.marketing.monthlyBudget)}/M.) &amp; ${g.isRealEstateStartup ? 'Exposés' : 'Kampagnen'}`;
+      return `Budget ${formatEUR(g.marketing.monthlyBudget)}/M. · ${g.isRealEstateStartup ? 'Exposés' : 'Kampagnen'}`;
     case 'people':
-      return `${g.employees.length} Fachkräfte · <span class="gold">Betreuen &amp; Befördern</span>`;
+      return `${g.employees.length} ${g.employees.length === 1 ? 'Fachkraft' : 'Fachkräfte'} · <span class="gold">Personal &amp; Stellen</span>`;
     case 'cafe':
-      return `${g.isRealEstateStartup ? 'Off-Market-Kontakte' : 'Kundendialog'} · <span class="gold">gratis</span>`;
+      return `${g.isRealEstateStartup ? 'Eigentümer-Kontakte' : 'Kundendialog'} · <span class="gold">kostenfrei</span>`;
     case 'impact':
-      return `Gemeinwohl (${m.impactMultiplier.toFixed(2)}x)`;
+      return `Gemeinwohl-Faktor <span class="gold">${m.impactMultiplier.toFixed(2)}x</span>`;
     case 'bank':
-      return `${g.isRealEstateStartup ? 'vvGmbH, AfA &amp; NAV' : 'Steuern, Immo &amp; Wert'}: <span class="gold">${formatCompactEUR(m.valuation)}</span>`;
+      return `${g.isRealEstateStartup ? 'vvGmbH, AfA &amp; Bestandswert' : 'Steuern, Kanzlei &amp; Firmenwert'}: <span class="gold">${formatCompactEUR(m.valuation)}</span>`;
     default:
       return '';
   }
@@ -1589,20 +1764,20 @@ function renderSectorOpsCard(g) {
     const stats = computeLogisticsMonthly(log);
     return `<div class="sector-ops-card">
       <div class="sector-ops-head">
-        <strong>🚚 Speditions-Leitstand · Fuhrpark &amp; Hubs</strong>
-        <span class="sector-ops-kpi">Netto: <strong class="${stats.net >= 0 ? 'pos' : 'neg'}">+${formatEUR(stats.net)}/M.</strong> · E-Quote ${stats.eSharePct}%</span>
+        <strong>Speditions-Leitstand: Fuhrpark &amp; Depots</strong>
+        <span class="sector-ops-kpi">Netto: <strong class="${stats.net >= 0 ? 'pos' : 'neg'}">+${formatEUR(stats.net)}/M.</strong> · E-Quote ${stats.eSharePct} %</span>
       </div>
       <div class="sector-ops-metrics">
-        <span>🚛 Diesel-LKW: <strong>${log.dieselTrucks}</strong></span>
-        <span>⚡ E-LKW (0 € Maut): <strong>${log.eTrucks}</strong></span>
-        <span>🏗️ Hubs: <strong>${log.hubs}</strong></span>
-        <span>🗺️ KI-Routen: <strong>Stufe ${log.routeTech}</strong></span>
+        <span>Diesel-LKW: <strong>${log.dieselTrucks}</strong></span>
+        <span>E-LKW (mautfrei): <strong>${log.eTrucks}</strong></span>
+        <span>Umschlag-Hubs: <strong>${log.hubs}</strong></span>
+        <span>Routenplanung: <strong>Stufe ${log.routeTech}</strong></span>
       </div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_diesel">🚛 +Diesel-LKW (-22k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#3f9a6e;color:#24654a;" data-action="sector-op" data-op="buy_etruck">⚡ +E-LKW (-36k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_hub">🏗️ +Autobahn-Hub (-65k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="upgrade_route">🗺️ KI-Route (-14k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_diesel">+Diesel-LKW (-22k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_etruck">+E-LKW (-36k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_hub">+Autobahn-Hub (-65k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="upgrade_route">Routen-Software (-14k €)</button>
       </div>
     </div>`;
   }
@@ -1611,21 +1786,21 @@ function renderSectorOpsCard(g) {
     const stats = computeMiningMonthly(min);
     return `<div class="sector-ops-card mining">
       <div class="sector-ops-head">
-        <strong>₿ Mining-Rechenzentrum · ${stats.hashrateTh} TH/s</strong>
+        <strong>Rechenzentrum: ${stats.hashrateTh} TH/s</strong>
         <span class="sector-ops-kpi">Kurs: <strong>${formatEUR(min.btcPrice)}/BTC</strong> · Halving in <strong>${min.halvingIn} M.</strong></span>
       </div>
       <div class="sector-ops-metrics">
-        <span>⚡ Racks: <strong>${min.racks}</strong></span>
-        <span>🔌 Strom: <strong>${min.ctPerKwh} ct/kWh</strong> (-${formatEUR(stats.powerCost)}/M.)</span>
-        <span>🌿 Fernwärme: <strong>${min.heatNetwork ? '+1.800 €/M.' : 'Aus'}</strong></span>
-        <span>🪙 Treasury: <strong>${min.btcBalance.toFixed(4)} BTC (${formatEUR(stats.treasuryEur)})</strong></span>
+        <span>Racks: <strong>${min.racks}</strong></span>
+        <span>Stromtarif: <strong>${min.ctPerKwh} ct/kWh</strong> (-${formatEUR(stats.powerCost)}/M.)</span>
+        <span>Abwärmenetz: <strong>${min.heatNetwork ? '+1.800 €/M.' : 'Inaktiv'}</strong></span>
+        <span>Bestand: <strong>${min.btcBalance.toFixed(4)} BTC (${formatEUR(stats.treasuryEur)})</strong></span>
       </div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_rack">⚡ +ASIC-Rack (-24k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="sector-op" data-op="sign_ppa" ${min.ctPerKwh <= 4 ? 'disabled' : ''}>🌬️ Öko-PPA -2 ct (-28k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#3f9a6e;color:#24654a;" data-action="sector-op" data-op="build_heat" ${min.heatNetwork ? 'disabled' : ''}>🌿 Fernwärme (-35k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sector-op" data-op="sell_btc_half" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>💶 50 % BTC verkaufen</button>
-        <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sector-op" data-op="sell_btc_all" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>💰 Alle BTC verkaufen</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_rack">+ASIC-Rack (-24k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="sign_ppa" ${min.ctPerKwh <= 4 ? 'disabled' : ''}>Öko-Stromvertrag -2 ct (-28k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_heat" ${min.heatNetwork ? 'disabled' : ''}>Fernwärme-Anschluss (-35k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="sell_btc_half" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>50 % BTC veräußern</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="sell_btc_all" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>Gesamtbestand veräußern</button>
       </div>
     </div>`;
   }
@@ -1634,47 +1809,47 @@ function renderSectorOpsCard(g) {
   if (g.ideaId === 'frisoer-salon' && craft?.salon) {
     const sl = craft.salon;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>✂️ Salon-Leitstand · ${sl.branches} Filiale(n) · ${sl.chairs} Stühle</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Salon-Betrieb: ${sl.branches} Filiale(n) · ${sl.chairs} Plätze</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_chair">✂️ +Bedienstuhl (-4,5k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_branch">🏪 +Filiale (-32k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_products" ${sl.productLine ? 'disabled' : ''}>🧴 ${sl.productLine ? 'Pflegeserie ✅' : 'Pflegeserie (-8,5k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_booking" ${sl.onlineBooking ? 'disabled' : ''}>📱 ${sl.onlineBooking ? 'Online-Buchung ✅' : 'Online-Buchung (-2,8k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_chair">+Bedienplatz (-4,5k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_branch">+Filiale (-32k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_products" ${sl.productLine ? 'disabled' : ''}>${sl.productLine ? 'Pflegeserie aktiv' : 'Eigene Pflegeserie (-8,5k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_booking" ${sl.onlineBooking ? 'disabled' : ''}>${sl.onlineBooking ? 'Online-Terminbuchung aktiv' : 'Online-Terminbuchung (-2,8k €)'}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'autohandel' && craft?.autohandel) {
     const au = craft.autohandel;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>🚗 Autohaus-Platz · ${au.carsInStock} Fahrzeuge im Bestand</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Fahrzeughandel: ${au.carsInStock} Fahrzeuge im Bestand</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_buy_lot">🚗 +2 Leasing-Rückläufer (-18k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_detail" ${au.detailingHall ? 'disabled' : ''}>✨ ${au.detailingHall ? 'Aufbereitungs-Halle ✅' : 'Aufbereitung (-22k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_finance" ${au.financePartner ? 'disabled' : ''}>🏦 ${au.financePartner ? 'Bank-Partner ✅' : 'Finanzierung (-9,5k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_buy_lot">+2 Leasing-Rückläufer (-18k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_detail" ${au.detailingHall ? 'disabled' : ''}>${au.detailingHall ? 'Aufbereitungshalle aktiv' : 'Aufbereitungshalle (-22k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_finance" ${au.financePartner ? 'disabled' : ''}>${au.financePartner ? 'Händlerfinanzierung aktiv' : 'Bank-Kooperation (-9,5k €)'}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'taxi-zentrale' && craft?.taxi) {
     const tx = craft.taxi;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>🚕 Taxi-Zentrale · ${tx.eTaxis} E-Taxis &amp; Konzessionen</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Fuhrpark-Zentrale: ${tx.eTaxis} E-Taxis &amp; Konzessionen</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_buy">🚕 +E-Taxi &amp; Konzession (-21k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_health" ${tx.healthContract ? 'disabled' : ''}>🏥 ${tx.healthContract ? 'Krankenkassen ✅' : 'Krankenkassen-Vertrag (-11k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_app" ${tx.ownApp ? 'disabled' : ''}>📱 ${tx.ownApp ? 'Eigene App ✅' : 'Buchungs-App (-14k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_vip" ${tx.vipFleet ? 'disabled' : ''}>🥂 ${tx.vipFleet ? 'VIP-Chauffeur ✅' : 'VIP-Sparte (-26k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_buy">+E-Taxi &amp; Konzession (-21k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_health" ${tx.healthContract ? 'disabled' : ''}>${tx.healthContract ? 'Krankenfahrten aktiv' : 'Krankenkassen-Rahmenvertrag (-11k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_app" ${tx.ownApp ? 'disabled' : ''}>${tx.ownApp ? 'Ruf-App aktiv' : 'Eigene Ruf-App (-14k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_vip" ${tx.vipFleet ? 'disabled' : ''}>${tx.vipFleet ? 'Chauffeur-Dienst aktiv' : 'Limousinen-Sparte (-26k €)'}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'landwirtschaft' && craft?.farm) {
     const fm = craft.farm;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>🚜 Sonnenhof-Leitstand · ${fm.hectares} ha Acker · ${fm.gpsTractors} GPS-Traktor(en)</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Gutsbetrieb: ${fm.hectares} ha Fläche · ${fm.gpsTractors} Traktor(en)</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_land">🌾 +15 ha pachten (-16k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_tractor">🚜 +GPS-Traktor (-24k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_shop" ${fm.farmShop ? 'disabled' : ''}>🧺 ${fm.farmShop ? 'Hofladen ✅' : 'Hofladen & Abo (-12k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_pv" ${fm.agriPv ? 'disabled' : ''}>☀️ ${fm.agriPv ? 'Agri-PV & Biogas ✅' : 'Agri-PV/Biogas (-29k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_land">+15 ha Ackerland pachten (-16k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_tractor">+Spurführungs-Traktor (-24k €)</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_shop" ${fm.farmShop ? 'disabled' : ''}>${fm.farmShop ? 'Hofladen aktiv' : 'Hofladen &amp; Kisten-Abo (-12k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_pv" ${fm.agriPv ? 'disabled' : ''}>${fm.agriPv ? 'Agri-PV aktiv' : 'Agri-PV &amp; Biogas (-29k €)'}</button>
       </div>
     </div>`;
   }
@@ -1686,125 +1861,98 @@ function renderTowerOverview(g, m) {
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
   const targetRoomId = m.activeMilestone?.targetRoom || null;
   const labels = getSectorLabels(g.ideaId);
+  const cyc = getMarketCycle(g);
+  const legalBadge = formatLegalFormBadge(g);
 
   return `
     <div class="play-shell">
       ${renderTopGameBar(g, m)}
 
       <div class="tower-workspace">
-        <aside class="left-hud" aria-label="Kennzahlen">
-          <div class="kpi-sidebar-card">
-            <div class="hud-stat ${m.burnRate > 0 && m.runwayMonths < 4 ? 'alert' : ''}">
-              <span class="hud-stat-icon">💵</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">FIRMENKASSE · ${lex('runway', m.burnRate > 0 ? `${m.runwayMonths} MON.` : 'PROFITABEL')}</div>
-                <div class="hud-stat-val">${formatEUR(g.cash)}</div>
-              </div>
+        <aside class="kontor-ledger" aria-label="Kontor-Hauptbuch">
+          ${renderKontorQuestCard(g, m)}
+
+          <section class="ledger-sheet" aria-label="Unternehmenskennzahlen">
+            <div class="ledger-sheet__head">
+              <span>Hauptbuch</span>
+              <span>${legalBadge ? esc(legalBadge) : 'Gründung'}</span>
             </div>
 
-            <div class="hud-stat">
-              <span class="hud-stat-icon">📈</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">${g.isRealEstateStartup ? 'MIET- & VERWALTUNGSERLÖS' : 'EINNAHMEN / MON.'}</div>
-                <div class="hud-stat-val" style="color:var(--emerald);">${formatEUR(m.revenue + m.totalRentalIncome)}</div>
-              </div>
+            <div class="ledger-row ${m.burnRate > 0 && m.runwayMonths < 4 ? 'is-alert' : ''}">
+              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Firmenkasse (${lex('runway', m.burnRate > 0 ? `${m.runwayMonths} Mon.` : 'gedeckt')})</span></span>
+              <span class="ledger-row__val">${formatEUR(g.cash)}</span>
             </div>
 
-            <div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;border:1px solid #fecdd3;background:#f7e3de;" data-action="open-view" data-view="costs" title="Klicken: Monatskosten einzeln aufschlüsseln & senken!">
-              <span class="hud-stat-icon">💸</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">KOSTEN / MON. · DETAILS ↗</div>
-                <div class="hud-stat-val" style="color:var(--coral);">${formatEUR(m.totalCashOutflow)}</div>
-              </div>
+            <div class="ledger-row">
+              <span class="ledger-row__lbl">${icon('trendUp', 14)}<span>${g.isRealEstateStartup ? 'Miet- &amp; Verwaltungserlös' : 'Einnahmen / Mon.'}</span></span>
+              <span class="ledger-row__val txt-good">+${formatEUR(m.revenue + m.totalRentalIncome)}</span>
             </div>
+
+            <button type="button" class="ledger-row" data-action="open-view" data-view="costs" title="Monatsausgaben einzeln aufschlüsseln und anpassen">
+              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Ausgaben / Mon. (Details)</span></span>
+              <span class="ledger-row__val txt-bad">-${formatEUR(m.totalCashOutflow)}</span>
+            </button>
 
             ${
               g.isRealEstateStartup
-                ? `<div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;background:#e6f0e8;border:1px solid #b9d8c4;" data-action="open-immo-hub" title="Immobilien-Portfolio & Bauträger öffnen">
-                    <span class="hud-stat-icon">🏘️</span>
-                    <div class="hud-stat-body">
-                      <div class="hud-stat-lbl">PORTFOLIO · ${lex('dscr', `DSCR ${m.pf.dscr}x`)}</div>
-                      <div class="hud-stat-val" style="color:#24654a;">${m.pf.buildingCount} ${m.pf.buildingCount === 1 ? 'Haus' : 'Häuser'} (${m.pf.totalUnits} WE)</div>
-                    </div>
-                  </div>`
-                : `<div class="hud-stat">
-                    <span class="hud-stat-icon">👥</span>
-                    <div class="hud-stat-body">
-                      <div class="hud-stat-lbl">${esc(labels.customerNoun.toUpperCase())}</div>
-                      <div class="hud-stat-val">${formatNumber(g.customers)}</div>
-                    </div>
+                ? `<button type="button" class="ledger-row" data-action="open-immo-hub" title="Immobilienbestand und Bauträger öffnen">
+                    <span class="ledger-row__lbl">${icon('portfolio', 14)}<span>Bestand (${lex('dscr', `DSCR ${m.pf.dscr}x`)})</span></span>
+                    <span class="ledger-row__val">${m.pf.buildingCount} Obj. (${m.pf.totalUnits} WE)</span>
+                  </button>`
+                : `<div class="ledger-row">
+                    <span class="ledger-row__lbl">${icon('team', 14)}<span>${esc(labels.customerNoun)}</span></span>
+                    <span class="ledger-row__val">${formatNumber(g.customers)}</span>
                   </div>`
             }
 
-            <div class="hud-stat">
-              <span class="hud-stat-icon">⚙️</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">${esc(labels.productNoun.toUpperCase())}</div>
-                <div class="hud-stat-val">Stufe ${g.productLevel} <span style="font-size:0.68rem;color:var(--text-muted);">(${getProductStageName(g.productLevel, g.ideaId)})</span></div>
-                <div class="mini-progress"><span style="width:${Math.min(100, g.productLevel * 5)}%;background:#3f9a6e;"></span></div>
-              </div>
+            <div class="ledger-row">
+              <span class="ledger-row__lbl">${icon('wrench', 14)}<span>${esc(labels.productNoun)}</span></span>
+              <span class="ledger-row__val">Stufe ${g.productLevel} (${esc(getProductStageName(g.productLevel, g.ideaId))})</span>
             </div>
 
-            <div class="hud-stat">
-              <span class="hud-stat-icon">🔥</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">STRAHLKRAFT</div>
-                <div class="hud-stat-val">${Math.round(g.hype)}</div>
-                <div class="mini-progress"><span style="width:${g.hype}%;background:#f59e0b;"></span></div>
-              </div>
+            <div class="ledger-row">
+              <span class="ledger-row__lbl">${icon('megaphone', 14)}<span>Strahlkraft &amp; Wissen</span></span>
+              <span class="ledger-row__val">${Math.round(g.hype)} · ${g.knowledge} W</span>
             </div>
 
-            <div class="hud-stat ${m.deskOvercrowded ? 'alert' : ''}">
-              <span class="hud-stat-icon">🤝</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">TEAM · PLÄTZE ${m.usedDesks}/${m.hq.maxDesks}</div>
-                <div class="hud-stat-val">${m.teamCount === 1 ? '1 Person' : `${m.teamCount} Köpfe`} <span style="font-size:0.7rem;color:var(--text-muted);">(😊 ${m.avgMorale}%)</span></div>
-              </div>
+            <div class="ledger-row ${m.deskOvercrowded ? 'is-alert' : ''}">
+              <span class="ledger-row__lbl">${icon('briefcase', 14)}<span>Plätze (${m.usedDesks}/${m.hq.maxDesks})</span></span>
+              <span class="ledger-row__val">${m.teamCount} (${m.avgMorale} %)</span>
             </div>
 
-            <div class="hud-stat">
-              <span class="hud-stat-icon">🌿</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">${lex('impact', 'GEMEINWOHL')}</div>
-                <div class="hud-stat-val" style="color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</div>
-              </div>
+            <div class="ledger-row">
+              <span class="ledger-row__lbl">${icon('leaf', 14)}<span>${lex('impact', 'Gemeinwohl')}</span></span>
+              <span class="ledger-row__val txt-good">${m.impactMultiplier.toFixed(2)}x</span>
             </div>
 
-            <div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;" data-action="open-view" data-view="privatelife" title="Privatleben & Erspartes öffnen">
-              <span class="hud-stat-icon">🏡</span>
-              <div class="hud-stat-body">
-                <div class="hud-stat-lbl">ERSPARTES · ${g.job.employed ? 'JOB LÄUFT' : `GLÜCK ${g.privateLife.happiness}%`}</div>
-                <div class="hud-stat-val">${formatEUR(g.privateLife.savings)}</div>
-              </div>
-            </div>
+            <button type="button" class="ledger-row" data-action="open-view" data-view="privatelife" title="Privatvermögen und Haushalt öffnen">
+              <span class="ledger-row__lbl">${icon('life', 14)}<span>Privat (${g.job.employed ? 'Angestellt' : `${g.privateLife.happiness} %`})</span></span>
+              <span class="ledger-row__val">${formatEUR(g.privateLife.savings)}</span>
+            </button>
+          </section>
+
+          <div class="kontor-shortcuts" role="group" aria-label="Schnellzugriffe">
+            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="rivals">
+              ${icon('rivals', 14)}
+              <span>Rivalen &amp; Gilde</span>
+            </button>
+            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="legal-tax">
+              ${icon('tax', 14)}
+              <span>Steuern (${(m.effectiveTaxRate * 100).toFixed(0)} %)</span>
+            </button>
+            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="news">
+              ${icon('chat', 14)}
+              <span>Mitteilungen</span>
+              ${g.unreadNews > 0 ? `<span class="hud-badge-dot">${g.unreadNews}</span>` : ''}
+            </button>
+            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="races">
+              ${icon('trophy', 14)}
+              <span>Marktvergleich</span>
+            </button>
           </div>
 
-          <div class="navy-control-card">
-            <div class="month-pill-dark">🗓️ Monat ${g.month} · Wissen ${g.knowledge} 🧠</div>
-            <div role="button" tabindex="0" class="ap-dots-bar" style="cursor:pointer;" data-action="open-view" data-view="costs" title="Durch F&E weitere AP freischalten!">
-              ${renderApDots(g.actionsLeft, m.maxAp)}
-              <span style="font-size:0.74rem;color:#d9cbb5;margin-left:4px;">${g.actionsLeft}/${m.maxAp} AP ${m.rdApBonus > 0 ? `(+${m.rdApBonus}⚡)` : '(+⚡F&E)'}</span>
-            </div>
-
-            <button type="button" class="quest-gold-btn" data-action="open-modal" data-modal="milestones">
-              🎯 ${m.activeMilestone ? esc(m.activeMilestone.title) : 'Alle Etappen gemeistert — baue dein Imperium aus!'}
-            </button>
-
-            <div class="navy-mini-duo">
-              <button type="button" class="navy-mini-btn" data-action="open-modal" data-modal="news">
-                📱 Mitteilungen
-                ${g.unreadNews > 0 ? `<span class="unread-dot">${g.unreadNews}</span>` : ''}
-              </button>
-              <button type="button" class="navy-mini-btn" data-action="open-modal" data-modal="races">
-                🏁 Marktrennen
-              </button>
-            </div>
-
-            <div class="ticker-box">${esc(g.tickerText)}</div>
-
-            <button type="button" class="btn-end-month" data-action="end-month">
-              🗓️ Monat abschließen
-            </button>
+          <div class="kontor-ticker">
+            <strong>Marktlage (${esc(stripEmojis(cyc.name))}):</strong> ${esc(stripEmojis(g.tickerText))}
           </div>
         </aside>
 
@@ -1812,11 +1960,13 @@ function renderTowerOverview(g, m) {
           ${renderSectorOpsCard(g)}
           <div class="building-roof">
             <span class="roof-location-badge">
-              ${m.hq.emoji} ${esc(m.hq.name)} (${g.realEstate.hqOwned ? 'Eigentum 🔑' : `${formatEUR(m.hqRent)}/Mon.`})
+              ${icon('hq', 14)}
+              <span>${esc(stripEmojis(m.hq.name))} · ${g.realEstate.hqOwned ? 'Eigentum' : `${formatEUR(m.hqRent)}/Mon.`}</span>
             </span>
-            <div class="neon-company-sign">${esc(g.companyName)}</div>
+            <div class="kontor-company-sign">${esc(g.companyName)}</div>
             <span class="roof-location-badge">
-              🧾 ${m.hasGewStExemption ? '0 % GewSt (§ 9 Nr. 1)' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · Immo-Netto ${formatCompactEUR(m.netRealEstateEquity)}
+              ${icon('tax', 14)}
+              <span>${m.hasGewStExemption ? '0 % GewSt (§ 9 Nr. 1)' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · Immo-EK ${formatCompactEUR(m.netRealEstateEquity)}</span>
             </span>
           </div>
 
@@ -1837,23 +1987,22 @@ function renderTowerOverview(g, m) {
                         ${roomsOnFloor
                           .map((room) => {
                             const isQuest = targetRoomId === room.id;
-                            const roomTitle = labels.rooms[room.id]?.name || room.name;
+                            const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
                             return `
-                              <div
-                                role="button"
-                                tabindex="0"
+                              <button
+                                type="button"
                                 class="room-diorama-card ${isQuest ? 'quest-target' : ''}"
                                 data-action="enter-room"
                                 data-room="${room.id}"
                                 data-floor="${room.floor}"
-                                aria-label="${esc(roomTitle)}"
+                                aria-label="${esc(roomTitle)} öffnen"
                               >
-                                <img src="${room.image}" alt="${esc(roomTitle)}" class="room-card-img" style="object-position:${room.cropPos || '50% 54%'};" />
+                                <img src="${room.image}" alt="${esc(roomTitle)}" width="320" height="172" class="room-card-img" style="object-position:${room.cropPos || '50% 54%'};" />
                                 <div class="room-card-sheen"></div>
-                                <span class="room-pill-tag" style="background:${room.pillColor};">${room.icon} ${esc(roomTitle)}</span>
-                                ${isQuest ? `<span class="quest-pin">🎯</span>` : ''}
+                                <span class="room-nameplate">${roomIcon(room.id, 13)}<span>${esc(roomTitle)}</span></span>
+                                ${isQuest ? `<span class="quest-pin" title="Empfohlener nächster Schritt">${icon('target', 14)}</span>` : ''}
                                 <div class="room-card-footer">${renderRoomFooterHint(room, g, m, labels)}</div>
-                              </div>
+                              </button>
                             `;
                           })
                           .join('')}
@@ -1861,8 +2010,8 @@ function renderTowerOverview(g, m) {
                       ${
                         floorEmp
                           ? `<button type="button" class="floor-staff-chip" style="left:${floorNum === 2 ? '52%' : '20%'};" data-action="open-emp-dossier" data-emp="${floorEmp.id}">
-                              <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed, '🙂', '#f3dccf')}</span>
-                              <span>${floorEmp.morale >= 70 ? '😊' : floorEmp.stress >= 70 ? '😓' : '🙂'} ${esc(floorEmp.name.split(' ')[0])} (Skill ${floorEmp.skill})</span>
+                              <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed, '', '#e6dac5')}</span>
+                              <span>${esc(floorEmp.name.split(' ')[0])} (Stufe ${floorEmp.skill})</span>
                             </button>`
                           : ''
                       }
@@ -1897,12 +2046,12 @@ function renderPrivateLifeView(g, m) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">🏡 Dein Privatleben &amp; Vermögensaufbau</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
-              ${isLc ? `🎂 ${formatAgeLabel(lc.ageMonths)} · ` : ''}${relObj.emoji} ${esc(relObj.label)} · ${life.children} Kind(er) · Lebensglück <strong>${life.happiness}%</strong>
+            <h2 class="u-m-0">Privatleben &amp; Vermögensaufbau</h2>
+            <span class="u-text-sm txt-muted">
+              ${isLc ? `${esc(formatAgeLabel(lc.ageMonths))} · ` : ''}${esc(stripEmojis(relObj.label))} · ${life.children} Kind(er) · Zufriedenheit <strong>${life.happiness} %</strong>
             </span>
           </div>
-          <button type="button" class="btn-soft" data-action="back-to-tower">← ${hasBigCo ? 'Hauptquartier' : 'Lebens-Zentrale'}</button>
+          <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>${hasBigCo ? 'Zentrale' : 'Übersicht'}</span></button>
         </div>
 
         ${renderClayDioramaBanner({
@@ -1912,10 +2061,10 @@ function renderPrivateLifeView(g, m) {
               : life.homeId === 'student-dorm' || life.homeId === 'wg'
                 ? './assets/scene_campus_edu.jpg'
                 : './assets/scene_home_villa.jpg',
-          badgeLeft: `${priv.home.emoji} ${priv.home.name}`,
-          title: `🏡 Zuhause, Familie & Vermögensaufbau`,
-          subtitle: `${relObj.emoji} ${relObj.label} · ${life.children} Kind(er) · Glück ${life.happiness}%`,
-          seasonLabel: getSeasonTheme(g.month).label,
+          badgeLeft: stripEmojis(priv.home.name),
+          title: 'Zuhause, Familie & privates Vermögen',
+          subtitle: `${stripEmojis(relObj.label)} · ${life.children} Kind(er) · Zufriedenheit ${life.happiness} %`,
+          seasonLabel: stripEmojis(getSeasonTheme(g.month).label),
           nightMode: Boolean(g.smartphone?.nightMode)
         })}
 
@@ -1923,111 +2072,107 @@ function renderPrivateLifeView(g, m) {
           const d = ensurePrivateDeep(g);
           const tab = ui.privTab || 'home';
           return `<div class="priv-tabs">
-            <button type="button" class="seg-btn ${tab === 'home' ? 'active' : ''}" data-action="priv-tab" data-tab="home">🏠 Zuhause &amp; Haushalt</button>
-            <button type="button" class="seg-btn ${tab === 'family' ? 'active' : ''}" data-action="priv-tab" data-tab="family">❤️ Familie &amp; Tiere</button>
-            <button type="button" class="seg-btn ${tab === 'lifestyle' ? 'active' : ''}" data-action="priv-tab" data-tab="lifestyle">💪 Alltag, Hobbys &amp; Reisen</button>
-            <button type="button" class="seg-btn ${tab === 'wealth' ? 'active' : ''}" data-action="priv-tab" data-tab="wealth">💰 ETF, Besitz &amp; Erbe</button>
-            <button type="button" class="seg-btn ${tab === 'bitlife' ? 'active' : ''}" data-action="priv-tab" data-tab="bitlife">🌍 Auswandern, BitLife &amp; Lizenzen</button>
-            <span class="mini-stat ${d.stress >= 75 ? 'streak' : ''}" style="margin-left:auto;" title="Privates Stress-Barometer (unter 70 halten!)">🧠 Stress: ${Math.round(d.stress)}%</span>
+            <button type="button" class="seg-btn ${tab === 'home' ? 'active' : ''}" data-action="priv-tab" data-tab="home">${icon('home', 14)}<span>Haushalt</span></button>
+            <button type="button" class="seg-btn ${tab === 'family' ? 'active' : ''}" data-action="priv-tab" data-tab="family">${icon('heart', 14)}<span>Familie &amp; Tiere</span></button>
+            <button type="button" class="seg-btn ${tab === 'lifestyle' ? 'active' : ''}" data-action="priv-tab" data-tab="lifestyle">${icon('ap', 14)}<span>Alltag &amp; Reisen</span></button>
+            <button type="button" class="seg-btn ${tab === 'wealth' ? 'active' : ''}" data-action="priv-tab" data-tab="wealth">${icon('cash', 14)}<span>Vorsorge &amp; Besitz</span></button>
+            <button type="button" class="seg-btn ${tab === 'bitlife' ? 'active' : ''}" data-action="priv-tab" data-tab="bitlife">${icon('world', 14)}<span>Wohnsitz &amp; Abschlüsse</span></button>
+            <span class="gw-badge ${d.stress >= 75 ? 'gw-badge--bad' : ''}" title="Privates Belastungsniveau (unter 70 % halten)">Belastung: ${Math.round(d.stress)} %</span>
           </div>`;
         })()}
-        ${ui.privTab !== 'home' ? renderPrivateDeepSubTab(g, ui.privTab) : `
+        ${ui.privTab && ui.privTab !== 'home' ? renderPrivateDeepSubTab(g, ui.privTab) : `
         ${renderPrivateHomeExtras(g)}
         <div class="room-columns">
-          <!-- Linke Spalte: Private Einnahmen/Ausgaben, GF-Gehalt & Dividende -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <h3>💰 Private Monatsbilanz &amp; Erspartes</h3>
-              <div class="stat-line"><span>🏦 Privates Bankguthaben (Erspartes)</span><strong style="font-size:1.1rem;color:var(--brand-indigo);">${formatEUR(life.savings)}</strong></div>
-              ${priv.depotTotal > 0 ? `<div class="stat-line"><span>📈 NeoDepot (ETF, Aktien &amp; Tagesgeld)</span><strong style="color:#b4532f;">${formatEUR(priv.depotTotal)}</strong></div>` : ''}
-              <div class="stat-line"><span>🏡 Privates Gesamtvermögen (inkl. Depot &amp; Haus)</span><strong>${formatEUR(priv.privateNetWorth)}</strong></div>
-              ${priv.netEarnedIncome > 0 || !isLc ? `<div class="stat-line"><span>Netto-Erwerbseinkommen (Steuersatz ${(priv.personalTaxAndSocialRate * 100).toFixed(0)}%)</span><strong style="color:var(--emerald);">+${formatEUR(priv.netEarnedIncome)}</strong></div>` : ''}
-              ${priv.onlinePassiveIncome > 0 ? `<div class="stat-line"><span>📱 Online-Einkommen (ClipStrom &amp; Shop)</span><strong style="color:var(--emerald);">+${formatEUR(priv.onlinePassiveIncome)}</strong></div>` : ''}
-              ${priv.allowanceIncome > 0 ? `<div class="stat-line"><span>🏠 Taschengeld von den Eltern</span><strong style="color:var(--emerald);">+${formatEUR(priv.allowanceIncome)}</strong></div>` : ''}
-              ${priv.sideJobIncome > 0 ? `<div class="stat-line"><span>💶 Nebenjob / Minijob</span><strong style="color:var(--emerald);">+${formatEUR(priv.sideJobIncome)}</strong></div>` : ''}
-              ${priv.youthStartupProfit !== 0 ? `<div class="stat-line"><span>🚀 Jugend-Startup Gewinn</span><strong style="color:${priv.youthStartupProfit >= 0 ? 'var(--emerald)' : 'var(--coral)'};">${priv.youthStartupProfit >= 0 ? '+' : ''}${formatEUR(priv.youthStartupProfit)}</strong></div>` : ''}
-              ${priv.educationIncome > 0 ? `<div class="stat-line"><span>🎓 Ausbildungsgehalt / BAföG</span><strong style="color:var(--emerald);">+${formatEUR(priv.educationIncome)}</strong></div>` : ''}
-              ${priv.scholarshipIncome > 0 ? `<div class="stat-line"><span>🏆 Stipendium</span><strong style="color:var(--emerald);">+${formatEUR(priv.scholarshipIncome)}</strong></div>` : ''}
-              ${priv.pensionIncome > 0 ? `<div class="stat-line"><span>🌅 Gesetzliche &amp; Stiftungs-Rente</span><strong style="color:var(--emerald);">+${formatEUR(priv.pensionIncome)}</strong></div>` : ''}
-              ${priv.kindergeld > 0 ? `<div class="stat-line"><span>👶 Kindergeld (${life.children}×)</span><strong style="color:var(--emerald);">+${formatEUR(priv.kindergeld)}</strong></div>` : ''}
-              ${priv.zuschuss > 0 ? `<div class="stat-line"><span>🚀 ${lex('gruendungszuschuss', 'Gründungszuschuss')} (${g.job.gruendungszuschussMonthsLeft} Mon.)</span><strong style="color:var(--emerald);">+1.500 €</strong></div>` : ''}
-              <div class="stat-line"><span>🏠 Wohnen (${esc(priv.home.name)})</span><strong style="color:var(--coral);">-${formatEUR(priv.housingOutflow)}</strong></div>
-              <div class="stat-line"><span>🚗 Mobilität (${esc(priv.car.name)})</span><strong style="color:var(--coral);">-${formatEUR(priv.carPrivateOutflow)}</strong></div>
-              <div class="stat-line"><span>🛒 Alltag, Gesundheit &amp; Familie</span><strong style="color:var(--coral);">-${formatEUR(priv.familyAndLiving)}</strong></div>
-              <div class="stat-line"><span><strong>= Monatliche Privat-Sparrate</strong></span><strong style="color:${priv.monthlySavingsDelta >= 0 ? 'var(--emerald)' : 'var(--coral)'}">${priv.monthlySavingsDelta >= 0 ? '+' : ''}${formatEUR(priv.monthlySavingsDelta)} / Mon.</strong></div>
+              <h3>Private Monatsbilanz &amp; Rücklagen</h3>
+              <div class="stat-line"><span>Privates Bankguthaben</span><strong class="u-text-md txt-accent">${formatEUR(life.savings)}</strong></div>
+              ${priv.depotTotal > 0 ? `<div class="stat-line"><span>NeoDepot (ETF, Aktien &amp; Tagesgeld)</span><strong class="txt-accent">${formatEUR(priv.depotTotal)}</strong></div>` : ''}
+              <div class="stat-line"><span>Privates Gesamtvermögen (inkl. Immobilien)</span><strong>${formatEUR(priv.privateNetWorth)}</strong></div>
+              ${priv.netEarnedIncome > 0 || !isLc ? `<div class="stat-line"><span>Netto-Erwerbseinkommen (Abgaben ${(priv.personalTaxAndSocialRate * 100).toFixed(0)} %)</span><strong class="txt-good">+${formatEUR(priv.netEarnedIncome)}</strong></div>` : ''}
+              ${priv.onlinePassiveIncome > 0 ? `<div class="stat-line"><span>Online-Einnahmen (ClipStrom &amp; Shop)</span><strong class="txt-good">+${formatEUR(priv.onlinePassiveIncome)}</strong></div>` : ''}
+              ${priv.allowanceIncome > 0 ? `<div class="stat-line"><span>Taschengeld</span><strong class="txt-good">+${formatEUR(priv.allowanceIncome)}</strong></div>` : ''}
+              ${priv.sideJobIncome > 0 ? `<div class="stat-line"><span>Nebenverdienst</span><strong class="txt-good">+${formatEUR(priv.sideJobIncome)}</strong></div>` : ''}
+              ${priv.youthStartupProfit !== 0 ? `<div class="stat-line"><span>Jugend-Projekt Ergebnis</span><strong class="${priv.youthStartupProfit >= 0 ? 'txt-good' : 'txt-bad'}">${priv.youthStartupProfit >= 0 ? '+' : ''}${formatEUR(priv.youthStartupProfit)}</strong></div>` : ''}
+              ${priv.educationIncome > 0 ? `<div class="stat-line"><span>Ausbildungsvergütung / BAföG</span><strong class="txt-good">+${formatEUR(priv.educationIncome)}</strong></div>` : ''}
+              ${priv.scholarshipIncome > 0 ? `<div class="stat-line"><span>Stipendium</span><strong class="txt-good">+${formatEUR(priv.scholarshipIncome)}</strong></div>` : ''}
+              ${priv.pensionIncome > 0 ? `<div class="stat-line"><span>Alters- &amp; Stiftungsrente</span><strong class="txt-good">+${formatEUR(priv.pensionIncome)}</strong></div>` : ''}
+              ${priv.kindergeld > 0 ? `<div class="stat-line"><span>Kindergeld (${life.children}×)</span><strong class="txt-good">+${formatEUR(priv.kindergeld)}</strong></div>` : ''}
+              ${priv.zuschuss > 0 ? `<div class="stat-line"><span>${lex('gruendungszuschuss', 'Gründungszuschuss')} (${g.job.gruendungszuschussMonthsLeft} Mon.)</span><strong class="txt-good">+1.500 €</strong></div>` : ''}
+              <div class="stat-line"><span>Wohnen (${esc(stripEmojis(priv.home.name))})</span><strong class="txt-bad">-${formatEUR(priv.housingOutflow)}</strong></div>
+              <div class="stat-line"><span>Mobilität (${esc(stripEmojis(priv.car.name))})</span><strong class="txt-bad">-${formatEUR(priv.carPrivateOutflow)}</strong></div>
+              <div class="stat-line"><span>Lebenshaltung, Gesundheit &amp; Familie</span><strong class="txt-bad">-${formatEUR(priv.familyAndLiving)}</strong></div>
+              <div class="stat-line"><span><strong>Monatliche Privat-Sparrate</strong></span><strong class="${priv.monthlySavingsDelta >= 0 ? 'txt-good' : 'txt-bad'}">${priv.monthlySavingsDelta >= 0 ? '+' : ''}${formatEUR(priv.monthlySavingsDelta)} / Mon.</strong></div>
 
               ${
                 hasBigCo
                   ? `
-              <!-- Geschäftsführer-Gehalt & Dividende -->
-              <div style="margin-top:14px;padding:12px;background:var(--surface-soft);border-radius:14px;">
-                <strong style="font-size:0.86rem;display:block;margin-bottom:6px;">💶 Geschäftsführer-Gehalt aus ${esc(g.companyName)} (Betriebsausgabe!):</strong>
+              <div class="gw-card gw-card--sunk u-mt-3 u-stack-sm">
+                <strong class="u-text-sm">Geschäftsführer-Gehalt aus ${esc(g.companyName)} (als Betriebsausgabe absetzbar)</strong>
                 <div class="slider-control-row">
                   <span>Brutto: <strong id="lbl-ceo-sal">${formatEUR(life.ceoGrossSalary)}</strong>/Mon.</span>
-                  <input id="rng-ceo-salary" type="range" min="0" max="15000" step="250" value="${life.ceoGrossSalary}" />
-                  <button type="button" class="btn-soft" data-action="apply-ceo-salary">Speichern</button>
+                  <input id="rng-ceo-salary" type="range" min="0" max="15000" step="250" value="${life.ceoGrossSalary}" aria-label="Geschäftsführergehalt" />
+                  <button type="button" class="btn-soft" data-action="apply-ceo-salary">Übernehmen</button>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                  <button type="button" class="btn-soft" data-action="pay-dividend" data-amt="10000" ${g.cash < 20000 ? 'disabled' : ''}>🥂 10.000 € Dividende ausschütten</button>
-                  <button type="button" class="btn-soft" data-action="pay-dividend" data-amt="50000" ${g.cash < 60000 ? 'disabled' : ''}>🥂 50.000 € Dividende ausschütten</button>
+                <div class="u-row-tight">
+                  <button type="button" class="btn-soft u-text-xs" data-action="pay-dividend" data-amt="10000" ${g.cash < 20000 ? 'disabled' : ''}>10.000 € Gewinnausschüttung</button>
+                  <button type="button" class="btn-soft u-text-xs" data-action="pay-dividend" data-amt="50000" ${g.cash < 60000 ? 'disabled' : ''}>50.000 € Gewinnausschüttung</button>
                 </div>
               </div>`
                   : ''
               }
             </div>
 
-            <!-- Beziehung & Familie -->
             <div class="white-panel">
-              <h3>❤️ Beziehung, Hochzeit &amp; Familie</h3>
-              <div class="stat-line"><span>Aktueller Status</span><strong>${relObj.emoji} ${esc(relObj.label)}</strong></div>
-              <div class="stat-line"><span>Beziehungs-Harmonie</span><strong>${life.relationshipHarmony}%</strong></div>
-              <div class="stat-line"><span>Kinder im Haushalt</span><strong>${life.children} 👶</strong></div>
-              <p style="font-size:0.8rem;color:var(--text-muted);margin:8px 0;">
-                Zusammenziehen spart 30 % deiner Wohnkosten; eine Hochzeit aktiviert das <strong>Ehegattensplitting</strong> (-5,5 % Einkommensteuer)!
+              <h3>Partnerschaft, Ehe &amp; Familie</h3>
+              <div class="stat-line"><span>Beziehungsstand</span><strong>${esc(stripEmojis(relObj.label))}</strong></div>
+              <div class="stat-line"><span>Harmonie</span><strong>${life.relationshipHarmony} %</strong></div>
+              <div class="stat-line"><span>Kinder im Haushalt</span><strong>${life.children}</strong></div>
+              <p class="u-text-xs txt-muted u-mt-2 u-mb-2">
+                Ein gemeinsamer Haushalt senkt deine Wohnkosten um 30 %. Nach der Eheschließung greift das <strong>Ehegattensplitting</strong> (-5,5 % Einkommensteuer).
               </p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn-soft" data-action="rel-act" data-type="quality-time">
-                  🌹 Gemeinsame Auszeit (-${isLc && ageYears < 18 ? 25 : life.relationshipStage >= 2 ? 350 : 120} €)
+              <div class="u-row">
+                <button type="button" class="btn-soft u-text-xs" data-action="rel-act" data-type="quality-time">
+                  Gemeinsame Zeit (-${isLc && ageYears < 18 ? 25 : life.relationshipStage >= 2 ? 350 : 120} €)
                 </button>
                 ${
                   nextRel
-                    ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="rel-act" data-type="next-stage">
-                        ${nextRel.emoji} Nächster Schritt: ${esc(nextRel.label.split(' ')[0])}
+                    ? `<button type="button" class="btn-soft u-text-xs" data-action="rel-act" data-type="next-stage">
+                        Nächster Schritt: ${esc(stripEmojis(nextRel.label).split(' ')[0])}
                       </button>`
                     : ''
                 }
-                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="rel-act" data-type="have-child" ${life.relationshipStage < 2 || (isLc && ageYears < 20) ? 'disabled' : ''}>
-                  👶 Familienzuwachs planen ${isLc && ageYears < 20 ? '(ab 20)' : ''}
+                <button type="button" class="btn-soft u-text-xs" data-action="rel-act" data-type="have-child" ${life.relationshipStage < 2 || (isLc && ageYears < 20) ? 'disabled' : ''}>
+                  Familienzuwachs planen ${isLc && ageYears < 20 ? '(ab 20)' : ''}
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Rechte Spalte: Wohnen & Auto -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <h3>🏠 Privates Wohnen (Mieten oder Kaufen)</h3>
-              <div style="display:flex;flex-direction:column;gap:9px;">
+              <h3>Wohnsitz (Miete oder Eigentum)</h3>
+              <div class="u-stack-xs">
                 ${homesToShow.map((h) => {
                   const isCurr = life.homeId === h.id;
                   const ekNeed = h.purchasePrice ? Math.round(h.purchasePrice * 0.2) : 0;
                   const lockedAge = isLc && ageYears < 18 && h.id !== 'parents-home';
                   const rentShown = h.id === 'parents-home' ? (ageYears < 18 ? 0 : 180) : h.monthlyRent;
                   return `
-                    <div style="padding:10px 13px;border-radius:14px;border:2px solid ${isCurr ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isCurr ? '#f8ece3' : 'var(--surface-soft)'};opacity:${lockedAge ? '0.62' : '1'};">
-                      <div style="display:flex;justify-content:space-between;">
-                        <strong>${h.emoji} ${esc(h.name)}</strong>
-                        <span style="font-size:0.75rem;color:var(--text-muted);">bis ${h.maxFamilySize} Pers.</span>
+                    <div class="gw-card gw-card--sunk u-stack-xs ${isCurr ? 'gw-card--selected' : ''}">
+                      <div class="u-between">
+                        <strong class="u-text-sm">${esc(stripEmojis(h.name))}</strong>
+                        <span class="u-text-xs txt-muted">bis ${h.maxFamilySize} Pers.</span>
                       </div>
-                      <div style="font-size:0.76rem;color:var(--text-body);margin:3px 0 7px;">${esc(h.desc)}</div>
-                      <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                        <button type="button" class="btn-soft" data-action="priv-home" data-id="${h.id}" data-buy="false" ${(isCurr && !life.homeOwned) || lockedAge ? 'disabled' : ''}>
-                          ${isCurr && !life.homeOwned ? '📍 Aktuelles Zuhause' : lockedAge ? '🔒 Auszug ab 18' : `Einziehen (${formatEUR(rentShown)}/Mon.)`}
+                      <div class="u-text-xs txt-body">${esc(stripEmojis(h.desc))}</div>
+                      <div class="u-row-tight">
+                        <button type="button" class="btn-soft u-text-xs" data-action="priv-home" data-id="${h.id}" data-buy="false" ${(isCurr && !life.homeOwned) || lockedAge ? 'disabled' : ''}>
+                          ${isCurr && !life.homeOwned ? 'Aktueller Wohnsitz' : lockedAge ? 'Auszug ab 18 J.' : `Mieten (${formatEUR(rentShown)}/Mon.)`}
                         </button>
                         ${
                           h.purchasePrice
-                            ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="priv-home" data-id="${h.id}" data-buy="true" ${(isCurr && life.homeOwned) || life.savings < ekNeed || lockedAge ? 'disabled' : ''}>
-                                ${isCurr && life.homeOwned ? '🔑 Dein Eigenheim' : `Kaufen (ab ${formatCompactEUR(ekNeed)} Privat-EK)`}
+                            ? `<button type="button" class="btn-soft u-text-xs" data-action="priv-home" data-id="${h.id}" data-buy="true" ${(isCurr && life.homeOwned) || life.savings < ekNeed || lockedAge ? 'disabled' : ''}>
+                                ${isCurr && life.homeOwned ? 'Im Eigentum' : `Erwerben (ab ${formatCompactEUR(ekNeed)} EK)`}
                               </button>`
                             : ''
                         }
@@ -2039,18 +2184,18 @@ function renderPrivateLifeView(g, m) {
             </div>
 
             <div class="white-panel">
-              <h3>🚗 Auto &amp; Mobilität (inkl. ${lex('dienstwagen', '0,25-%-E-Dienstwagen')})</h3>
-              <div style="display:flex;flex-direction:column;gap:8px;">
+              <h3>Mobilität (inkl. ${lex('dienstwagen', '0,25-%-E-Dienstwagen')})</h3>
+              <div class="u-stack-xs">
                 ${PRIVATE_CARS.map((c) => {
                   const isCurr = life.carId === c.id;
                   const lockedCar = isLc && c.id !== 'bike' && (ageYears < 18 || !lc.hasDriversLicense);
                   return `
-                    <button type="button" class="mode-choice ${isCurr ? 'active-casual' : ''}" data-action="priv-car" data-id="${c.id}" ${lockedCar ? 'disabled' : ''}>
-                      <div style="display:flex;justify-content:space-between;">
-                        <strong>${c.emoji} ${esc(c.name)} ${lockedCar ? '🔒' : ''}</strong>
-                        <span style="font-weight:800;color:var(--coral);">-${isLc && ageYears < 18 && c.id === 'bike' ? 0 : c.monthlyCost} € privat/Mon.</span>
+                    <button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs ${isCurr ? 'gw-card--selected' : ''}" data-action="priv-car" data-id="${c.id}" ${lockedCar ? 'disabled' : ''}>
+                      <div class="u-between u-w-full">
+                        <strong class="u-text-sm">${esc(stripEmojis(c.name))}</strong>
+                        <span class="u-fw-800 txt-bad num">-${isLc && ageYears < 18 && c.id === 'bike' ? 0 : c.monthlyCost} € privat/Mon.</span>
                       </div>
-                      <div style="font-size:0.75rem;color:var(--text-body);margin-top:2px;">${lockedCar ? 'Benötigt 18. Geburtstag & Führerschein (in Lebens-Zentrale ab 17)!' : esc(c.desc)}</div>
+                      <div class="u-text-xs txt-body">${lockedCar ? 'Voraussetzung: 18 Jahre und Führerschein.' : esc(stripEmojis(c.desc))}</div>
                     </button>
                   `;
                 }).join('')}
@@ -2067,26 +2212,28 @@ function renderPrivateLifeView(g, m) {
 function renderPrivateHomeExtras(g) {
   const d = ensurePrivateDeep(g);
   const bud = computeHouseholdBudget(g);
-  return `<div class="room-columns" style="margin-bottom:14px;">
+  return `<div class="room-columns u-mb-3">
     <div class="white-panel">
-      <h3 style="margin-top:0;">🧾 Private Haushaltskasse &amp; Lebensstil</h3>
-      <div style="font-size:0.82rem;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span>Einnahmen (Partner/Kindergeld/PV): <strong style="color:#2e7d57;">+${formatEUR(bud.income)}/M.</strong></span>
-        <span>Ausgaben (Lebensstil/Kinder/Tiere/ETF): <strong style="color:#b23a2a;">-${formatEUR(bud.expenses)}/M.</strong></span>
+      <h3 class="u-mt-0">Haushaltsbudget &amp; Lebensstandard</h3>
+      <div class="u-row u-text-xs u-mb-2">
+        <span>Zuflüsse (Partner/Kindergeld/PV): <strong class="txt-good num">+${formatEUR(bud.income)}/M.</strong></span>
+        <span>Ausgaben (Alltag/Kinder/Tiere/Sparplan): <strong class="txt-bad num">-${formatEUR(bud.expenses)}/M.</strong></span>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-        ${LIFESTYLES.map((ls) => `<button type="button" class="btn-soft" style="text-align:left;${d.lifestyle === ls.id ? 'border-color:#b4532f;background:#f6e1d5;color:#3a2a21;' : ''}" data-action="priv-deep" data-op="set-lifestyle" data-arg="${ls.id}">
-          <strong>${ls.icon} ${esc(ls.name)} (${ls.cost} €/M.)</strong><div style="font-size:0.72rem;opacity:0.8;">${esc(ls.desc)}</div>
+      <div class="u-grid-2">
+        ${LIFESTYLES.map((ls) => `<button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs ${d.lifestyle === ls.id ? 'gw-card--selected' : ''}" data-action="priv-deep" data-op="set-lifestyle" data-arg="${ls.id}">
+          <strong class="u-text-xs">${esc(stripEmojis(ls.name))} (${ls.cost} €/M.)</strong>
+          <span class="u-text-xs txt-muted">${esc(stripEmojis(ls.desc))}</span>
         </button>`).join('')}
       </div>
     </div>
     <div class="white-panel">
-      <h3 style="margin-top:0;">🛠️ Zuhause-Upgrades (${d.homeUpgrades.length}/${HOME_UPGRADES.length})</h3>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+      <h3 class="u-mt-0">Wohnungs-Ausstattung (${d.homeUpgrades.length}/${HOME_UPGRADES.length})</h3>
+      <div class="u-grid-2">
         ${HOME_UPGRADES.map((u) => {
           const has = d.homeUpgrades.includes(u.id);
-          return `<button type="button" class="btn-soft" style="text-align:left;${has ? 'border-color:#3f9a6e;background:#e6f0e8;color:#24654a;' : ''}" data-action="priv-deep" data-op="buy-home-upgrade" data-arg="${u.id}" ${has ? 'disabled' : ''}>
-            <strong>${u.icon} ${esc(u.name)} ${has ? '✅' : `(-${formatCompactEUR(u.cost)})`}</strong><div style="font-size:0.72rem;opacity:0.85;">${esc(u.desc)}</div>
+          return `<button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs ${has ? 'gw-card--selected' : ''}" data-action="priv-deep" data-op="buy-home-upgrade" data-arg="${u.id}" ${has ? 'disabled' : ''}>
+            <strong class="u-text-xs">${esc(stripEmojis(u.name))} ${has ? '(Vorhanden)' : `(-${formatCompactEUR(u.cost)})`}</strong>
+            <span class="u-text-xs txt-muted">${esc(stripEmojis(u.desc))}</span>
           </button>`;
         }).join('')}
       </div>
@@ -2101,49 +2248,49 @@ function renderPrivateDeepSubTab(g, tab) {
   if (tab === 'family') {
     return `<div class="room-columns">
       <div class="white-panel">
-        <h3 style="margin-top:0;">❤️ Partnerschaft &amp; Work-Life</h3>
+        <h3 class="u-mt-0">Partnerschaft &amp; Zusammenleben</h3>
         ${d.partner
-          ? `<div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);margin-bottom:10px;">
-              <strong>${esc(d.partner.name)}</strong> · ${esc(d.partner.job)} (${esc(d.partner.trait)})
-              <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">Haushalts-Beitrag ab Zusammenleben: <strong>+${formatEUR(d.partner.income)}/Mon.</strong></div>
-              <div style="display:flex;gap:12px;font-size:0.82rem;margin-top:6px;">
-                <span>💞 Nähe: <strong>${Math.round(d.partner.closeness)}%</strong></span>
-                <span>🤝 Vertrauen: <strong>${Math.round(d.partner.trust)}%</strong></span>
-                <span>📑 <strong>${d.prenup ? 'Ehevertrag' : 'Zugewinn'}</strong></span>
+          ? `<div class="gw-card gw-card--sunk u-mb-2 u-stack-xs">
+              <div><strong>${esc(d.partner.name)}</strong> · ${esc(d.partner.job)} (${esc(d.partner.trait)})</div>
+              <div class="u-text-xs txt-muted">Haushaltsbeitrag ab gemeinsamem Wohnsitz: <strong>+${formatEUR(d.partner.income)}/Mon.</strong></div>
+              <div class="u-row u-text-xs">
+                <span>Verbundenheit: <strong>${Math.round(d.partner.closeness)} %</strong></span>
+                <span>Vertrauen: <strong>${Math.round(d.partner.trust)} %</strong></span>
+                <span>Güterstand: <strong>${d.prenup ? 'Ehevertrag' : 'Zugewinngemeinschaft'}</strong></span>
               </div>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-primary" data-action="priv-deep" data-op="quality-time" ${d.lastQualityMonth === g.month ? 'disabled' : ''}>❤️ Date-Night (0 €)</button>
-              <button type="button" class="btn-soft" data-action="family-act" data-op="talk-partner">💬 Gespräch (+8 Nähe)</button>
-              <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="family-act" data-op="edu-partner">🎓 Weiterbildung Partner:in (-1.500 € · +600 €/M.)</button>
-              <button type="button" class="btn-soft" data-action="priv-deep" data-op="toggle-prenup">📑 ${d.prenup ? 'Auf Zugewinn' : 'Ehevertrag'}</button>
+            <div class="u-row-tight">
+              <button type="button" class="btn btn--primary u-text-xs" data-action="priv-deep" data-op="quality-time" ${d.lastQualityMonth === g.month ? 'disabled' : ''}>Gemeinsamer Abend (0 €)</button>
+              <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="talk-partner">Gespräch führen (+8 Verbundenheit)</button>
+              <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="edu-partner">Weiterbildung Partner (-1.500 € · +600 €/M.)</button>
+              <button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="toggle-prenup">${d.prenup ? 'Zugewinngemeinschaft wählen' : 'Ehevertrag aufsetzen'}</button>
             </div>`
-          : `<p style="font-size:0.84rem;color:var(--text-muted);">Starte im Tab „Zuhause &amp; Haushalt“ eine Beziehung, dann zieht dein:e Partner:in mit eigenem Beruf und Persönlichkeit ein!</p>`}
+          : `<p class="u-text-sm txt-muted">Beginne im Reiter „Haushalt“ eine Beziehung, um gemeinsam zu wirtschaften.</p>`}
 
-        <h3 style="margin:16px 0 8px;">👶 Kinder-Erziehung (prägt deine Generation 2!)</h3>
-        <div style="font-size:0.8rem;margin-bottom:8px;">Anlagen deiner Kinder: 🧠 Kopf <strong>${d.childStats.head}</strong> · 💛 Herz <strong>${d.childStats.heart}</strong> · 🚀 Macher <strong>${d.childStats.maker}</strong></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-          ${PARENTING_STYLES.map((ps) => `<button type="button" class="btn-soft" style="${d.parentingStyle === ps.id ? 'border-color:#b4532f;background:#f6e1d5;color:#3a2a21;' : ''}" data-action="priv-deep" data-op="set-parenting" data-arg="${ps.id}" title="${esc(ps.bonus)}">${ps.icon} ${esc(ps.name)}</button>`).join('')}
+        <h3 class="u-mt-4 u-mb-2">Kinderförderung (prägt die Folgegeneration)</h3>
+        <div class="u-text-xs u-mb-2">Anlagen: Wissen <strong>${d.childStats.head}</strong> · Soziales <strong>${d.childStats.heart}</strong> · Tatkraft <strong>${d.childStats.maker}</strong></div>
+        <div class="u-row-tight u-mb-2">
+          ${PARENTING_STYLES.map((ps) => `<button type="button" class="btn-soft u-text-xs ${d.parentingStyle === ps.id ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-parenting" data-arg="${ps.id}" title="${esc(stripEmojis(ps.bonus))}">${esc(stripEmojis(ps.name))}</button>`).join('')}
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="sport_club" ${life.children < 1 ? 'disabled' : ''}>⚽ Sportverein (-120 €)</button>
-          <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="music_school" ${life.children < 1 ? 'disabled' : ''}>🎹 Musikschule (-180 €)</button>
-          <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="coding_camp" ${life.children < 1 ? 'disabled' : ''}>💻 Coding-Camp (-280 €)</button>
-          <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="exchange_year" ${life.children < 1 ? 'disabled' : ''}>🌍 Auslandsjahr (-1.200 €)</button>
-          <button type="button" class="btn-soft" data-action="family-act" data-op="play-child" ${life.children < 1 ? 'disabled' : ''}>🧸 Spielen &amp; Vorlesen (0 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="family-act" data-op="edu-child" ${life.children < 1 ? 'disabled' : ''}>🎓 Kinder-Weiterbildung (-800 €)</button>
+        <div class="u-row-tight">
+          <button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="foster-child" data-arg="sport_club" ${life.children < 1 ? 'disabled' : ''}>Sportverein (-120 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="foster-child" data-arg="music_school" ${life.children < 1 ? 'disabled' : ''}>Musikschule (-180 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="foster-child" data-arg="coding_camp" ${life.children < 1 ? 'disabled' : ''}>Technik-Kurs (-280 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="foster-child" data-arg="exchange_year" ${life.children < 1 ? 'disabled' : ''}>Schüleraustausch (-1.200 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="play-child" ${life.children < 1 ? 'disabled' : ''}>Zeit widmen (0 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="edu-child" ${life.children < 1 ? 'disabled' : ''}>Bildungspaket (-800 €)</button>
         </div>
         ${(() => {
           const roster = ensureChildrenRoster(g);
           if (!roster.length) return '';
-          return `<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
-            <div style="font-size:0.78rem;font-weight:800;">👧👦 Deine Kinder (ab 14 Jahren kannst du als Kind weiterspielen — Erbe erst nach Tod beider Eltern!):</div>
+          return `<div class="u-mt-3 u-stack-xs">
+            <div class="u-text-xs u-fw-800">Nachfolge durch eigene Kinder (Übergabe ab 14 Jahren möglich):</div>
             ${roster.map((ch) => {
               const yrs = Math.floor((ch.ageMonths || 0) / 12);
               const canPlay = yrs >= 14;
-              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border-light);font-size:0.78rem;">
-                <div><strong>${esc(ch.name)}</strong> · ${yrs} Jahre alt</div>
-                <button type="button" class="btn-soft" style="${canPlay ? 'border-color:#2e7d57;background:#e6f0e8;color:#24654a;font-weight:800;' : ''}" data-action="play-as-child" data-child="${esc(ch.id)}" ${canPlay ? '' : 'disabled'}>${canPlay ? `🔄 Als ${esc(ch.name)} weiterspielen` : `Ab 14 J. (${14 - yrs} J.)`}</button>
+              return `<div class="gw-card gw-card--sunk u-between u-text-xs">
+                <div><strong>${esc(ch.name)}</strong> · ${yrs} Jahre</div>
+                <button type="button" class="btn-soft u-text-xs ${canPlay ? 'is-selected' : ''}" data-action="play-as-child" data-child="${esc(ch.id)}" ${canPlay ? '' : 'disabled'}>${canPlay ? `Als ${esc(ch.name)} weiterspielen` : `Ab 14 J. (noch ${14 - yrs} J.)`}</button>
               </div>`;
             }).join('')}
           </div>`;
@@ -2154,48 +2301,52 @@ function renderPrivateDeepSubTab(g, tab) {
           if (!pl) return '';
           const p1 = pl.parent1;
           const p2 = pl.parent2;
-          return `<div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:#fefce8;border:1.5px solid #facc15;color:#713f12;">
-            <div style="font-weight:800;font-size:0.84rem;margin-bottom:4px;">🏛️ Eltern-Status &amp; Gebundenes Familienerbe</div>
-            <div style="font-size:0.76rem;line-height:1.45;">
-              <div>• ${esc(p1.name)}: <strong>${p1.alive ? `Lebend (${p1.ageYears} J. · Gesundh. ${p1.health}%)` : '🕯️ Verstorben'}</strong></div>
-              ${p2 ? `<div>• ${esc(p2.name)}: <strong>${p2.alive ? `Lebend (${p2.ageYears} J. · Gesundh. ${p2.health}%)` : '🕯️ Verstorben'}</strong></div>` : ''}
-              <div style="margin-top:4px;">${pl.estateTransferred
-                ? `<strong style="color:#24654a;">✅ Erbe vollständig übertragen (+${formatCompactEUR(pl.transferredNet || 0)} netto)!</strong>`
-                : `Gebundenes Vermögen: <strong>${formatCompactEUR(pl.estateGross || 0)}</strong> — geht erst nach dem Tod <strong>beider</strong> Eltern über!`}</div>
+          return `<div class="gw-callout gw-callout--warn u-mt-3 u-stack-xs">
+            <strong class="u-text-sm">Elternhaus &amp; gebundenes Familienerbe</strong>
+            <div class="u-text-xs">
+              <div>${esc(p1.name)}: <strong>${p1.alive ? `Lebend (${p1.ageYears} J. · Gesundheit ${p1.health} %)` : 'Verstorben'}</strong></div>
+              ${p2 ? `<div>${esc(p2.name)}: <strong>${p2.alive ? `Lebend (${p2.ageYears} J. · Gesundheit ${p2.health} %)` : 'Verstorben'}</strong></div>` : ''}
+              <div class="u-mt-1">${pl.estateTransferred
+                ? `<strong class="txt-good">Nachlass übertragen (+${formatCompactEUR(pl.transferredNet || 0)} netto).</strong>`
+                : `Gebundenes Vermögen: <strong>${formatCompactEUR(pl.estateGross || 0)}</strong> (Übergang nach dem Ableben beider Elternteile).`}</div>
             </div>
-            ${!pl.estateTransferred && (p1.alive || p2?.alive) ? `<button type="button" class="btn-soft" style="margin-top:7px;font-size:0.75rem;" data-action="request-parent-allowance">💶 Eltern um Starthilfe bitten (1×/Jahr)</button>` : ''}
+            ${!pl.estateTransferred && (p1.alive || p2?.alive) ? `<div><button type="button" class="btn-soft u-text-xs" data-action="request-parent-allowance">Eltern um Unterstützung bitten (1× jährlich)</button></div>` : ''}
           </div>`;
         })()}
 
-        <h3 style="margin:16px 0 8px;">✈️ Familienurlaub, eigene Weiterbildung &amp; Vorherige Generation</h3>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="family-act" data-op="family-vacation">✈️ Familienurlaub (-1.400 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#9c4626;color:#9c4626;" data-action="family-act" data-op="edu-self">🎓 Eigene Weiterbildung (-1.200 € · +4 Wissen)</button>
+        <h3 class="u-mt-4 u-mb-2">Familienreisen, Fortbildung &amp; ältere Generation</h3>
+        <div class="u-row-tight u-mb-2">
+          <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="family-vacation">Familienreise (-1.400 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="edu-self">Eigene Fortbildung (-1.200 € · +4 Wissen)</button>
         </div>
         ${(() => {
           const prevGen = ui.dynasty?.familyTree?.length ? ui.dynasty.familyTree[ui.dynasty.familyTree.length - 1] : null;
-          const prevLabel = prevGen ? `${prevGen.founderName} (Gen. ${prevGen.generation})` : 'Deine Eltern';
+          const prevLabel = prevGen ? `${prevGen.founderName} (Gen. ${prevGen.generation})` : 'Elterngeneration';
           const ge = ensureGlobalEmpire(g);
-          return `<div style="padding:9px 11px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;">👵👴 Vorherige Generation: ${esc(prevLabel)}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-soft" data-action="family-act" data-op="visit-prev-gen">🏡 Besuchen (0 €)</button>
-              <button type="button" class="btn-soft" data-action="family-act" data-op="advice-prev-gen">🧠 Rat einholen (+2 Wissen)</button>
-              <button type="button" class="btn-soft" data-action="family-act" data-op="trip-prev-gen">✈️ Generationen-Urlaub (-900 €)</button>
+          return `<div class="gw-card gw-card--sunk u-stack-xs">
+            <strong class="u-text-xs">Vorherige Generation: ${esc(prevLabel)}</strong>
+            <div class="u-row-tight">
+              <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="visit-prev-gen">Besuchen (0 €)</button>
+              <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="advice-prev-gen">Rat einholen (+2 Wissen)</button>
+              <button type="button" class="btn-soft u-text-xs" data-action="family-act" data-op="trip-prev-gen">Gemeinsame Reise (-900 €)</button>
             </div>
-            ${ge.familyLog.length ? `<div style="margin-top:8px;font-size:0.74rem;color:var(--text-muted);">${ge.familyLog.slice(0, 3).map((l) => `<div>• Mon. ${l.month}: ${esc(l.text)}</div>`).join('')}</div>` : ''}
+            ${ge.familyLog.length ? `<div class="u-text-xs txt-muted">${ge.familyLog.slice(0, 3).map((l) => `<div>Mon. ${l.month}: ${esc(stripEmojis(l.text))}</div>`).join('')}</div>` : ''}
           </div>`;
         })()}
       </div>
 
       <div class="white-panel">
-        <h3 style="margin-top:0;">🐾 Haustiere (${d.pets.length}/${PETS.length})</h3>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <h3 class="u-mt-0">Haustiere (${d.pets.length}/${PETS.length})</h3>
+        <div class="u-stack-xs">
           ${PETS.map((pet) => {
             const has = d.pets.includes(pet.id);
-            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};">
-              <div><strong>${pet.icon} ${esc(pet.name)}</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${pet.monthlyCost} €/M. · ${pet.stress} Stress)</span><div style="font-size:0.75rem;color:var(--text-muted);">${esc(pet.desc)}</div></div>
-              ${has ? '<span class="perk-owned-badge">✅ Bei dir</span>' : `<button type="button" class="btn-soft" data-action="priv-deep" data-op="adopt-pet" data-arg="${pet.id}">Adoptieren (-${formatEUR(pet.buyCost)})</button>`}
+            return `<div class="gw-card gw-card--sunk u-between ${has ? 'gw-card--selected' : ''}">
+              <div>
+                <strong class="u-text-sm">${esc(stripEmojis(pet.name))}</strong>
+                <span class="u-text-xs txt-muted">(${pet.monthlyCost} €/M. · ${pet.stress} Belastung)</span>
+                <div class="u-text-xs txt-muted">${esc(stripEmojis(pet.desc))}</div>
+              </div>
+              ${has ? '<span class="perk-owned-badge">Im Haushalt</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="adopt-pet" data-arg="${pet.id}">Aufnehmen (-${formatEUR(pet.buyCost)})</button>`}
             </div>`;
           }).join('')}
         </div>
@@ -2206,44 +2357,46 @@ function renderPrivateDeepSubTab(g, tab) {
   if (tab === 'lifestyle') {
     return `<div class="room-columns">
       <div class="white-panel">
-        <h3 style="margin-top:0;">💪 Dauerhafte Routinen &amp; Stress-Schutz</h3>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px;">
+        <h3 class="u-mt-0">Feste Gewohnheiten &amp; Erholung</h3>
+        <div class="u-grid-2 u-mb-3">
           ${ROUTINES.map((r) => {
             const on = d.routines.includes(r.id);
-            return `<button type="button" class="btn-soft" style="text-align:left;${on ? 'border-color:#3f9a6e;background:#e6f0e8;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-routine" data-arg="${r.id}">
-              <strong>${r.icon} ${esc(r.name)} ${on ? '✅' : ''}</strong><div style="font-size:0.72rem;opacity:0.85;">${r.cost ? `-${r.cost} €/M.` : 'Gratis'} · ${r.stress} Stress · +${r.health} Gesund.</div>
+            return `<button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs ${on ? 'gw-card--selected' : ''}" data-action="priv-deep" data-op="toggle-routine" data-arg="${r.id}">
+              <strong class="u-text-xs">${esc(stripEmojis(r.name))}${on ? ' (Aktiv)' : ''}</strong>
+              <span class="u-text-xs txt-muted">${r.cost ? `-${r.cost} €/M.` : 'Kostenfrei'} · ${r.stress} Belastung · +${r.health} Gesundheit</span>
             </button>`;
           }).join('')}
         </div>
 
-        <h3 style="margin:8px 0;">🎸 Hobbys leveln (Stufe 3+ bringt Dauer-Boni!)</h3>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+        <h3 class="u-mb-2">Ausgleich &amp; Hobbys (ab Stufe 3 mit Dauerbonus)</h3>
+        <div class="u-grid-2">
           ${HOBBIES.map((h) => {
             const lv = d.hobbies[h.id] || 0;
-            return `<button type="button" class="btn-soft" style="text-align:left;" data-action="priv-deep" data-op="practice-hobby" data-arg="${h.id}" ${lv >= 10 ? 'disabled' : ''}>
-              <strong>${h.icon} ${esc(h.name)} (Lv.${lv}/10)</strong><div style="font-size:0.71rem;opacity:0.82;">-${h.cost} € · ${esc(h.bonusText)}</div>
+            return `<button type="button" class="gw-card gw-card--sunk gw-card--interactive u-stack-xs" data-action="priv-deep" data-op="practice-hobby" data-arg="${h.id}" ${lv >= 10 ? 'disabled' : ''}>
+              <strong class="u-text-xs">${esc(stripEmojis(h.name))} (Stufe ${lv}/10)</strong>
+              <span class="u-text-xs txt-muted">-${h.cost} € · ${esc(stripEmojis(h.bonusText))}</span>
             </button>`;
           }).join('')}
         </div>
       </div>
 
       <div class="white-panel">
-        <h3 style="margin-top:0;">✈️ Urlaube &amp; Auszeiten</h3>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;">
-          ${VACATIONS.map((v) => `<button type="button" class="btn-soft" style="display:flex;justify-content:space-between;align-items:center;" data-action="priv-deep" data-op="take-vacation" data-arg="${v.id}">
-            <span><strong>${v.icon} ${esc(v.name)}</strong> ${d.vacationsTaken.includes(v.id) ? '✅' : ''} <small>(${v.stress} Stress · +${v.happy} Glück)</small></span>
-            <strong>-${formatEUR(v.cost)}</strong>
+        <h3 class="u-mt-0">Reisen &amp; Auszeiten</h3>
+        <div class="u-stack-xs u-mb-3">
+          ${VACATIONS.map((v) => `<button type="button" class="gw-card gw-card--sunk gw-card--interactive u-between" data-action="priv-deep" data-op="take-vacation" data-arg="${v.id}">
+            <span class="u-text-xs"><strong>${esc(stripEmojis(v.name))}</strong>${d.vacationsTaken.includes(v.id) ? ' (Bereits bereist)' : ''} · <span class="txt-muted">${v.stress} Belastung, +${v.happy} Zufriedenheit</span></span>
+            <strong class="u-text-xs num">-${formatEUR(v.cost)}</strong>
           </button>`).join('')}
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;">
-          <h3 style="margin:0;">✨ Persönliche Bucket-List (${d.bucketDone.length}/${BUCKET_LIST.length})</h3>
-          ${!d.hasLicense ? `<button type="button" class="btn-soft" style="font-size:0.74rem;" data-action="priv-deep" data-op="get-license">🚗 Führerschein (-1.800 €)</button>` : ''}
+        <div class="u-between u-mb-2">
+          <h3 class="u-m-0">Lebensziele (${d.bucketDone.length}/${BUCKET_LIST.length})</h3>
+          ${!d.hasLicense ? `<button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="get-license">Führerschein (-1.800 €)</button>` : ''}
         </div>
-        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;">
+        <div class="u-grid-2">
           ${BUCKET_LIST.map((bl) => {
             const done = d.bucketDone.includes(bl.id);
-            return `<div style="padding:6px 8px;border-radius:9px;font-size:0.76rem;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${done ? '#9cc9ae' : 'var(--border-light)'};">${done ? '✅' : bl.icon} ${esc(bl.name)}</div>`;
+            return `<div class="gw-card gw-card--sunk u-text-xs ${done ? 'gw-card--selected' : ''}">${done ? `${icon('check', 13)} ` : ''}${esc(stripEmojis(bl.name))}</div>`;
           }).join('')}
         </div>
       </div>
@@ -2261,29 +2414,29 @@ function renderPrivateDeepSubTab(g, tab) {
       const blTimeline = Array.isArray(bl.timeline) ? bl.timeline : [];
       return `<div class="room-columns">
       <div class="white-panel">
-        <h3 style="margin-top:0;">🎭 Charakter-Werte, Arzt, Promi &amp; Gericht</h3>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px;text-align:center;">
-          <div style="padding:7px;border-radius:10px;background:var(--surface-soft);">❤️ Gesund.<br/><strong>${healthVal}%</strong></div>
-          <div style="padding:7px;border-radius:10px;background:var(--surface-soft);">😊 Glück<br/><strong>${Math.round(life?.happiness || 70)}%</strong></div>
-          <div style="padding:7px;border-radius:10px;background:var(--surface-soft);">🧠 Wissen<br/><strong>${g.knowledge || 0}</strong></div>
-          <div style="padding:7px;border-radius:10px;background:var(--surface-soft);">✨ Ruf<br/><strong>${Math.round(g.hype || 0)}</strong></div>
+        <h3 class="u-mt-0">Persönliche Verfassung, Öffentlichkeit &amp; Recht</h3>
+        <div class="report-kpi-grid u-mt-0 u-mb-3">
+          <div class="report-kpi-box"><div class="u-text-xs txt-muted">Gesundheit</div><strong>${healthVal} %</strong></div>
+          <div class="report-kpi-box"><div class="u-text-xs txt-muted">Zufriedenheit</div><strong>${Math.round(life?.happiness || 70)} %</strong></div>
+          <div class="report-kpi-box"><div class="u-text-xs txt-muted">Wissen</div><strong>${g.knowledge || 0}</strong></div>
+          <div class="report-kpi-box"><div class="u-text-xs txt-muted">Ruf</div><strong>${Math.round(g.hype || 0)}</strong></div>
         </div>
 
-        ${bl.pendingLawsuit ? `<div style="padding:10px 12px;border-radius:12px;background:#f7e3de;border:1.5px solid #b23a2a;color:#8e2d20;margin-bottom:10px;">
-          <strong>⚖️ Offener Gerichtsprozess: ${esc(bl.pendingLawsuit.title)}</strong> (Strafe: ${formatEUR(bl.pendingLawsuit.penalty || 18000)})
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-            <button type="button" class="btn-soft" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="settle">🤝 Vergleich (-${formatCompactEUR(Math.round((bl.pendingLawsuit.penalty || 18000) * 0.4))})</button>
-            <button type="button" class="btn-soft" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="public">⚖️ Pflichtanwalt (-1,2k €)</button>
-            <button type="button" class="btn-primary" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="star-lawyer">🏛️ Star-Kanzlei (-6k € · 84 % Sieg!)</button>
+        ${bl.pendingLawsuit ? `<div class="gw-callout gw-callout--bad u-mb-3 u-stack-xs">
+          <strong>Laufendes Gerichtsverfahren: ${esc(stripEmojis(bl.pendingLawsuit.title))}</strong> (Streitwert: ${formatEUR(bl.pendingLawsuit.penalty || 18000)})
+          <div class="u-row-tight">
+            <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="settle">Vergleich schließen (-${formatCompactEUR(Math.round((bl.pendingLawsuit.penalty || 18000) * 0.4))})</button>
+            <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="public">Pflichtverteidigung (-1,2k €)</button>
+            <button type="button" class="btn btn--primary u-text-xs" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="star-lawyer">Fachkanzlei beauftragen (-6k € · 84 % Erfolgsquote)</button>
           </div>
         </div>` : ''}
 
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn-soft" data-action="bitlife-act" data-op="doctor-check">🩺 Arzt-Checkup (-140 €)</button>
-          <button type="button" class="btn-soft" data-action="bitlife-act" data-op="doctor-reha">🏥 Reha-Kur (-950 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="bitlife-act" data-op="fame-book">📖 Buch schreiben (+650 €/M.)</button>
-          <button type="button" class="btn-soft" style="border-color:#9c4626;color:#9c4626;" data-action="bitlife-act" data-op="fame-tv">📺 TV-Talkshow (+1.800 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="bitlife-act" data-op="gray-deal">🕶️ Grauzonen-Deal (+14k € · Risiko!)</button>
+        <div class="u-row-tight u-mb-3">
+          <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="doctor-check">Vorsorge (-140 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="doctor-reha">Kuraufenthalt (-950 €)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="fame-book">Fachbuch veröffentlichen (+650 €/M.)</button>
+          <button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="fame-tv">Gesprächsrunde im Fernsehen (+1.800 €)</button>
+          <button type="button" class="btn-soft u-text-xs txt-bad" data-action="bitlife-act" data-op="gray-deal">Grauzonen-Geschäft (+14k € · hohes Risiko)</button>
         </div>
 
         ${(() => {
@@ -2295,54 +2448,54 @@ function renderPrivateDeepSubTab(g, tab) {
           const previewExitTax = ui.emigrateCompanyMode === 'move' ? calculateExitTax(g, m?.valuation || 0) : 0;
           const plan = em.pendingPlan;
           const planVotes = Array.isArray(plan?.votes) ? plan.votes : [];
-          return `<div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);margin-bottom:12px;">
-            <h3 style="margin:0 0 6px;">🌍 Auswandern, Steuern &amp; Familienrat</h3>
-            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">
-              Wohnsitz: <strong>${resC.emoji} ${esc(resC.name)}</strong> · Firmensitz (Steuer): <strong>${taxC.emoji} ${esc(taxC.name)}</strong> (${Math.round((m?.effectiveTaxRate || 0.3) * 100)} % eff.)
-              ${em.exitTaxDebt > 0 ? ` · <span style="color:#8e2d20;font-weight:700;">Wegzugssteuer-Rest: ${formatCompactEUR(em.exitTaxDebt)} (${formatCompactEUR(em.exitTaxMonthly || 0)}/M.)</span>` : ''}
+          return `<div class="gw-card gw-card--sunk u-stack-sm u-mb-3">
+            <h3 class="u-m-0">Wohnsitzverlagerung, Wegzugssteuer &amp; Familienrat</h3>
+            <div class="u-text-xs txt-muted">
+              Wohnsitz: <strong>${esc(stripEmojis(resC.name))}</strong> · Unternehmenssitz: <strong>${esc(stripEmojis(taxC.name))}</strong> (${Math.round((m?.effectiveTaxRate || 0.3) * 100)} % eff.)
+              ${em.exitTaxDebt > 0 ? ` · <span class="txt-bad u-fw-700">Offene Wegzugssteuer: ${formatCompactEUR(em.exitTaxDebt)} (${formatCompactEUR(em.exitTaxMonthly || 0)}/M.)</span>` : ''}
             </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
-              ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 7px;font-size:0.72rem;${c.id === bl.residenceCountry ? 'background:#2e7d57;color:#fff;' : c.id === targetId ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="emigrate-select-country" data-country="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
+            <div class="u-row-tight">
+              ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft u-text-xs ${c.id === bl.residenceCountry || c.id === targetId ? 'is-selected' : ''}" data-action="emigrate-select-country" data-country="${c.id}">${esc(stripEmojis(c.name))}</button>`).join('')}
             </div>
-            <div style="padding:8px 10px;border-radius:10px;background:var(--surface-card);border:1px solid var(--border-light);font-size:0.76rem;margin-bottom:8px;">
-              <div style="font-weight:800;margin-bottom:4px;">${tC.emoji} ${esc(tC.name)} · Firmensteuer ~${Math.round((tProf.corpTaxRate || 0.25) * 100)} % · Lebenshaltung ${Math.round((tProf.costOfLivingMult || 1) * 100)} %</div>
-              <div style="color:#24654a;">✅ Vorteile: ${(tProf.pros || []).map((p) => esc(p)).join(' · ')}</div>
-              <div style="color:#8e2d20;margin-top:2px;">⚠️ Nachteile: ${(tProf.cons || []).map((p) => esc(p)).join(' · ')}</div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
-                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'move' ? 'background:#b4532f;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="move">🏢 Firma mitnehmen (${previewExitTax > 0 ? `12 % Wegzugssteuer: ${formatCompactEUR(previewExitTax)}` : '0 € Wegzugssteuer'})</button>
-                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'stay_de' ? 'background:#b4532f;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="stay_de">🇩🇪 Firma in DE belassen (0 € Wegzugssteuer)</button>
+            <div class="gw-card u-stack-xs u-text-xs">
+              <strong>${esc(stripEmojis(tC.name))} · Unternehmenssteuer ca. ${Math.round((tProf.corpTaxRate || 0.25) * 100)} % · Lebenshaltung ${Math.round((tProf.costOfLivingMult || 1) * 100)} %</strong>
+              <div class="txt-good">Vorteile: ${(tProf.pros || []).map((p) => esc(stripEmojis(p))).join(' · ')}</div>
+              <div class="txt-bad">Nachteile: ${(tProf.cons || []).map((p) => esc(stripEmojis(p))).join(' · ')}</div>
+              <div class="u-row-tight u-mt-1">
+                <button type="button" class="btn-soft u-text-xs ${ui.emigrateCompanyMode === 'move' ? 'is-selected' : ''}" data-action="emigrate-company-mode" data-mode="move">Sitz mitverlagern (${previewExitTax > 0 ? `Wegzugssteuer: ${formatCompactEUR(previewExitTax)}` : '0 € Wegzugssteuer'})</button>
+                <button type="button" class="btn-soft u-text-xs ${ui.emigrateCompanyMode === 'stay_de' ? 'is-selected' : ''}" data-action="emigrate-company-mode" data-mode="stay_de">Sitz im Inland belassen (0 € Wegzugssteuer)</button>
               </div>
             </div>
             ${!plan
-              ? `<button type="button" class="btn-primary" style="font-size:0.78rem;" data-action="emigrate-council" data-country="${tC.id}">🗳️ Familienrat befragen &amp; Umzug nach ${esc(tC.name)} planen (-3.500 €)</button>`
-              : `<div style="padding:9px 11px;border-radius:10px;background:${plan.familyApproved ? '#e6f0e8' : '#fffbeb'};border:1.5px solid ${plan.familyApproved ? '#3f9a6e' : '#f59e0b'};font-size:0.76rem;">
-                  <div style="font-weight:800;margin-bottom:5px;">🗳️ Ergebnis Familienrat (${esc((WORLD_COUNTRIES.find((x) => x.id === plan.countryId) || tC).name)}): ${plan.familyApproved ? '✅ Zustimmung!' : '⚠️ Bedenken / Widerspruch!'}</div>
+              ? `<div><button type="button" class="btn btn--primary u-text-xs" data-action="emigrate-council" data-country="${tC.id}">Familienrat einberufen &amp; Umzug nach ${esc(stripEmojis(tC.name))} prüfen (-3.500 €)</button></div>`
+              : `<div class="gw-callout ${plan.familyApproved ? 'gw-callout--good' : 'gw-callout--warn'} u-stack-xs u-text-xs">
+                  <strong>Ergebnis Familienrat (${esc(stripEmojis((WORLD_COUNTRIES.find((x) => x.id === plan.countryId) || tC).name))}): ${plan.familyApproved ? 'Zustimmung' : 'Bedenken'}</strong>
                   ${planVotes.length === 0
-                    ? `<div>Du bist ungebunden — freie Entscheidung!</div>`
-                    : planVotes.map((v) => `<div>${v.yes ? '✅' : '❌'} <strong>${esc(v.who)}:</strong> ${esc(v.reason)}</div>`).join('')}
-                  ${plan.exitTaxAmount > 0 ? `<div style="margin-top:4px;color:#8e2d20;font-weight:700;">🏛️ Deutsche Wegzugsbesteuerung (§ 6 AStG): ${formatCompactEUR(plan.exitTaxAmount)} (Einmalig oder 7-Jahres-Raten)</div>` : ''}
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+                    ? `<div>Keine Einwände im Haushalt, du entscheidest frei.</div>`
+                    : planVotes.map((v) => `<div><strong>${esc(v.who)} (${v.yes ? 'Dafür' : 'Dagegen'}):</strong> ${esc(stripEmojis(v.reason))}</div>`).join('')}
+                  ${plan.exitTaxAmount > 0 ? `<div class="txt-bad u-fw-700">Wegzugsbesteuerung (§ 6 AStG): ${formatCompactEUR(plan.exitTaxAmount)} (Sofortzahlung oder 7-Jahres-Stundung)</div>` : ''}
+                  <div class="u-row-tight u-mt-1">
                     ${!plan.familyApproved ? `
-                      <button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-convince" data-kind="vacation">🏖️ Schnupper-Urlaub (-1.800 €)</button>
-                      <button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-convince" data-kind="lifestyle">🏫 Privatschule &amp; Komfort (-3.200 €)</button>
-                      <button type="button" class="btn-soft" style="font-size:0.72rem;border-color:#b23a2a;color:#8e2d20;" data-action="emigrate-exec" data-pay="installment" data-force="1">⚠️ Gegen Willen umziehen (Trennungsrisiko!)</button>
+                      <button type="button" class="btn-soft u-text-xs" data-action="emigrate-convince" data-kind="vacation">Probereise (-1.800 €)</button>
+                      <button type="button" class="btn-soft u-text-xs" data-action="emigrate-convince" data-kind="lifestyle">Schule &amp; Wohnkomfort sichern (-3.200 €)</button>
+                      <button type="button" class="btn-soft u-text-xs txt-bad" data-action="emigrate-exec" data-pay="installment" data-force="1">Trotz Widerspruch umziehen (Trennungsrisiko)</button>
                     ` : `
-                      <button type="button" class="btn-primary" style="font-size:0.74rem;" data-action="emigrate-exec" data-pay="installment" data-force="0">✈️ Jetzt auswandern${plan.exitTaxAmount > 0 ? ' (7-Jahres-Raten)' : ''}</button>
-                      ${plan.exitTaxAmount > 0 ? `<button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-exec" data-pay="lump" data-force="0">💶 Sofort zahlen (-${formatCompactEUR(plan.exitTaxAmount)})</button>` : ''}
+                      <button type="button" class="btn btn--primary u-text-xs" data-action="emigrate-exec" data-pay="installment" data-force="0">Umzug vollziehen${plan.exitTaxAmount > 0 ? ' (7-Jahres-Raten)' : ''}</button>
+                      ${plan.exitTaxAmount > 0 ? `<button type="button" class="btn-soft u-text-xs" data-action="emigrate-exec" data-pay="lump" data-force="0">Sofort begleichen (-${formatCompactEUR(plan.exitTaxAmount)})</button>` : ''}
                     `}
-                    <button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-cancel">✖ Abbrechen</button>
+                    <button type="button" class="btn-soft u-text-xs" data-action="emigrate-cancel">Verwerfen</button>
                   </div>
                 </div>`}
           </div>`;
         })()}
 
-        <h3 style="margin:10px 0 6px;">🪪 Führerscheine &amp; Lizenzen (${blLicenses.length}/${LICENSES_CATALOG.length})</h3>
-        <div style="display:flex;flex-direction:column;gap:6px;">
+        <h3 class="u-mb-2">Erlaubnisse &amp; Lizenzen (${blLicenses.length}/${LICENSES_CATALOG.length})</h3>
+        <div class="u-stack-xs">
           ${LICENSES_CATALOG.map((lic) => {
             const has = blLicenses.includes(lic.id);
-            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};font-size:0.78rem;">
-              <div><strong>${lic.icon} ${esc(lic.name)}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${esc(lic.desc)}</div></div>
-              ${has ? '<span class="perk-owned-badge">✅ Bestanden</span>' : `<button type="button" class="btn-soft" data-action="bitlife-act" data-op="buy-license" data-arg="${lic.id}">-${formatCompactEUR(lic.cost)}</button>`}
+            return `<div class="gw-card gw-card--sunk u-between u-text-xs ${has ? 'gw-card--selected' : ''}">
+              <div><strong>${esc(stripEmojis(lic.name))}</strong><div class="txt-muted">${esc(stripEmojis(lic.desc))}</div></div>
+              ${has ? '<span class="perk-owned-badge">Erworben</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="bitlife-act" data-op="buy-license" data-arg="${lic.id}">-${formatCompactEUR(lic.cost)}</button>`}
             </div>`;
           }).join('')}
         </div>
@@ -2350,92 +2503,95 @@ function renderPrivateDeepSubTab(g, tab) {
         ${(() => {
           const quals = ensureQualifications(g) || [];
           const fbs = Array.isArray(g.fortbildungenDone) ? g.fortbildungenDone : [];
-          return `<h3 style="margin:14px 0 6px;">🎓 Umschulung, Meisterkurs &amp; Studien-Zulassung (${quals.length}/${RETRAINING_CATALOG.length})</h3>
-          <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">Für zulassungspflichtige Branchen (Meisterpflicht, Studienpflicht, IHK-Fachkunde) brauchst du den passenden Abschluss!</div>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+          return `<h3 class="u-mt-4 u-mb-1">Kammerprüfungen &amp; Studienzulassungen (${quals.length}/${RETRAINING_CATALOG.length})</h3>
+          <div class="u-text-xs txt-muted u-mb-2">Erforderlich für zulassungspflichtige Handwerks-, Rechts- und Fachbranchen.</div>
+          <div class="u-stack-xs u-mb-3">
             ${RETRAINING_CATALOG.map((c) => {
               const has = quals.includes(c.id);
-              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};font-size:0.77rem;">
-                <div><strong>${c.icon} ${esc(c.name)}</strong><div style="font-size:0.71rem;color:var(--text-muted);">${esc(c.desc)}</div></div>
-                ${has ? '<span class="perk-owned-badge">✅ Qualifiziert</span>' : `<button type="button" class="btn-soft" data-action="retrain-course" data-course="${c.id}">-${formatCompactEUR(c.cost)}</button>`}
+              return `<div class="gw-card gw-card--sunk u-between u-text-xs ${has ? 'gw-card--selected' : ''}">
+                <div><strong>${esc(stripEmojis(c.name))}</strong><div class="txt-muted">${esc(stripEmojis(c.desc))}</div></div>
+                ${has ? '<span class="perk-owned-badge">Vorhanden</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="retrain-course" data-course="${c.id}">-${formatCompactEUR(c.cost)}</button>`}
               </div>`;
             }).join('')}
           </div>
-          <h3 style="margin:10px 0 6px;">📚 Berufliche Fortbildungen (${fbs.length}/${FORTBILDUNG_CATALOG.length})</h3>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+          <h3 class="u-mb-2">Fachliche Weiterbildungen (${fbs.length}/${FORTBILDUNG_CATALOG.length})</h3>
+          <div class="u-stack-xs u-mb-3">
             ${FORTBILDUNG_CATALOG.map((f) => {
               const has = fbs.includes(f.id);
-              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#f6e1d5' : 'var(--surface-soft)'};border:1px solid ${has ? '#d98e6b' : 'var(--border-light)'};font-size:0.77rem;">
-                <div><strong>${f.icon} ${esc(f.name)}</strong><div style="font-size:0.71rem;color:var(--text-muted);">${esc(f.desc)}</div></div>
-                ${has ? '<span class="perk-owned-badge">✅ Erledigt</span>' : `<button type="button" class="btn-soft" data-action="take-fortbildung" data-fb="${f.id}">-${formatCompactEUR(f.cost)}</button>`}
+              return `<div class="gw-card gw-card--sunk u-between u-text-xs ${has ? 'gw-card--selected' : ''}">
+                <div><strong>${esc(stripEmojis(f.name))}</strong><div class="txt-muted">${esc(stripEmojis(f.desc))}</div></div>
+                ${has ? '<span class="perk-owned-badge">Abgeschlossen</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="take-fortbildung" data-fb="${f.id}">-${formatCompactEUR(f.cost)}</button>`}
               </div>`;
             }).join('')}
           </div>
-          ${(!g.lifecycle?.enabled || g.lifecycle?.hasBigCompany) ? `<h3 style="margin:10px 0 6px;">🔄 Branchenwechsel mit deinen Abschlüssen (-5.000 €)</h3>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          ${(!g.lifecycle?.enabled || g.lifecycle?.hasBigCompany) ? `<h3 class="u-mb-2">Branchenwechsel (-5.000 €)</h3>
+          <div class="u-row-tight">
             ${STARTUP_IDEAS.slice(0, 12).map((idea) => {
               const qInfo = getQualificationInfo(idea.id);
               const qCheck = checkSectorQualification(g, idea.id);
               const cur = g.ideaId === idea.id;
-              return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${cur ? 'background:#2e7d57;color:#fff;' : !qCheck.allowed ? 'opacity:0.6;' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(qInfo.label)}" ${cur ? 'disabled' : ''}>${idea.emoji} ${esc(idea.name.slice(0, 18))} ${qCheck.allowed ? '' : '🔒'}</button>`;
+              return `<button type="button" class="btn-soft u-text-xs ${cur ? 'is-selected' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(stripEmojis(qInfo.label))}" ${cur ? 'disabled' : ''}>${esc(stripEmojis(idea.name).slice(0, 20))}${qCheck.allowed ? '' : ' (Gesperrt)'}</button>`;
             }).join('')}
           </div>` : ''}`;
         })()}
       </div>
 
       <div class="white-panel">
-        <h3 style="margin-top:0;">🎗️ Lebens-Ribbons (${ribbons.length}/${LIFE_RIBBONS.length})</h3>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;">
+        <h3 class="u-mt-0">Auszeichnungen (${ribbons.length}/${LIFE_RIBBONS.length})</h3>
+        <div class="album-pills u-mb-3">
           ${LIFE_RIBBONS.map((r) => {
             const got = blRibbons.includes(r.id);
-            return `<span class="album-pill ${got ? 'got' : 'locked'}">${got ? `${r.icon} ${esc(r.name)}` : '🔒 ???'}</span>`;
+            return `<span class="album-pill ${got ? 'got' : 'locked'}">${got ? esc(stripEmojis(r.name)) : 'Unbekannt'}</span>`;
           }).join('')}
         </div>
 
-        <h3 style="margin:10px 0 6px;">📜 Lebens-Timeline (${blTimeline.length} Stationen)</h3>
+        <h3 class="u-mb-2">Ereignisprotokoll (${blTimeline.length} Stationen)</h3>
         ${blTimeline.length === 0
-          ? `<p style="font-size:0.82rem;color:var(--text-muted);">Deine großen Lebens-Meilensteine werden hier automatisch chronologisch gesammelt.</p>`
-          : `<div style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">${blTimeline.map((t) => `<div style="padding:6px 9px;border-radius:9px;background:var(--surface-soft);font-size:0.78rem;"><strong>Mon. ${t.month} · ${t.emoji}</strong> ${esc(t.text)}</div>`).join('')}</div>`}
+          ? `<p class="u-text-xs txt-muted">Wichtige persönliche Ereignisse erscheinen fortlaufend an dieser Stelle.</p>`
+          : `<div class="u-stack-xs">${blTimeline.slice(0, 24).map((t) => `<div class="gw-card gw-card--sunk u-text-xs"><strong>Mon. ${t.month}:</strong> ${esc(stripEmojis(t.text))}</div>`).join('')}</div>`}
       </div>
     </div>`;
     } catch (err) {
       console.error('BitLife tab error:', err);
-      return `<div class="white-panel" style="border:2px solid #f59e0b;"><h3>⚠️ Ansicht wurde geschützt geladen</h3><p style="font-size:0.82rem;">Fehlerdetail: <code>${esc(err?.message || String(err))}</code></p><button type="button" class="btn-soft" data-action="priv-tab" data-tab="home">Zurück zu Zuhause</button></div>`;
+      return `<div class="white-panel"><h3>Ansicht wurde geschützt geladen</h3><p class="u-text-xs">Fehlerdetail: <code>${esc(err?.message || String(err))}</code></p><button type="button" class="btn-soft" data-action="priv-tab" data-tab="home">Zurück zum Haushalt</button></div>`;
     }
   }
 
   return `<div class="room-columns">
     <div class="white-panel">
-      <h3 style="margin-top:0;">📈 Privater ETF-Sparplan (sicher getrennt von der Firma!)</h3>
-      <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);margin-bottom:10px;">
-        <div>Geschütztes Privat-ETF-Depot: <strong style="font-size:1.1rem;color:#2e7d57;">${formatEUR(d.etfBalance || 0)}</strong></div>
-        <div style="font-size:0.78rem;color:var(--text-muted);">Laufender Sparplan: <strong>${formatEUR(d.etfMonthly || 0)}/Mon.</strong> (~7 % Jahresrendite durch Zinseszins)</div>
+      <h3 class="u-mt-0">Privater ETF-Sparplan (unabhängig vom Betriebsvermögen)</h3>
+      <div class="gw-card gw-card--sunk u-mb-2">
+        <div>Geschütztes Privatdepot: <strong class="u-text-md txt-good num">${formatEUR(d.etfBalance || 0)}</strong></div>
+        <div class="u-text-xs txt-muted">Monatliche Rate: <strong>${formatEUR(d.etfMonthly || 0)}/Mon.</strong> (ca. 7 % p.a. langfristige Wertentwicklung)</div>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-        ${[0, 100, 300, 1000, 2500].map((amt) => `<button type="button" class="btn-soft" style="${(d.etfMonthly || 0) === amt ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-etf" data-arg="${amt}">${amt === 0 ? 'Aus' : `${amt} €/M.`}</button>`).join('')}
+      <div class="u-row-tight u-mb-3">
+        ${[0, 100, 300, 1000, 2500].map((amt) => `<button type="button" class="btn-soft u-text-xs ${(d.etfMonthly || 0) === amt ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-etf" data-arg="${amt}">${amt === 0 ? 'Pausiert' : `${amt} €/M.`}</button>`).join('')}
       </div>
 
-      <h3 style="margin:10px 0 6px;">🛡️ Private Absicherung &amp; Testament</h3>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-        <button type="button" class="btn-soft" style="${d.buInsurance ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="bu">🛡️ BU-Versicherung ${d.buInsurance ? '(Aktiv ✅)' : '(-85 €/M.)'}</button>
-        <button type="button" class="btn-soft" style="${d.healthPlus ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="health">🏥 Privat-Zusatz ${d.healthPlus ? '(Aktiv ✅)' : '(-65 €/M.)'}</button>
+      <h3 class="u-mb-2">Persönliche Vorsorge &amp; Nachlassregelung</h3>
+      <div class="u-row-tight u-mb-2">
+        <button type="button" class="btn-soft u-text-xs ${d.buInsurance ? 'is-selected' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="bu">Berufsunfähigkeitsschutz ${d.buInsurance ? '(Aktiv)' : '(-85 €/M.)'}</button>
+        <button type="button" class="btn-soft u-text-xs ${d.healthPlus ? 'is-selected' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="health">Kranken-Zusatzschutz ${d.healthPlus ? '(Aktiv)' : '(-65 €/M.)'}</button>
       </div>
-      <div style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📜 Testament für die nächste Generation:</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn-soft" style="${d.willMode === 'kids' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="kids">👶 100 % an Kinder</button>
-        <button type="button" class="btn-soft" style="${d.willMode === 'split' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="split">⚖️ 50/50 Kinder &amp; Stiftung</button>
-        <button type="button" class="btn-soft" style="${d.willMode === 'foundation' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="foundation">🌿 Gemeinnützige Stiftung</button>
+      <div class="u-text-xs u-fw-700 u-mb-1">Testamentarische Verfügung:</div>
+      <div class="u-row-tight">
+        <button type="button" class="btn-soft u-text-xs ${d.willMode === 'kids' ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-will" data-arg="kids">100 % an Kinder</button>
+        <button type="button" class="btn-soft u-text-xs ${d.willMode === 'split' ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-will" data-arg="split">50/50 Kinder &amp; Stiftung</button>
+        <button type="button" class="btn-soft u-text-xs ${d.willMode === 'foundation' ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-will" data-arg="foundation">Gemeinnützige Stiftung</button>
       </div>
     </div>
 
     <div class="white-panel">
-      <h3 style="margin-top:0;">🏖️ Liebhaberei &amp; Sachwerte (${formatEUR(getPrivateAssetsValue(g))} gesamt)</h3>
-      <div style="display:flex;flex-direction:column;gap:8px;">
+      <h3 class="u-mt-0">Sachwerte &amp; Sammlerstücke (${formatEUR(getPrivateAssetsValue(g))} gesamt)</h3>
+      <div class="u-stack-xs">
         ${LUXURY_ASSETS.map((item) => {
           const owned = d.assets.find((a) => a.id === item.id);
-          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${owned ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${owned ? '#9cc9ae' : 'var(--border-light)'};">
-            <div><strong>${item.icon} ${esc(item.name)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${owned ? `Aktueller Wert: ${formatEUR(owned.value)}` : `+${item.monthlyGrowth} €/M. Wertzuwachs`}</div></div>
-            ${owned ? '<span class="perk-owned-badge">✅ Im Besitz</span>' : `<button type="button" class="btn-soft" data-action="priv-deep" data-op="buy-luxury" data-arg="${item.id}">Kaufen (-${formatCompactEUR(item.cost)})</button>`}
+          return `<div class="gw-card gw-card--sunk u-between ${owned ? 'gw-card--selected' : ''}">
+            <div>
+              <strong class="u-text-sm">${esc(stripEmojis(item.name))}</strong>
+              <div class="u-text-xs txt-muted">${owned ? `Buchwert: ${formatEUR(owned.value)}` : `+${item.monthlyGrowth} €/M. Wertzuwachs`}</div>
+            </div>
+            ${owned ? '<span class="perk-owned-badge">Im Besitz</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="priv-deep" data-op="buy-luxury" data-arg="${item.id}">Erwerben (-${formatCompactEUR(item.cost)})</button>`}
           </div>`;
         }).join('')}
       </div>
@@ -2457,39 +2613,39 @@ function renderJobView(g, m) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">💼 Dein Angestelltenverhältnis (${esc(job.employerName)})</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
-              Position: <strong>${esc(job.positionTitle)}</strong> · ${job.hoursPct} % Arbeitszeit · Brutto ${formatEUR(Math.round(job.grossMonthlySalary * (job.hoursPct / 100)))}/Mon.
+            <h2 class="u-m-0">Hauptberuf (${esc(job.employerName)})</h2>
+            <span class="u-text-sm txt-muted">
+              Stelle: <strong>${esc(job.positionTitle)}</strong> · ${job.hoursPct} % Umfang · Brutto ${formatEUR(Math.round(job.grossMonthlySalary * (job.hoursPct / 100)))}/Mon.
             </span>
           </div>
-          <button type="button" class="btn-soft" data-action="back-to-tower">← ${hasBigCo ? 'Hauptquartier' : 'Lebens-Zentrale'}</button>
+          <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>${hasBigCo ? 'Zentrale' : 'Übersicht'}</span></button>
         </div>
 
         ${renderEmploymentSceneSVG(job)}
 
         <div class="room-columns">
           <div class="white-panel">
-            <h3>📋 Pflichten, Leistung &amp; Arbeitsrecht im Hauptberuf</h3>
-            <div class="stat-line"><span>Leistungs-Bewertung der Chefin</span><strong style="color:${job.jobPerformance < 45 ? 'var(--coral)' : 'var(--emerald)'}">${job.jobPerformance} / 100</strong></div>
-            <div class="stat-line"><span>Nebentätigkeits-Genehmigung</span><strong>${job.bossApprovalStatus === 'approved' ? '✅ Schriftlich genehmigt' : job.bossApprovalStatus === 'secret-risk' ? '⚠️ Heimlich (Abmahn-Risiko!)' : '⏳ Noch ungeklärt'}</strong></div>
-            <div class="stat-line"><span>Sparrate aufs Privatkonto</span><strong style="color:var(--emerald);">+${formatEUR(m.priv.monthlySavingsDelta)} / Mon.</strong></div>
-            <div class="stat-line"><span>Aktionspunkte</span><strong>${m.maxAp} AP / Monat</strong></div>
+            <h3>Leistung &amp; Nebentätigkeitsrecht</h3>
+            <div class="stat-line"><span>Leistungsbeurteilung</span><strong class="${job.jobPerformance < 45 ? 'txt-bad' : 'txt-good'}">${job.jobPerformance} / 100</strong></div>
+            <div class="stat-line"><span>Nebentätigkeit</span><strong>${job.bossApprovalStatus === 'approved' ? 'Schriftlich genehmigt' : job.bossApprovalStatus === 'secret-risk' ? 'Nicht gemeldet (Abmahnrisiko)' : 'Noch offen'}</strong></div>
+            <div class="stat-line"><span>Monatlicher Sparüberschuss</span><strong class="txt-good">+${formatEUR(m.priv.monthlySavingsDelta)} / Mon.</strong></div>
+            <div class="stat-line"><span>Verfügbare Aktionspunkte</span><strong>${m.maxAp} AP / Monat</strong></div>
 
-            <div style="margin-top:14px;display:flex;flex-direction:column;gap:9px;">
+            <div class="u-stack-sm u-mt-3">
               ${
                 !job.bossNotified
-                  ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="boss-notify" data-honest="true">
-                      ✅ Nebentätigkeit offiziell bei Vorgesetzter anzeigen (empfohlen!)
+                  ? `<button type="button" class="btn-soft" data-action="boss-notify" data-honest="true">
+                      Nebentätigkeit beim Arbeitgeber anzeigen (empfohlen)
                     </button>`
                   : ''
               }
-              <button type="button" class="btn-cta" style="margin:0;" data-action="do-job-duty" ${job.workTaskDoneThisMonth ? 'disabled' : ''}>
-                ${job.workTaskDoneThisMonth ? '✅ Monats-Projekt beim Arbeitgeber erledigt' : '💼 Pflicht-Projekt im Hauptjob abliefern (+14 Leistung, Chance auf Beförderung!)'}
+              <button type="button" class="btn btn--primary u-w-full" data-action="do-job-duty" ${job.workTaskDoneThisMonth ? 'disabled' : ''}>
+                ${job.workTaskDoneThisMonth ? 'Monatspensum beim Arbeitgeber erfüllt' : 'Pflichtprojekt im Hauptberuf abschließen (+14 Leistung)'}
               </button>
               ${
                 isLc && g.lifecycle.activeCareerId && job.level < 4
-                  ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="promote-career-job" ${job.jobPerformance < 82 || g.actionsLeft < 1 ? 'disabled' : ''}>
-                      📈 Karriere-Beförderung beantragen (Stufe ${job.level}/4 · ab 82 Leistung · 1 AP)
+                  ? `<button type="button" class="btn-soft" data-action="promote-career-job" ${job.jobPerformance < 82 || g.actionsLeft < 1 ? 'disabled' : ''}>
+                      Beförderung beantragen (Stufe ${job.level}/4 · ab 82 Leistung · 1 AP)
                     </button>`
                   : ''
               }
@@ -2497,27 +2653,27 @@ function renderJobView(g, m) {
           </div>
 
           <div class="white-panel">
-            <h3>⏱️ Teilzeit-Brücke, Abfindung oder Vollzeit-Sprung</h3>
-            <p style="font-size:0.83rem;color:var(--text-body);margin-top:0;">
-              Tipp: Reduzierst du im Hauptberuf auf <strong>60 % Teilzeit</strong>, gewinnst du bereits <strong>+1 vollen Aktionspunkt</strong> fürs eigene Unternehmen, behältst aber 60 % deines sicheren Gehalts!
+            <h3>Teilzeit-Übergang, Abfindung oder Vollzeit-Gründung</h3>
+            <p class="u-text-sm txt-body u-mt-0">
+              Mit einem Wechsel auf <strong>60 % Teilzeit</strong> gewinnst du bereits <strong>+1 zusätzlichen Aktionspunkt</strong> für dein Unternehmen bei laufendem Grundgehalt.
             </p>
-            <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+            <div class="u-row u-mb-3">
               ${[100, 80, 60]
                 .map(
                   (pct) => `
-                <button type="button" class="btn-soft" style="${job.hoursPct === pct ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="set-job-hours" data-pct="${pct}">
-                  ${pct} % (${pct === 60 ? '2 AP!' : '1 AP'})
+                <button type="button" class="btn-soft ${job.hoursPct === pct ? 'is-selected' : ''}" data-action="set-job-hours" data-pct="${pct}">
+                  ${pct} % (${pct === 60 ? '2 AP' : '1 AP'})
                 </button>`
                 )
                 .join('')}
             </div>
 
-            <div style="padding-top:12px;border-top:1px solid var(--border-light);display:flex;flex-direction:column;gap:9px;">
-              <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="negotiate-severance" ${job.jobPerformance < 65 ? 'disabled' : ''}>
-                🤝 Aufhebungsvertrag mit Abfindung verhandeln (ab 65 Job-Leistung)
+            <div class="u-stack-sm">
+              <button type="button" class="btn-soft u-w-full" data-action="negotiate-severance" ${job.jobPerformance < 65 ? 'disabled' : ''}>
+                Aufhebungsvertrag mit Abfindung verhandeln (ab 65 Leistung)
               </button>
-              <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="open-quit-modal">
-                🚀 Job kündigen – 100 % Vollzeit gründen (inkl. Gründungszuschuss-Prüfung)
+              <button type="button" class="btn btn--primary u-w-full" data-action="open-quit-modal">
+                Anstellung kündigen &amp; in Vollzeit wechseln
               </button>
             </div>
           </div>
@@ -2527,121 +2683,121 @@ function renderJobView(g, m) {
   `;
 }
 
-// ==================== 7. IMPERIUMS-PENTHOUSE (INKL. VERMÄCHTNIS-SPENDENQUOTE & SERIEN-BONUS!) ====================
+// ==================== 7. IMPERIUM & VERMÄCHTNIS ====================
 function renderPenthouseView(g, m) {
   return `
     <div class="play-shell">
       ${renderTopGameBar(g, m)}
 
       <div class="room-detail-wrap">
-        <div class="white-panel" style="margin-bottom:16px;background:linear-gradient(135deg,#fffbeb,#f8ece3);border:2px solid #fde68a;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div class="white-panel u-mb-4">
+          <div class="u-between">
             <div>
-              <span style="font-size:0.78rem;font-weight:800;color:#92400e;text-transform:uppercase;">🏙️ GründerWerk Imperiums-Penthouse</span>
-              <h1 style="margin:4px 0;">Deine unternehmerische Freiheit, ${esc(g.founderName)}!</h1>
+              <span class="gw-badge gw-badge--accent">Holding &amp; Vermögensübersicht</span>
+              <h1 class="u-mt-1 u-mb-0 u-text-xl">Unternehmerische Gesamtbilanz, ${esc(g.founderName)}</h1>
             </div>
-            <button type="button" class="btn-soft" data-action="back-to-tower">← Hauptquartier</button>
+            <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>Zentrale</span></button>
           </div>
 
-          <div class="report-kpi-grid" style="margin-top:12px;margin-bottom:0;">
-            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Privat-Erspartes</div><strong style="font-size:1.12rem;color:var(--emerald);">${formatEUR(g.privateLife.savings)}</strong></div>
-            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Gesamtvermögen</div><strong style="font-size:1.12rem;">${formatCompactEUR(m.totalFounderWealth)}</strong></div>
-            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Gemeinwohl-Faktor</div><strong style="font-size:1.12rem;color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</strong></div>
-            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">GründerWerk-Index</div><strong style="font-size:1.18rem;color:var(--brand-indigo);">${formatNumber(m.gruenderWerkIndex)}</strong></div>
+          <div class="report-kpi-grid u-mb-0">
+            <div class="report-kpi-box"><div class="u-text-xs txt-muted">Privatguthaben</div><strong class="u-text-md txt-good num">${formatEUR(g.privateLife.savings)}</strong></div>
+            <div class="report-kpi-box"><div class="u-text-xs txt-muted">Gesamtvermögen</div><strong class="u-text-md num">${formatCompactEUR(m.totalFounderWealth)}</strong></div>
+            <div class="report-kpi-box"><div class="u-text-xs txt-muted">Gemeinwohl-Faktor</div><strong class="u-text-md txt-good num">${m.impactMultiplier.toFixed(2)}x</strong></div>
+            <div class="report-kpi-box"><div class="u-text-xs txt-muted">GründerWerk-Index</div><strong class="u-text-md txt-accent num">${formatNumber(m.gruenderWerkIndex)}</strong></div>
           </div>
         </div>
 
         <div class="penthouse-grid">
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="empire-cards-grid">
-              <div class="white-panel">
-                <h3>🏛️ ${esc(g.companyName)} (${g.capTable.founderPct.toFixed(1)} %)</h3>
-                <p style="font-size:0.83rem;color:var(--text-body);">Bewertung: <strong>${formatCompactEUR(m.valuation)}</strong></p>
-                <button type="button" class="btn-cta" style="margin-top:6px;" data-action="execute-ipo" ${g.isPublicIpo || m.valuation < 5_000_000 ? 'disabled' : ''}>
-                  🔔 ${g.isPublicIpo ? 'Börsennotiert ✅' : 'Börsengang (ab 5 Mio. €)'}
+              <div class="white-panel u-stack-sm">
+                <h3 class="u-m-0">${esc(g.companyName)} (${g.capTable.founderPct.toFixed(1)} % Anteil)</h3>
+                <p class="u-text-sm txt-body u-m-0">Unternehmenswert: <strong>${formatCompactEUR(m.valuation)}</strong></p>
+                <button type="button" class="btn btn--primary u-w-full" data-action="execute-ipo" ${g.isPublicIpo || m.valuation < 5_000_000 ? 'disabled' : ''}>
+                  ${g.isPublicIpo ? 'Börsennotiert' : 'Börsengang durchführen (ab 5 Mio. €)'}
                 </button>
-                <button type="button" class="btn-soft" style="width:100%;margin-top:7px;border-color:#2e7d57;color:#24654a;" data-action="trigger-exit">
-                  🥂 Firma verkaufen &amp; Urkunde
+                <button type="button" class="btn-soft u-w-full" data-action="trigger-exit">
+                  Unternehmen veräußern &amp; Bilanzurkunde
                 </button>
-                <button type="button" class="btn-soft" style="width:100%;margin-top:7px;color:var(--coral);" data-action="abandon-serial">
-                  🧑‍🚀 Aufgeben &amp; Serien-Neustart (+25.000 € Bonus)
-                </button>
-              </div>
-
-              <div class="white-panel">
-                <h3>🏦 Eigener Beteiligungs-Fonds</h3>
-                <p style="font-size:0.83rem;color:var(--text-body);">15 Mio. € Fondsvolumen („2 und 20“). Ab 1 Mio. € Vermögen &amp; 100k € Eigenanteil.</p>
-                <button type="button" class="btn-cta" data-action="launch-vc-fund" ${g.career.vcFundActive ? 'disabled' : ''}>
-                  ${g.career.vcFundActive ? '✅ Fonds aktiv (+12.000 €/Mon.)' : '🏦 15-Mio.-€-Fonds starten'}
+                <button type="button" class="btn-soft u-w-full txt-bad" data-action="abandon-serial">
+                  Neugründung starten (+25.000 € Erfahrungsbonus)
                 </button>
               </div>
 
-              <div class="white-panel">
-                <h3>🛠️ Sanierungs-Mission</h3>
-                <p style="font-size:0.83rem;color:var(--text-body);">Übernimm eine Krisenfirma mit 95 Kunden, Schulden &amp; 5 gestressten Mitarbeitenden!</p>
-                <button type="button" class="btn-soft" style="width:100%;margin-top:6px;" data-action="start-turnaround">🚨 Sanierung übernehmen</button>
+              <div class="white-panel u-stack-sm">
+                <h3 class="u-m-0">Eigener Beteiligungsfonds</h3>
+                <p class="u-text-sm txt-body u-m-0">15 Mio. € Fondsvolumen („2 und 20“). Voraussetzung: 1 Mio. € Vermögen und 100.000 € Eigenanteil.</p>
+                <button type="button" class="btn btn--primary u-w-full" data-action="launch-vc-fund" ${g.career.vcFundActive ? 'disabled' : ''}>
+                  ${g.career.vcFundActive ? 'Fonds aktiv (+12.000 €/Mon.)' : '15-Mio.-€-Fonds auflegen'}
+                </button>
+              </div>
+
+              <div class="white-panel u-stack-sm">
+                <h3 class="u-m-0">Sanierungsmandat</h3>
+                <p class="u-text-sm txt-body u-m-0">Übernimm einen angeschlagenen Betrieb mit 95 Kunden, Verbindlichkeiten und 5 Mitarbeitenden.</p>
+                <button type="button" class="btn-soft u-w-full" data-action="start-turnaround">Sanierungsfall übernehmen</button>
               </div>
             </div>
 
             <div class="white-panel">
-              <h3>👼 Business-Angel-Club</h3>
+              <h3>Direktbeteiligungen (Business Angel)</h3>
               <div class="method-grid-2">
                 ${ANGEL_STARTUPS.map((st) => {
                   const ex = g.career.angelInvestments.find((a) => a.id === st.id);
-                  return `<div class="method-card" style="text-align:left;"><div style="display:flex;justify-content:space-between;"><strong>${st.emoji} ${esc(st.name)}</strong><span class="rank-badge">${st.equityPct} %</span></div><div style="font-size:0.76rem;color:var(--text-body);margin:4px 0 8px;">${esc(st.pitch)}</div>${ex ? `<strong style="font-size:0.8rem;color:var(--emerald);">${ex.exited ? '🥂 Exit realisiert!' : `📈 Wert: ${formatEUR(ex.currentVal)}`}</strong>` : `<button type="button" class="btn-soft" style="width:100%;" data-action="angel-invest" data-id="${st.id}">💶 ${formatEUR(st.ticket)} investieren</button>`}</div>`;
+                  return `<div class="method-card u-stack-xs"><div class="u-between"><strong>${esc(stripEmojis(st.name))}</strong><span class="rank-badge">${st.equityPct} %</span></div><div class="u-text-xs txt-body">${esc(stripEmojis(st.pitch))}</div>${ex ? `<strong class="u-text-xs txt-good">${ex.exited ? 'Veräußerung realisiert' : `Buchwert: ${formatEUR(ex.currentVal)}`}</strong>` : `<button type="button" class="btn-soft u-w-full u-text-xs" data-action="angel-invest" data-id="${st.id}">${formatEUR(st.ticket)} zeichnen</button>`}</div>`;
                 }).join('')}
               </div>
             </div>
 
             <div class="white-panel">
-              <h3>💜 Dein Vermächtnis &amp; Stiftungs-Versprechen</h3>
-              <p style="font-size:0.82rem;color:var(--text-body);margin-top:0;">
-                Welchen Teil deines Vermögens widmest du dauerhaft dem Gemeinwohl?
+              <h3>Stiftungszusage &amp; Gemeinwohl-Projekte</h3>
+              <p class="u-text-sm txt-body u-mt-0">
+                Lege fest, welchen Anteil deines Vermögens du langfristig gemeinnützigen Zwecken widmest.
               </p>
-              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px;">
+              <div class="u-row-tight u-mb-3">
                 ${[0, 10, 25, 50, 90]
                   .map(
                     (pct) => `
-                  <button type="button" class="btn-soft" style="${g.career.legacyPledgePct === pct ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="set-pledge" data-pct="${pct}">
-                    ${pct} % Versprechen
+                  <button type="button" class="btn-soft u-text-xs ${g.career.legacyPledgePct === pct ? 'is-selected' : ''}" data-action="set-pledge" data-pct="${pct}">
+                    ${pct} % Zusage
                   </button>`
                   )
                   .join('')}
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="u-stack-xs">
                 ${LEGACY_PROJECTS.map((lp) => {
                   const done = g.career.legacyProjects.some((p) => p.id === lp.id);
-                  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:var(--surface-soft);border-radius:13px;"><div><strong>${esc(lp.name)}</strong> <span style="color:#2e7d57;font-weight:700;">(+${lp.impactBonus}x)</span><div style="font-size:0.75rem;color:var(--text-body);">${esc(lp.desc)}</div></div><button type="button" class="btn-soft" data-action="fund-legacy" data-id="${lp.id}" ${done ? 'disabled' : ''}>${done ? '✅ Gestiftet' : `${formatCompactEUR(lp.minDonation)} stiften`}</button></div>`;
+                  return `<div class="gw-card gw-card--sunk u-between ${done ? 'gw-card--selected' : ''}"><div><strong>${esc(stripEmojis(lp.name))}</strong> <span class="txt-good u-fw-700">(+${lp.impactBonus}x)</span><div class="u-text-xs txt-body">${esc(stripEmojis(lp.desc))}</div></div><button type="button" class="btn-soft u-text-xs" data-action="fund-legacy" data-id="${lp.id}" ${done ? 'disabled' : ''}>${done ? 'Gefördert' : `${formatCompactEUR(lp.minDonation)} stiften`}</button></div>`;
                 }).join('')}
               </div>
             </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="u-stack-md">
             <div class="white-panel">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <h3 style="margin:0;">👤 Dein Profil</h3>
-                <button type="button" class="btn-soft" style="white-space:nowrap;padding:4px 10px;font-size:0.78rem;" data-action="toggle-edit-profile">${ui.editingProfile ? 'Fertig' : '✏️ Bearbeiten'}</button>
+              <div class="u-between">
+                <h3 class="u-m-0">Gründerprofil</h3>
+                <button type="button" class="btn-soft u-text-xs" data-action="toggle-edit-profile">${ui.editingProfile ? 'Fertig' : 'Bearbeiten'}</button>
               </div>
-              <div style="display:flex;align-items:center;gap:12px;margin-top:12px;">
-                <div style="width:60px;height:60px;border-radius:16px;overflow:hidden;flex-shrink:0;">${renderCharacterAvatar(g.archetypeId, '🚀', '#efdcc8')}</div>
-                <div style="flex:1;">
+              <div class="u-row u-mt-3">
+                <div class="emp-avatar">${renderCharacterAvatar(g.archetypeId, '', '#e6dac5')}</div>
+                <div class="emp-body">
                   ${
                     ui.editingProfile
-                      ? `<input id="inp-edit-founder" class="clean-input" style="padding:6px 9px;margin-bottom:5px;" value="${esc(g.founderName)}" />
-                         <input id="inp-edit-motto" class="clean-input" style="padding:6px 9px;font-size:0.8rem;" value="${esc(g.founderMotto)}" />`
-                      : `<strong>${esc(g.founderName)}</strong><div style="font-size:0.8rem;color:var(--text-muted);font-style:italic;">„${esc(g.founderMotto)}“</div>`
+                      ? `<label for="inp-edit-founder" class="sr-only">Name</label><input id="inp-edit-founder" class="clean-input u-mb-1" value="${esc(g.founderName)}" />
+                         <label for="inp-edit-motto" class="sr-only">Leitsatz</label><input id="inp-edit-motto" class="clean-input u-text-xs" value="${esc(g.founderMotto)}" />`
+                      : `<strong>${esc(g.founderName)}</strong><div class="u-text-xs txt-muted">„${esc(g.founderMotto)}“</div>`
                   }
                 </div>
               </div>
             </div>
 
             <div class="white-panel">
-              <h3>🏅 Ehren-Abzeichen (${g.career.achievements.length}/${ACHIEVEMENTS.length})</h3>
-              <div style="display:flex;flex-direction:column;gap:7px;">
+              <h3>Meilenstein-Urkunden (${g.career.achievements.length}/${ACHIEVEMENTS.length})</h3>
+              <div class="u-stack-xs">
                 ${ACHIEVEMENTS.map((ach) => {
                   const unlocked = g.career.achievements.includes(ach.id);
-                  return `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:11px;background:${unlocked ? '#e6f0e8' : 'var(--surface-soft)'};opacity:${unlocked ? '1' : '0.55'};"><span>${unlocked ? ach.icon : '🔒'}</span><div><strong style="font-size:0.82rem;display:block;">${esc(ach.title)}</strong><span style="font-size:0.72rem;color:var(--text-body);">${esc(ach.desc)}</span></div></div>`;
+                  return `<div class="gw-card gw-card--sunk u-row ${unlocked ? 'gw-card--selected' : ''}"><span>${unlocked ? icon('award', 16) : icon('lock', 16)}</span><div><strong class="u-text-xs">${esc(stripEmojis(ach.title))}</strong><div class="u-text-xs txt-muted">${esc(stripEmojis(ach.desc))}</div></div></div>`;
                 }).join('')}
               </div>
             </div>
@@ -2665,65 +2821,65 @@ function renderImmoCompanyHubContent(g, m) {
   const kpiStrip = `
     <div class="immo-kpi-strip">
       <div class="immo-kpi-card">
-        <span>🏘️ Eigener Hausbestand</span>
+        <span>${icon('portfolio', 13)} Eigener Hausbestand</span>
         <strong>${m.pf.buildingCount} ${m.pf.buildingCount === 1 ? 'Haus' : 'Häuser'} · ${m.pf.totalUnits} WE</strong>
       </div>
       <div class="immo-kpi-card">
-        <span>💶 Nettokaltmiete / Mon.</span>
-        <strong style="color:var(--emerald);">+${formatEUR(m.pf.monthlyColdRent)}</strong>
+        <span>${icon('cash', 13)} Nettokaltmiete / Mon.</span>
+        <strong class="txt-good">+${formatEUR(m.pf.monthlyColdRent)}</strong>
       </div>
       <div class="immo-kpi-card">
-        <span>🏦 Zins + Tilgung / Mon.</span>
-        <strong style="color:var(--coral);">-${formatEUR(m.pf.monthlyInterest + m.pf.monthlyTilgung)}</strong>
+        <span>${icon('ledger', 13)} Zins + Tilgung / Mon.</span>
+        <strong class="txt-bad">-${formatEUR(m.pf.monthlyInterest + m.pf.monthlyTilgung)}</strong>
       </div>
       <div class="immo-kpi-card">
-        <span>⚖️ ${lex('dscr', 'DSCR (Kapitaldienst)')}</span>
-        <strong style="color:${m.pf.dscr >= 1.2 ? 'var(--emerald)' : 'var(--coral)'};">${m.pf.dscr}x</strong>
+        <span>${icon('tax', 13)} ${lex('dscr', 'DSCR (Kapitaldienst)')}</span>
+        <strong class="${m.pf.dscr >= 1.2 ? 'txt-good' : 'txt-bad'}">${m.pf.dscr}x</strong>
       </div>
       <div class="immo-kpi-card">
-        <span>🧾 ${lex('sonderafa', 'Gebäude-AfA / Mon.')}</span>
-        <strong style="color:var(--brand-indigo);">${formatEUR(m.pf.monthlyAfa)} steuerfrei</strong>
+        <span>${icon('shield', 13)} ${lex('sonderafa', 'Gebäude-AfA / Mon.')}</span>
+        <strong class="txt-accent">${formatEUR(m.pf.monthlyAfa)} steuerfrei</strong>
       </div>
       <div class="immo-kpi-card">
-        <span>💎 Netto-Substanz (NAV)</span>
+        <span>${icon('building', 13)} Netto-Substanz (NAV)</span>
         <strong>${formatCompactEUR(m.pf.netPortfolioEquity)}</strong>
       </div>
     </div>
   `;
 
   const subNav = `
-    <div class="subtab-bar" role="tablist" style="margin-bottom:14px;">
+    <div class="subtab-bar u-mb-3" role="tablist">
       <button type="button" class="subtab-pill ${sub === 'market' ? 'active' : ''}" data-action="set-immo-subtab" data-sub="market">
-        🔍 Ankaufs-Exposés &amp; Due Diligence (${g.realEstate.marketDeals.length})
+        ${icon('target', 14)}<span>Ankaufs-Exposés &amp; Prüfung (${g.realEstate.marketDeals.length})</span>
       </button>
       <button type="button" class="subtab-pill ${sub === 'portfolio' ? 'active' : ''}" data-action="set-immo-subtab" data-sub="portfolio">
-        🏘️ Eigener Hausbestand &amp; Sanierung (${m.pf.buildingCount})
+        ${icon('portfolio', 14)}<span>Eigener Hausbestand &amp; Sanierung (${m.pf.buildingCount})</span>
       </button>
       <button type="button" class="subtab-pill ${sub === 'bautraeger' ? 'active' : ''}" data-action="set-immo-subtab" data-sub="bautraeger">
-        🏗️ 5-Phasen-Bauträger &amp; Neubau (${g.realEstate.devProjects.length})
+        ${icon('building', 14)}<span>5-Phasen-Bauträger &amp; Neubau (${g.realEstate.devProjects.length})</span>
       </button>
     </div>
   `;
 
-  // 1) ANKAUFS-EXPOSÉS & DUE DILIGENCE
+  // 1) ANKAUFS-EXPOSÉS & PRÜFUNG
   if (sub === 'market') {
     return `
       ${kpiStrip}
       ${subNav}
-      <div class="white-panel" style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px;">
+      <div class="white-panel u-mb-3">
+        <div class="u-between u-mb-2">
           <div>
-            <strong style="font-size:0.92rem;">🏦 Bank-Finanzierungsstruktur (LTV, Zins &amp; Tilgung) für deinen nächsten Ankauf:</strong>
-            <div style="font-size:0.77rem;color:var(--text-muted);">${esc(fin.desc)}</div>
+            <strong class="u-text-md">Bank-Finanzierungsstruktur (LTV, Zins &amp; Tilgung) für deinen nächsten Ankauf</strong>
+            <div class="u-text-xs txt-muted">${esc(stripEmojis(fin.desc))}</div>
           </div>
-          <button type="button" class="btn-soft" data-action="immo-refresh-market">🔄 Neue Exposés anfordern</button>
+          <button type="button" class="btn-soft" data-action="immo-refresh-market">${icon('refresh', 14)}<span>Neue Exposés anfordern</span></button>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;">
+        <div class="u-grid-auto">
           ${FINANCING_MODES.map(
             (fm) => `
             <button type="button" class="mode-choice ${ui.selectedFinancingMode === fm.id ? 'active-ceo' : ''}" data-action="pick-fin-mode" data-mode="${fm.id}">
-              <strong style="font-size:0.82rem;display:block;">${esc(fm.label)}</strong>
-              <span style="font-size:0.72rem;color:var(--text-muted);">Tilgung ${(fm.tilgungAnnual * 100).toFixed(1)} % p.a.</span>
+              <strong class="u-text-sm">${esc(stripEmojis(fm.label))}</strong>
+              <div class="u-text-xs txt-muted">Tilgung ${(fm.tilgungAnnual * 100).toFixed(1)} % p.a.</div>
             </button>`
           ).join('')}
         </div>
@@ -2740,54 +2896,54 @@ function renderImmoCompanyHubContent(g, m) {
             const estRent = Math.round(d.annualIstRent / 12);
             return `
             <div class="immo-deal-card ${d.offMarket ? 'featured' : ''}">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div class="u-between-start">
                 <div>
-                  <strong style="font-size:1rem;display:block;">${d.emoji} ${esc(d.title)}</strong>
-                  <span style="font-size:0.76rem;color:var(--text-muted);">📍 ${esc(d.location)} · ${d.units} WE · ${d.areaSqm} m²</span>
+                  <strong class="u-text-md">${esc(stripEmojis(d.title))}</strong>
+                  <div class="u-text-xs txt-muted">${esc(stripEmojis(d.location))} · ${d.units} WE · ${d.areaSqm} m²</div>
                 </div>
-                <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                  ${d.offMarket ? `<span class="rank-badge" style="background:#e6f0e8;color:#24654a;">🤫 Off-Market (0 % Makler)</span>` : ''}
+                <div class="u-row-tight">
+                  ${d.offMarket ? `<span class="gw-badge gw-badge--good">Direktankauf (0 % Makler)</span>` : ''}
                   ${renderEnergyBadge(d.energyClass)}
                 </div>
               </div>
 
               <div class="stat-line">
                 <span>Kaufpreis (Faktor <strong>${d.factor}x</strong> · Rendite <strong>${d.grossYieldPct}%</strong>)</span>
-                <strong>${d.negotiated ? `<s style="color:var(--text-muted);font-weight:500;">${formatEUR(d.askingPrice)}</s> ` : ''}${formatEUR(d.negotiatedPrice)}</strong>
+                <strong>${d.negotiated ? `<s class="txt-muted">${formatEUR(d.askingPrice)}</s> ` : ''}${formatEUR(d.negotiatedPrice)}</strong>
               </div>
               <div class="stat-line">
                 <span>Ist-Miete → Mietspiegel-Potenzial</span>
-                <strong>${d.istRentSqm.toFixed(2)} € → <span style="color:var(--emerald);">${d.mietspiegelMaxSqm.toFixed(2)} €/m²</span> (Leerstand ${Math.round(d.vacancyPct * 100)}%)</strong>
+                <strong>${d.istRentSqm.toFixed(2)} € → <span class="txt-good">${d.mietspiegelMaxSqm.toFixed(2)} €/m²</span> (Leerstand ${Math.round(d.vacancyPct * 100)}%)</strong>
               </div>
               <div class="stat-line">
                 <span>Nebenkosten (${(ancPct * 100).toFixed(2)}% GrESt/Notar/Makler)</span>
-                <span style="color:var(--coral);">+${formatEUR(ancCost)}</span>
+                <span class="txt-bad">+${formatEUR(ancCost)}</span>
               </div>
               <div class="stat-line">
                 <span><strong>Benötigtes Eigenkapital (${Math.round(fin.ekPct * 100)}% EK + NK)</strong></span>
-                <strong style="color:var(--brand-indigo);">${formatEUR(totalCash)}</strong>
+                <strong class="txt-accent">${formatEUR(totalCash)}</strong>
               </div>
-              <div style="font-size:0.74rem;color:var(--text-muted);">
-                Monats-Vorschau ab Tag 1: Kaltmiete +${formatEUR(estRent)} vs. Bankzins -${formatEUR(estInterest)} · Ausbaupotenzial: +${d.canAddAtticUnits} DG-Wohnungen &amp; ${(d.kfwSubsidyPct * 100).toFixed(0)} % KfW-Zuschuss
+              <div class="u-text-xs txt-muted">
+                Monats-Vorschau ab Tag 1: Kaltmiete +${formatEUR(estRent)} ggü. Bankzins -${formatEUR(estInterest)} · Ausbaupotenzial: +${d.canAddAtticUnits} DG-Wohnungen &amp; ${(d.kfwSubsidyPct * 100).toFixed(0)} % KfW-Zuschuss
               </div>
 
               ${
                 d.inspected
-                  ? `<div style="padding:8px 10px;border-radius:10px;font-size:0.76rem;background:${d.hasHiddenDefect ? '#fffbeb' : '#e6f0e8'};border:1px solid ${d.hasHiddenDefect ? '#fbbf24' : '#9cc9ae'};">
-                      ${d.hasHiddenDefect ? `⚠️ <strong>Baugutachten:</strong> ${esc(d.possibleDefect.text)} (jetzt Preis stark nachverhandeln!)` : '✅ <strong>Baugutachten:</strong> Trockene Substanz, kein versteckter Sanierungsstau!'}
+                  ? `<div class="gw-callout ${d.hasHiddenDefect ? 'gw-callout--warn' : 'gw-callout--good'} u-text-xs">
+                      ${d.hasHiddenDefect ? `<strong>Baugutachten:</strong> ${esc(stripEmojis(d.possibleDefect.text))} (Kaufpreis jetzt nachverhandeln)` : '<strong>Baugutachten:</strong> Trockene Substanz, kein versteckter Sanierungsstau.'}
                     </div>`
                   : ''
               }
 
-              <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:4px;">
+              <div class="u-row-tight u-mt-1">
                 <button type="button" class="btn-soft" data-action="immo-inspect" data-id="${d.dealId}" ${d.inspected || g.cash < 2800 ? 'disabled' : ''}>
-                  ${d.inspected ? '✅ Geprüft' : '🔍 Gutachten (-2.800 €)'}
+                  ${d.inspected ? `${icon('check', 14)}<span>Geprüft</span>` : `${icon('target', 14)}<span>Gutachten (-2.800 €)</span>`}
                 </button>
-                <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="immo-negotiate" data-id="${d.dealId}" ${d.negotiated ? 'disabled' : ''}>
-                  ${d.negotiated ? '🤝 Verhandelt' : '🤝 Preis verhandeln'}
+                <button type="button" class="btn-soft btn--warn" data-action="immo-negotiate" data-id="${d.dealId}" ${d.negotiated ? 'disabled' : ''}>
+                  ${d.negotiated ? 'Verhandelt' : 'Preis verhandeln'}
                 </button>
-                <button type="button" class="btn-cta" style="margin:0;flex:1;min-width:170px;padding:9px 12px;" data-action="immo-buy" data-id="${d.dealId}" ${g.cash < totalCash ? 'disabled' : ''}>
-                  ✍️ Notariell kaufen (-${formatCompactEUR(totalCash)})
+                <button type="button" class="btn-cta btn--inline u-flex-1" data-action="immo-buy" data-id="${d.dealId}" ${g.cash < totalCash ? 'disabled' : ''}>
+                  ${icon('notary', 14)}<span>Notariell kaufen (-${formatCompactEUR(totalCash)})</span>
                 </button>
               </div>
             </div>`;
@@ -2802,33 +2958,35 @@ function renderImmoCompanyHubContent(g, m) {
     return `
       ${kpiStrip}
       ${subNav}
-      <div class="white-panel" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div style="font-size:0.82rem;">
-          ⚖️ <strong>Steuerstatus &amp; 3-Objekt-Grenze:</strong> Verkaufte Bestandsobjekte: <strong>${g.taxes.soldObjectsCount} / 3</strong> ·
+      <div class="white-panel u-between u-mb-3">
+        <div class="u-text-sm">
+          <strong>Steuerstatus &amp; 3-Objekt-Grenze:</strong> Verkaufte Bestandsobjekte: <strong>${g.taxes.soldObjectsCount} / 3</strong> ·
           Rechtsform: <strong>${formatLegalFormBadge(g)}</strong>
           ${
             g.legalForm === 'holding'
-              ? '<span style="color:var(--emerald);font-weight:700;"> (95 % steuerfreie Objekt-Exits nach § 8b KStG &amp; 0 % GewSt aktiv!)</span>'
+              ? '<span class="txt-good u-fw-700"> (95 % steuerfreie Objekt-Verkäufe nach § 8b KStG &amp; 0 % GewSt aktiv)</span>'
               : g.legalForm === 'vvgmbh'
-                ? '<span style="color:var(--emerald);font-weight:700;"> (0 % Gewerbesteuer nach § 9 Nr. 1 GewStG — Vorsicht ab dem 4. Objektverkauf!)</span>'
-                : '<span style="color:var(--text-muted);"> (Tipp: Im Steuer-Cockpit auf vvGmbH oder Holding upgraden!)</span>'
+                ? '<span class="txt-good u-fw-700"> (0 % Gewerbesteuer nach § 9 Nr. 1 GewStG; Vorsicht ab dem 4. Objektverkauf)</span>'
+                : '<span class="txt-muted"> (Hinweis: Im Steuerbereich auf vvGmbH oder Holding umstellen)</span>'
           }
         </div>
-        <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="refinance-re" ${m.pf.buildingCount === 0 && !g.realEstate.hqOwned ? 'disabled' : ''}>
-          🏦 Wertzuwachs steuerfrei nachbeleihen (72 % LTV)
+        <button type="button" class="btn-soft btn--good" data-action="refinance-re" ${m.pf.buildingCount === 0 && !g.realEstate.hqOwned ? 'disabled' : ''}>
+          ${icon('cash', 14)}<span>Wertzuwachs steuerfrei nachbeleihen (72 % LTV)</span>
         </button>
       </div>
 
       ${
         g.realEstate.portfolioBuildings.length === 0
-          ? `<div class="white-panel" style="text-align:center;padding:28px;">
-              <h3 style="margin-top:0;">🏘️ Dein Immobilien-Portfolio ist bereit für das erste Haus</h3>
-              <p style="color:var(--text-body);max-width:520px;margin:6px auto 16px;">
-                Sichte im Ankaufs-Markt realistische Mehrfamilienhäuser, beauftrage ein Baugutachten, verhandle den Kaufpreis herunter und hebe über GEG-Sanierung &amp; Dachgeschoss-Ausbau stille Reserven!
+          ? `<div class="white-panel u-text-center u-stack-sm">
+              <h3 class="u-m-0">Dein Immobilien-Portfolio ist bereit für das erste Haus</h3>
+              <p class="txt-body u-m-0">
+                Sichte im Ankaufsmarkt Mehrfamilienhäuser, beauftrage ein Baugutachten, verhandle den Kaufpreis und hebe über energetische Sanierung und Dachgeschoss-Ausbau stille Reserven.
               </p>
-              <button type="button" class="btn-cta" style="max-width:320px;margin:0 auto;" data-action="set-immo-subtab" data-sub="market">
-                🔍 Jetzt Ankaufs-Exposés prüfen →
-              </button>
+              <div>
+                <button type="button" class="btn btn--primary btn--lg" data-action="set-immo-subtab" data-sub="market">
+                  Ankaufs-Exposés prüfen
+                </button>
+              </div>
             </div>`
           : `<div class="immo-deals-grid">
               ${g.realEstate.portfolioBuildings
@@ -2845,21 +3003,21 @@ function renderImmoCompanyHubContent(g, m) {
 
                   return `
                   <div class="immo-deal-card ${b.renovatedGeg ? 'featured' : ''}">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div class="u-between-start">
                       <div>
-                        <strong style="font-size:1rem;display:block;">${b.emoji} ${esc(b.title)}</strong>
-                        <span style="font-size:0.76rem;color:var(--text-muted);">📍 ${esc(b.location)} · ${b.units} WE · ${b.areaSqm} m²</span>
+                        <strong class="u-text-md">${esc(stripEmojis(b.title))}</strong>
+                        <div class="u-text-xs txt-muted">${esc(stripEmojis(b.location))} · ${b.units} WE · ${b.areaSqm} m²</div>
                       </div>
                       ${renderEnergyBadge(b.energyClass)}
                     </div>
 
                     <div class="stat-line">
                       <span>Kaltmiete (Mietspiegel max. ${b.mietspiegelMaxSqm.toFixed(2)} €/m²)</span>
-                      <strong style="color:var(--emerald);">${b.rentPerSqm.toFixed(2)} €/m² (+${formatEUR(coldRent)}/M.)</strong>
+                      <strong class="txt-good">${b.rentPerSqm.toFixed(2)} €/m² (+${formatEUR(coldRent)}/M.)</strong>
                     </div>
                     <div class="stat-line">
                       <span>Leerstand / Kapitaldienst (Zins + Tilgung)</span>
-                      <span><strong>${Math.round(b.vacancyPct * 100)} %</strong> · <span style="color:var(--coral);">-${formatEUR(interest + tilgung)}/M.</span></span>
+                      <span><strong>${Math.round(b.vacancyPct * 100)} %</strong> · <span class="txt-bad">-${formatEUR(interest + tilgung)}/M.</span></span>
                     </div>
                     <div class="stat-line">
                       <span>Ertragswert / Restschuld (Netto-EK ${formatCompactEUR(netEquity)})</span>
@@ -2867,27 +3025,27 @@ function renderImmoCompanyHubContent(g, m) {
                     </div>
                     <div class="stat-line">
                       <span>Steuerfreie Gebäude-AfA</span>
-                      <strong style="color:var(--brand-indigo);">${(b.afaRateAnnual * 100).toFixed(0)} % p.a. (${formatEUR(Math.round((b.costBasis * 0.8 * b.afaRateAnnual) / 12))}/M.)</strong>
+                      <strong class="txt-accent">${(b.afaRateAnnual * 100).toFixed(0)} % p.a. (${formatEUR(Math.round((b.costBasis * 0.8 * b.afaRateAnnual) / 12))}/M.)</strong>
                     </div>
 
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:4px;">
+                    <div class="u-grid-2 u-mt-1">
                       <button type="button" class="btn-soft" data-action="immo-manage" data-id="${b.id}" data-act="adjust-rent" data-val="0.6">
-                        💶 Miete +0,60 €/m²
+                        Miete +0,60 €/m²
                       </button>
                       <button type="button" class="btn-soft" data-action="immo-manage" data-id="${b.id}" data-act="fill-vacancy" ${b.vacancyPct <= 0.02 || g.cash < 1600 ? 'disabled' : ''}>
-                        ${b.vacancyPct <= 0.02 ? '✅ Vollvermietet' : '🔑 Neu vermieten (-1,6k €)'}
+                        ${b.vacancyPct <= 0.02 ? 'Vollvermietet' : 'Neu vermieten (-1,6k €)'}
                       </button>
-                      <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="immo-manage" data-id="${b.id}" data-act="geg-renovate" ${b.renovatedGeg || g.cash < netReno ? 'disabled' : ''}>
-                        ${b.renovatedGeg ? '☀️ GEG saniert ✅' : `☀️ GEG/KfW (-${formatCompactEUR(netReno)})`}
+                      <button type="button" class="btn-soft btn--good" data-action="immo-manage" data-id="${b.id}" data-act="geg-renovate" ${b.renovatedGeg || g.cash < netReno ? 'disabled' : ''}>
+                        ${b.renovatedGeg ? 'GEG saniert' : `GEG/KfW (-${formatCompactEUR(netReno)})`}
                       </button>
-                      <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="immo-manage" data-id="${b.id}" data-act="build-attic" ${b.atticBuilt || !b.canAddAtticUnits || g.cash < b.atticCost ? 'disabled' : ''}>
-                        ${b.atticBuilt || !b.canAddAtticUnits ? '🏗️ DG ausgebaut ✅' : `🏗️ +${b.canAddAtticUnits} DG-WE (-${formatCompactEUR(b.atticCost)})`}
+                      <button type="button" class="btn-soft btn--accent" data-action="immo-manage" data-id="${b.id}" data-act="build-attic" ${b.atticBuilt || !b.canAddAtticUnits || g.cash < b.atticCost ? 'disabled' : ''}>
+                        ${b.atticBuilt || !b.canAddAtticUnits ? 'DG ausgebaut' : `+${b.canAddAtticUnits} DG-WE (-${formatCompactEUR(b.atticCost)})`}
                       </button>
                       <button type="button" class="btn-soft" data-action="immo-manage" data-id="${b.id}" data-act="afa-gutachten" ${b.afaRateAnnual >= 0.04 || g.cash < 2200 ? 'disabled' : ''}>
-                        ${b.afaRateAnnual >= 0.04 ? '🧾 4%-AfA aktiv ✅' : '🧾 4%-AfA-Gutachten (-2,2k €)'}
+                        ${b.afaRateAnnual >= 0.04 ? '4%-AfA aktiv' : '4%-AfA-Gutachten (-2,2k €)'}
                       </button>
-                      <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="immo-manage" data-id="${b.id}" data-act="sell-building">
-                        💰 Verkaufen (~+${formatCompactEUR(netEquity)})
+                      <button type="button" class="btn-soft btn--warn" data-action="immo-manage" data-id="${b.id}" data-act="sell-building">
+                        Verkaufen (~+${formatCompactEUR(netEquity)})
                       </button>
                     </div>
                   </div>`;
@@ -2905,71 +3063,71 @@ function renderImmoCompanyHubContent(g, m) {
 
     ${
       g.realEstate.devProjects.length > 0
-        ? `<div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
+        ? `<div class="u-stack-md u-mb-4">
             ${g.realEstate.devProjects
               .map((p) => {
                 const phaseInfo = BAUTRAEGER_PHASES.find((bp) => bp.phase === p.phase) || BAUTRAEGER_PHASES[0];
                 return `
-                <div class="white-panel" style="border:2px solid var(--brand-indigo);">
-                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div class="white-panel gw-card--selected">
+                  <div class="u-between">
                     <div>
-                      <strong style="font-size:1.04rem;">${p.emoji} ${esc(p.title)}</strong>
-                      <span style="font-size:0.8rem;color:var(--text-muted);"> · 📍 ${esc(p.location)} · ${p.units} WE (${p.livingSqm} m²) · Ziel-Volumen ${formatCompactEUR(p.targetSaleVolume)}</span>
+                      <strong class="u-text-md">${esc(stripEmojis(p.title))}</strong>
+                      <span class="u-text-xs txt-muted"> · ${esc(stripEmojis(p.location))} · ${p.units} WE (${p.livingSqm} m²) · Zielvolumen ${formatCompactEUR(p.targetSaleVolume)}</span>
                     </div>
-                    <span class="rank-badge">Phase ${p.phase}/5 · ${lex('mabv', `Vorvertrieb ${p.presalePct}%`)}</span>
+                    <span class="gw-badge gw-badge--accent">Phase ${p.phase}/5 · ${lex('mabv', `Vorvertrieb ${p.presalePct}%`)}</span>
                   </div>
 
                   <div class="phase-stepper">
                     ${BAUTRAEGER_PHASES.map(
                       (st) => `
                       <div class="phase-step ${p.phase > st.phase ? 'done' : p.phase === st.phase ? 'active' : ''}">
-                        ${p.phase > st.phase ? '✅ ' : ''}${esc(st.name)}
+                        ${p.phase > st.phase ? `${icon('check', 12)} ` : ''}${esc(stripEmojis(st.name))}
                       </div>`
                     ).join('')}
                   </div>
 
-                  <p style="font-size:0.83rem;color:var(--text-body);margin:6px 0 10px;">
-                    🧭 <strong>Aktueller Projektschritt:</strong> ${esc(phaseInfo.hint)}
+                  <p class="u-text-sm txt-body u-mt-2 u-mb-2">
+                    <strong>Aktueller Projektschritt:</strong> ${esc(stripEmojis(phaseInfo.hint))}
                   </p>
 
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <div class="u-row">
                     ${
                       p.phase === 1
-                        ? `<button type="button" class="btn-cta" style="margin:0;max-width:340px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="soil-report" ${g.cash < 4500 ? 'disabled' : ''}>
-                            🧪 Baugrundgutachten beauftragen (-4.500 € · schützt vor Nachträgen!)
+                        ? `<button type="button" class="btn btn--primary" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="soil-report" ${g.cash < 4500 ? 'disabled' : ''}>
+                            Baugrundgutachten beauftragen (-4.500 € · schützt vor Nachträgen)
                           </button>
                           <button type="button" class="btn-soft" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="skip">
-                            🎲 Ohne Gutachten direkt zum Bauantrag
+                            Ohne Gutachten direkt zum Bauantrag
                           </button>`
                         : p.phase === 2
-                          ? `<button type="button" class="btn-cta" style="margin:0;max-width:380px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="citizen-dialog" ${g.cash < 5500 ? 'disabled' : ''}>
-                              🤝 Bürgerdialog &amp; §34-Abstimmung (-5.500 € · schnellere Bauzeit &amp; +12% Vorvertrieb)
+                          ? `<button type="button" class="btn btn--primary" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="citizen-dialog" ${g.cash < 5500 ? 'disabled' : ''}>
+                              Bürgerdialog &amp; §34-Abstimmung (-5.500 € · schnellere Bauzeit &amp; +12% Vorvertrieb)
                             </button>
                             <button type="button" class="btn-soft" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="standard">
-                              📄 Regulären Bauantrag einreichen (0 €)
+                              Regulären Bauantrag einreichen (0 €)
                             </button>`
                           : p.phase === 3
-                            ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="presale-push" ${g.cash < 7500 ? 'disabled' : ''}>
-                                📣 3D-Exposé &amp; MaBV-Vorvertriebs-Push (-7.500 € · aktuell ${p.presalePct}% / 30%)
+                            ? `<button type="button" class="btn-soft btn--accent" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="presale-push" ${g.cash < 7500 ? 'disabled' : ''}>
+                                3D-Exposé &amp; MaBV-Vorvertrieb (-7.500 € · aktuell ${p.presalePct}% / 30%)
                               </button>
-                              <button type="button" class="btn-cta" style="margin:0;max-width:270px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="gu" ${p.presalePct < 30 ? 'disabled' : ''}>
-                                🛡️ Baustart: GU-Festpreis (ab 30%)
+                              <button type="button" class="btn btn--primary" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="gu" ${p.presalePct < 30 ? 'disabled' : ''}>
+                                Baustart: GU-Festpreis (ab 30%)
                               </button>
-                              <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="einzel" ${p.presalePct < 30 ? 'disabled' : ''}>
-                                ⚙️ Baustart: Einzelvergabe (-9% Baukosten)
+                              <button type="button" class="btn-soft btn--good" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="einzel" ${p.presalePct < 30 ? 'disabled' : ''}>
+                                Baustart: Einzelvergabe (-9% Baukosten)
                               </button>`
                             : p.phase === 4
-                              ? `<div style="padding:8px 14px;background:#f6e1d5;border-radius:12px;font-weight:700;color:var(--brand-indigo);">
-                                  🏗️ Rohbau &amp; Innenausbau laufen (${p.contractingMode === 'einzel' ? 'Einzelvergabe' : 'GU-Festpreis'}) — noch <strong>${p.buildMonthsLeft} Monat(e)</strong> bis zur Abnahme!
+                              ? `<div class="gw-callout gw-callout--accent">
+                                  <strong>Rohbau &amp; Innenausbau laufen</strong> (${p.contractingMode === 'einzel' ? 'Einzelvergabe' : 'GU-Festpreis'}): noch <strong>${p.buildMonthsLeft} Monat(e)</strong> bis zur Abnahme.
                                 </div>`
-                              : `<button type="button" class="btn-cta" style="margin:0;max-width:270px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="weg-single">
-                                  🏢 WEG-Einzelverkauf (~${formatCompactEUR(p.targetSaleVolume)})
+                              : `<button type="button" class="btn btn--primary" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="weg-single">
+                                  WEG-Einzelverkauf (~${formatCompactEUR(p.targetSaleVolume)})
                                 </button>
-                                <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="global-exit">
-                                  🏛️ Global-Exit (~${formatCompactEUR(Math.round(p.targetSaleVolume * 0.91))}${g.legalForm === 'holding' ? ' · §8b steuerfrei!' : ''})
+                                <button type="button" class="btn-soft btn--accent" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="global-exit">
+                                  Global-Verkauf (~${formatCompactEUR(Math.round(p.targetSaleVolume * 0.91))}${g.legalForm === 'holding' ? ' · §8b steuerfrei' : ''})
                                 </button>
-                                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="hold-portfolio">
-                                  🔑 Eigenbestand (${p.units} WE · 5% §7b Neubau-AfA!)
+                                <button type="button" class="btn-soft btn--good" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="hold-portfolio">
+                                  Eigenbestand (${p.units} WE · 5% §7b Neubau-AfA)
                                 </button>`
                     }
                   </div>
@@ -2981,25 +3139,25 @@ function renderImmoCompanyHubContent(g, m) {
     }
 
     <div class="white-panel">
-      <h3 style="margin-top:0;">📐 Verfügbare Baugrundstücke &amp; Konversions-Areale (25 % Grundstücks-EK + 5 % Nebenkosten)</h3>
+      <h3 class="u-mt-0">Verfügbare Baugrundstücke &amp; Konversions-Areale (25 % Grundstücks-EK + 5 % Nebenkosten)</h3>
       <div class="immo-deals-grid">
         ${DEV_PLOT_TEMPLATES.map((tpl) => {
           const landEq = Math.round(tpl.landPrice * 0.3);
           const targetVol = tpl.livingSqm * tpl.targetSalePerSqm;
           return `
             <div class="immo-deal-card">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div class="u-between-start">
                 <div>
-                  <strong style="font-size:0.98rem;display:block;">${tpl.emoji} ${esc(tpl.title)}</strong>
-                  <span style="font-size:0.75rem;color:var(--text-muted);">📍 ${esc(tpl.location)} · ${tpl.units} WE · ${tpl.livingSqm} m² Wohnfläche</span>
+                  <strong class="u-text-md">${esc(stripEmojis(tpl.title))}</strong>
+                  <div class="u-text-xs txt-muted">${esc(stripEmojis(tpl.location))} · ${tpl.units} WE · ${tpl.livingSqm} m² Wohnfläche</div>
                 </div>
-                <span class="rank-badge" style="background:#e6f0e8;color:#24654a;">KfW +${formatCompactEUR(tpl.kfwQngSubsidy)}</span>
+                <span class="gw-badge gw-badge--good">KfW +${formatCompactEUR(tpl.kfwQngSubsidy)}</span>
               </div>
-              <p style="font-size:0.78rem;color:var(--text-body);margin:2px 0;">${esc(tpl.desc)}</p>
-              <div class="stat-line"><span>Grundstück / Baukosten (85% Bankfinanziert)</span><strong>${formatCompactEUR(tpl.landPrice)} / ${formatCompactEUR(tpl.constructionBudget)}</strong></div>
-              <div class="stat-line"><span>Erwartetes Verkaufsvolumen / Zielmiete</span><strong style="color:var(--emerald);">~${formatCompactEUR(targetVol)} (${tpl.targetRentPerSqm} €/m²)</strong></div>
-              <button type="button" class="btn-cta" style="margin:4px 0 0;padding:9px;" data-action="start-bautraeger" data-id="${tpl.id}" ${g.cash < landEq ? 'disabled' : ''}>
-                🏗️ Grundstück ankaufen &amp; Phase 1 starten (-${formatEUR(landEq)} EK)
+              <p class="u-text-xs txt-body u-mt-1 u-mb-1">${esc(stripEmojis(tpl.desc))}</p>
+              <div class="stat-line"><span>Grundstück / Baukosten (85% bankfinanziert)</span><strong>${formatCompactEUR(tpl.landPrice)} / ${formatCompactEUR(tpl.constructionBudget)}</strong></div>
+              <div class="stat-line"><span>Erwartetes Verkaufsvolumen / Zielmiete</span><strong class="txt-good">~${formatCompactEUR(targetVol)} (${tpl.targetRentPerSqm} €/m²)</strong></div>
+              <button type="button" class="btn-cta u-mt-1" data-action="start-bautraeger" data-id="${tpl.id}" ${g.cash < landEq ? 'disabled' : ''}>
+                ${icon('building', 14)}<span>Grundstück ankaufen &amp; Phase 1 starten (-${formatEUR(landEq)} EK)</span>
               </button>
             </div>
           `;
@@ -3016,12 +3174,12 @@ function renderImmoCompanyView(g, m) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">🏘️ Immobilien-Portfolio, Ankauf &amp; 5-Phasen-Bauträger</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
+            <h2 class="u-m-0">${icon('portfolio', 20)} Immobilien-Portfolio, Ankauf &amp; 5-Phasen-Bauträger</h2>
+            <span class="u-text-sm txt-muted">
               ${esc(g.companyName)} (${formatLegalFormBadge(g)}) · Kasse <strong>${formatEUR(g.cash)}</strong> · Netto-Immobilienvermögen <strong>${formatEUR(m.netRealEstateEquity)}</strong>
             </span>
           </div>
-          <button type="button" class="btn-soft" data-action="back-to-tower">← Hauptquartier</button>
+          <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>Zentrale</span></button>
         </div>
 
         ${renderRealEstatePortfolioSceneSVG(g.realEstate.portfolioBuildings, g.realEstate.devProjects, m.pf)}
@@ -3038,53 +3196,53 @@ function renderEmployeeIdeasPanel(g) {
   const workshopReady = g.employees.length > 0 && wsCooldownLeft === 0 && ideas.length < 4;
 
   return `
-    <div class="white-panel" style="margin-top:14px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+    <div class="white-panel u-mt-3">
+      <div class="u-between u-mb-2">
         <div>
-          <h3 style="margin:0;">💡 Mitarbeiter-Ideenschmiede &amp; Tochter-Ausgründungen</h3>
-          <span style="font-size:0.77rem;color:var(--text-muted);">Mitarbeitende entwickeln eigene Produktfunktionen, Tochterfirmen (Spin-offs) &amp; neue Geschäftsideen!</span>
+          <h3 class="u-m-0">${icon('layers', 16)} Mitarbeiter-Ideenschmiede &amp; Tochter-Ausgründungen</h3>
+          <span class="u-text-xs txt-muted">Mitarbeitende entwickeln eigene Produktfunktionen, Tochterfirmen und neue Geschäftsideen.</span>
         </div>
-        <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="team-idea-workshop" ${!workshopReady || g.cash < 1400 ? 'disabled' : ''}>
-          ${wsCooldownLeft > 0 ? `⏳ Ideen-Werkstatt in ${wsCooldownLeft} Mon. bereit` : '💡 Ideen-Werkstatt anstoßen (-1.400 € · 0 AP)'}
+        <button type="button" class="btn-soft btn--accent" data-action="team-idea-workshop" ${!workshopReady || g.cash < 1400 ? 'disabled' : ''}>
+          ${wsCooldownLeft > 0 ? `Ideen-Werkstatt in ${wsCooldownLeft} Mon. bereit` : 'Ideen-Werkstatt anstoßen (-1.400 € · 0 AP)'}
         </button>
       </div>
 
       ${
         ideas.length === 0
-          ? `<p style="font-size:0.82rem;color:var(--text-muted);margin:6px 0;">
-              Aktuell keine offenen Einreichungen — gib Mitarbeitenden in der Personalakte den Fokus <strong>„💡 Ideen- &amp; Spin-off-Fokus“</strong>, buche Fach-Weiterbildungen oder starte oben eine Ideen-Werkstatt!
+          ? `<p class="u-text-xs txt-muted u-mt-1 u-mb-1">
+              Aktuell liegen keine offenen Einreichungen vor. Gib Mitarbeitenden in der Personalakte den Ideen-Schwerpunkt, buche Weiterbildungen oder starte oben eine Ideen-Werkstatt.
             </p>`
           : ideas
               .map(
                 (idObj) => `
               <div class="idea-proposal-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span class="rank-badge">${esc(idObj.badge)}</span>
-                  <span style="font-size:0.76rem;color:var(--text-muted);">Eingereicht von <strong>${esc(idObj.empName)}</strong></span>
+                <div class="u-between">
+                  <span class="rank-badge">${esc(stripEmojis(idObj.badge))}</span>
+                  <span class="u-text-xs txt-muted">Eingereicht von <strong>${esc(idObj.empName)}</strong></span>
                 </div>
-                <strong style="display:block;font-size:0.96rem;margin:5px 0 3px;">${esc(idObj.title)}</strong>
-                <p style="font-size:0.8rem;color:var(--text-body);margin:0 0 8px;">„${esc(idObj.pitch)}“</p>
-                <div style="display:flex;gap:7px;flex-wrap:wrap;">
+                <strong class="u-text-md u-mt-1">${esc(stripEmojis(idObj.title))}</strong>
+                <p class="u-text-xs txt-body u-mt-1 u-mb-2">„${esc(stripEmojis(idObj.pitch))}“</p>
+                <div class="u-row-tight">
                   ${
                     idObj.kind === 'feature'
-                      ? `<button type="button" class="btn-cta" style="margin:0;padding:7px 12px;max-width:340px;font-size:0.82rem;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="implement" ${g.cash < idObj.implementCost ? 'disabled' : ''}>
-                          🚀 Funktion umsetzen (-${formatEUR(idObj.implementCost)} · ${esc(idObj.effectSummary)})
+                      ? `<button type="button" class="btn btn--primary btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="implement" ${g.cash < idObj.implementCost ? 'disabled' : ''}>
+                          Funktion umsetzen (-${formatEUR(idObj.implementCost)} · ${esc(stripEmojis(idObj.effectSummary))})
                         </button>`
                       : idObj.kind === 'spinoff'
-                        ? `<button type="button" class="btn-cta" style="margin:0;padding:7px 12px;max-width:330px;font-size:0.82rem;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-launch" ${g.cash < idObj.spinoffSeedCost ? 'disabled' : ''}>
-                            🚀 Tochterfirma ausgründen (-${formatEUR(idObj.spinoffSeedCost)} · 45% Anteil · +${formatEUR(idObj.monthlyProfitShare)}/M.)
+                        ? `<button type="button" class="btn btn--primary btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-launch" ${g.cash < idObj.spinoffSeedCost ? 'disabled' : ''}>
+                            Tochterfirma ausgründen (-${formatEUR(idObj.spinoffSeedCost)} · 45% Anteil · +${formatEUR(idObj.monthlyProfitShare)}/M.)
                           </button>
-                          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-internal" ${g.cash < idObj.internalCost ? 'disabled' : ''}>
-                            🏢 Intern als Sparte (-${formatEUR(idObj.internalCost)})
+                          <button type="button" class="btn-soft btn--good btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-internal" ${g.cash < idObj.internalCost ? 'disabled' : ''}>
+                            Intern als Sparte (-${formatEUR(idObj.internalCost)})
                           </button>`
-                        : `<button type="button" class="btn-cta" style="margin:0;padding:7px 12px;max-width:310px;font-size:0.82rem;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-license" ${g.cash < idObj.licenseCost ? 'disabled' : ''}>
-                            📜 Lizenzmodell starten (-${formatEUR(idObj.licenseCost)} → +${formatEUR(idObj.monthlyLicenseIncome)}/M.)
+                        : `<button type="button" class="btn btn--primary btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-license" ${g.cash < idObj.licenseCost ? 'disabled' : ''}>
+                            Lizenzmodell starten (-${formatEUR(idObj.licenseCost)} → +${formatEUR(idObj.monthlyLicenseIncome)}/M.)
                           </button>
-                          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-sell">
-                            💰 Konzept verkaufen (+${formatEUR(idObj.instantSaleBonus)} sofort!)
+                          <button type="button" class="btn-soft btn--good btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-sell">
+                            Konzept verkaufen (+${formatEUR(idObj.instantSaleBonus)})
                           </button>`
                   }
-                  <button type="button" class="btn-soft" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="archive">🙏 400 € Prämie &amp; ablehnen</button>
+                  <button type="button" class="btn-soft btn--sm" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="archive">400 € Prämie &amp; ablehnen</button>
                 </div>
               </div>`
               )
@@ -3093,18 +3251,18 @@ function renderEmployeeIdeasPanel(g) {
 
       ${
         spinoffs.length > 0
-          ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-light);">
-              <strong style="font-size:0.84rem;display:block;margin-bottom:6px;">🏢 Aktive Tochterfirmen / Spin-offs im Konzernverbund:</strong>
+          ? `<div class="u-border-top u-stack-sm">
+              <strong class="u-text-sm">Aktive Tochterfirmen im Unternehmensverbund</strong>
               ${spinoffs
                 .map(
                   (sp) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;background:#e6f0e8;border-radius:12px;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-                  <div style="font-size:0.82rem;">
-                    <strong>🚀 ${esc(sp.name)}</strong> (${sp.equityPct}% Anteil · GF ${esc(sp.founderName)})<br/>
-                    <span style="color:#24654a;">Gewinnabführung: <strong>+${formatEUR(sp.monthlyProfitShare)}/Mon.</strong> · Firmenwert: ${formatEUR(sp.valuation)}</span>
+                <div class="gw-callout gw-callout--good u-between">
+                  <div class="u-text-xs">
+                    <strong>${esc(stripEmojis(sp.name))}</strong> (${sp.equityPct}% Anteil · GF ${esc(sp.founderName)})<br/>
+                    <span class="txt-good">Gewinnabführung: <strong>+${formatEUR(sp.monthlyProfitShare)}/Mon.</strong> · Firmenwert: ${formatEUR(sp.valuation)}</span>
                   </div>
-                  <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sell-spinoff" data-id="${sp.id}">
-                    🥂 Anteil verkaufen (~+${formatCompactEUR(Math.round(sp.valuation * (sp.equityPct / 100)))})
+                  <button type="button" class="btn-soft btn--warn btn--sm" data-action="sell-spinoff" data-id="${sp.id}">
+                    Anteil verkaufen (~+${formatCompactEUR(Math.round(sp.valuation * (sp.equityPct / 100)))})
                   </button>
                 </div>`
                 )
@@ -3127,49 +3285,51 @@ function renderApAndCostRdPanel(g, m) {
 
   return `
     <div class="white-panel">
-      <h3>⚡ Zusätzliche Aktionspunkte (AP) durch Entwicklung generieren</h3>
+      <h3>${icon('ap', 16)} Zusätzliche Aktionspunkte durch Entwicklung</h3>
       <div class="stat-line">
         <span>Aktuelles monatliches AP-Kontingent</span>
-        <strong style="color:var(--brand-indigo);font-size:1.05rem;">${m.maxAp} AP / Monat (${m.baseTeamAp} Basis + ${m.rdApBonus} F&amp;E)</strong>
+        <strong class="txt-accent u-text-md">${m.maxAp} AP / Monat (${m.baseTeamAp} Basis + ${m.rdApBonus} F&amp;E)</strong>
       </div>
 
       ${
         nextApTier
-          ? `<div style="padding:11px 13px;background:#f6e1d5;border:1.5px solid #e7a384;border-radius:14px;margin:10px 0;">
-              <div style="display:flex;justify-content:space-between;gap:8px;">
-                <strong>${esc(nextApTier.name)}</strong>
+          ? `<div class="gw-callout gw-callout--accent u-mt-2 u-mb-2 u-stack-xs">
+              <div class="u-between">
+                <strong>${esc(stripEmojis(nextApTier.name))}</strong>
                 <span class="rank-badge">ab Stufe ${nextApTier.minProductLevel}</span>
               </div>
-              <p style="font-size:0.78rem;color:var(--text-body);margin:4px 0 8px;">${esc(nextApTier.desc)}</p>
-              <button type="button" class="btn-cta" style="margin:0;padding:9px;" data-action="dev-ap-tier" ${g.actionsLeft < 1 || g.productLevel < nextApTier.minProductLevel || g.cash < effApCost ? 'disabled' : ''}>
-                ⚡ Dauerhaft +1 AP/Monat entwickeln (-${formatEUR(effApCost)} · 1 AP)
+              <p class="u-text-xs txt-body u-m-0">${esc(stripEmojis(nextApTier.desc))}</p>
+              <button type="button" class="btn-cta u-mt-1" data-action="dev-ap-tier" ${g.actionsLeft < 1 || g.productLevel < nextApTier.minProductLevel || g.cash < effApCost ? 'disabled' : ''}>
+                Dauerhaft +1 AP/Monat entwickeln (-${formatEUR(effApCost)} · 1 AP)
               </button>
             </div>`
-          : `<div style="padding:9px 12px;background:#e6f0e8;border-radius:12px;color:#24654a;font-weight:700;font-size:0.82rem;margin:10px 0;">
-              👑 Maximale F&amp;E-Automatisierung erreicht (+3 dauerhafte Zusatz-AP jeden Monat aktiv)!
+          : `<div class="gw-callout gw-callout--good u-mt-2 u-mb-2 u-text-xs">
+              <strong>Maximale F&amp;E-Automatisierung erreicht</strong> (+3 dauerhafte Zusatz-AP jeden Monat aktiv).
             </div>`
       }
 
-      <button type="button" class="btn-soft" style="width:100%;border-color:#2e7d57;color:#24654a;" data-action="dev-ap-sprint" ${!sprintReady || g.cash < sprintCost ? 'disabled' : ''}>
-        ${sprintReady ? `🚀 Entwicklungs- & Automatisierungs-Sprint starten (-${formatEUR(sprintCost)} · 0 AP → sofort +1 AP!)` : `⏳ Automatisierungs-Sprint in ${sprintWait} Mon. wieder bereit`}
+      <button type="button" class="btn-soft btn--good u-w-full" data-action="dev-ap-sprint" ${!sprintReady || g.cash < sprintCost ? 'disabled' : ''}>
+        ${sprintReady ? `Automatisierungs-Sprint starten (-${formatEUR(sprintCost)} · 0 AP → sofort +1 AP)` : `Automatisierungs-Sprint in ${sprintWait} Mon. wieder bereit`}
       </button>
 
-      <h3 style="margin-top:16px;">🔧 Dauerhafte Kostensenkung durch F&amp;E (0 AP)</h3>
-      <div style="display:flex;flex-direction:column;gap:9px;">
+      <h3 class="u-mt-4">${icon('wrench', 16)} Dauerhafte Kostensenkung durch F&amp;E (0 AP)</h3>
+      <div class="u-stack-sm">
         ${COST_RD_UPGRADES.map((up) => {
           const key = up.id === 'lean_overhead' ? 'leanOverheadLevel' : 'unitEfficiencyLevel';
           const lvl = g.operations?.[key] || 0;
           const cost = Math.round(up.baseCost * Math.pow(1.65, lvl) * (1 - m.devDiscount * 0.5));
           return `
-            <div style="padding:10px 12px;background:var(--surface-soft);border-radius:13px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:0.85rem;">${esc(up.name)}</strong>
+            <div class="gw-card gw-card--sunk u-stack-xs">
+              <div class="u-between">
+                <strong class="u-text-sm">${esc(stripEmojis(up.name))}</strong>
                 <span class="rank-badge">Stufe ${lvl}/${up.maxLevel} (-${Math.round(lvl * up.savingPerLevelPct * 100)}%)</span>
               </div>
-              <div style="font-size:0.75rem;color:var(--text-body);margin:3px 0 7px;">${esc(up.desc)}</div>
-              <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="dev-cost-rd" data-id="${up.id}" ${lvl >= up.maxLevel || g.cash < cost ? 'disabled' : ''}>
-                ${lvl >= up.maxLevel ? '✅ Maximal optimiert' : `🔧 Stufe ${lvl + 1} entwickeln (-${formatEUR(cost)})`}
-              </button>
+              <div class="u-text-xs txt-body">${esc(stripEmojis(up.desc))}</div>
+              <div>
+                <button type="button" class="btn-soft btn--accent btn--sm" data-action="dev-cost-rd" data-id="${up.id}" ${lvl >= up.maxLevel || g.cash < cost ? 'disabled' : ''}>
+                  ${lvl >= up.maxLevel ? 'Maximal optimiert' : `Stufe ${lvl + 1} entwickeln (-${formatEUR(cost)})`}
+                </button>
+              </div>
             </div>`;
         }).join('')}
       </div>
@@ -3197,64 +3357,62 @@ function renderCostsView(g, m) {
       <div class="room-detail-wrap">
         <div class="room-topbar">
           <div>
-            <h2 style="margin:0;">💸 Monatskosten-Aufschlüsselung &amp; Direkt-Steuerung</h2>
-            <span style="font-size:0.84rem;color:var(--text-muted);">
-              Einnahmen <strong style="color:var(--emerald);">+${formatEUR(totalInflow)}</strong> − Gesamtabfluss <strong style="color:var(--coral);">-${formatEUR(cb.totalCashOutflow)}</strong> = Netto-Cashflow <strong style="color:${m.netCashflow >= 0 ? 'var(--emerald)' : 'var(--coral)'};">${m.netCashflow >= 0 ? '+' : ''}${formatEUR(m.netCashflow)}/Mon.</strong>
+            <h2 class="u-m-0">${icon('ledger', 20)} Monatskosten-Aufschlüsselung &amp; Direkt-Steuerung</h2>
+            <span class="u-text-sm txt-muted">
+              Einnahmen <strong class="txt-good">+${formatEUR(totalInflow)}</strong> − Gesamtabfluss <strong class="txt-bad">-${formatEUR(cb.totalCashOutflow)}</strong> = Netto-Ergebnis <strong class="${m.netCashflow >= 0 ? 'txt-good' : 'txt-bad'}">${m.netCashflow >= 0 ? '+' : ''}${formatEUR(m.netCashflow)}/Mon.</strong>
             </span>
           </div>
-          <button type="button" class="btn-soft" data-action="back-to-tower">← Hauptquartier</button>
+          <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>Zentrale</span></button>
         </div>
 
-        <div class="white-panel" style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <strong>📊 Prozentuale Zusammensetzung deiner ${formatEUR(cb.totalCashOutflow)} Monatsausgaben:</strong>
-            <span style="font-size:0.78rem;color:var(--emerald);font-weight:700;">
-              Durch F&amp;E &amp; Gebäude-Upgrades bereits gespart: -${formatEUR(cb.overheadSavedEur + cb.varCostSavedEur + cb.upgradeOpSaving)} / Monat!
+        <div class="white-panel u-mb-3">
+          <div class="u-between">
+            <strong>Prozentuale Zusammensetzung deiner ${formatEUR(cb.totalCashOutflow)} Monatsausgaben</strong>
+            <span class="u-text-xs txt-good u-fw-700">
+              Durch F&amp;E &amp; Gebäude-Ausbau bereits gespart: -${formatEUR(cb.overheadSavedEur + cb.varCostSavedEur + cb.upgradeOpSaving)} / Monat
             </span>
           </div>
           <div class="cost-bar-track" aria-hidden="true">
-            <div class="cost-bar-seg" style="width:${pct(cb.totalPersonnelCost)}%;background:#b4532f;" title="Personal"></div>
-            <div class="cost-bar-seg" style="width:${pct(cb.fixedOverhead)}%;background:#f59e0b;" title="Basis-Fixkosten"></div>
-            <div class="cost-bar-seg" style="width:${pct(cb.variableCosts)}%;background:#8e7fc4;" title="Variable Stück-/Objektkosten"></div>
-            <div class="cost-bar-seg" style="width:${pct(officeTotal)}%;background:#3f6b9a;" title="Büro & Betrieb"></div>
-            <div class="cost-bar-seg" style="width:${pct(mktTotal)}%;background:#b4532f;" title="Marketing"></div>
-            <div class="cost-bar-seg" style="width:${pct(debtTotal)}%;background:#b23a2a;" title="Zins & Tilgung"></div>
-            <div class="cost-bar-seg" style="width:${pct(esgTotal + taxTotal)}%;background:#3f9a6e;" title="Steuern & ESG"></div>
+            <div class="cost-bar-seg cost-seg--personnel" style="width:${pct(cb.totalPersonnelCost)}%;" title="Personal"></div>
+            <div class="cost-bar-seg cost-seg--overhead" style="width:${pct(cb.fixedOverhead)}%;" title="Basis-Fixkosten"></div>
+            <div class="cost-bar-seg cost-seg--variable" style="width:${pct(cb.variableCosts)}%;" title="Variable Stück-/Objektkosten"></div>
+            <div class="cost-bar-seg cost-seg--office" style="width:${pct(officeTotal)}%;" title="Büro & Betrieb"></div>
+            <div class="cost-bar-seg cost-seg--marketing" style="width:${pct(mktTotal)}%;" title="Marketing"></div>
+            <div class="cost-bar-seg cost-seg--debt" style="width:${pct(debtTotal)}%;" title="Zins & Tilgung"></div>
+            <div class="cost-bar-seg cost-seg--tax" style="width:${pct(esgTotal + taxTotal)}%;" title="Steuern & ESG"></div>
           </div>
         </div>
 
         <div class="room-columns">
-          <!-- Linke Spalte: Alle Kostenblöcke einzeln erklärt & direkt anpassbar! -->
           <div>
             <div class="white-panel">
-              <h3 style="margin-top:0;">🔍 Alle Kostenpositionen einzeln prüfen &amp; sofort anpassen</h3>
+              <h3 class="u-mt-0">Alle Kostenpositionen einzeln prüfen &amp; anpassen</h3>
 
-              <!-- 1. Personal -->
               <div class="cost-row-card">
                 <div class="cost-row-head">
-                  <strong>👥 1. Personal, GF-Gehalt &amp; Lohnnebenkosten (${pct(cb.totalPersonnelCost)}%)</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(cb.totalPersonnelCost)} / Mon.</strong>
+                  <strong>1. Personal, GF-Gehalt &amp; Lohnnebenkosten (${pct(cb.totalPersonnelCost)}%)</strong>
+                  <strong class="txt-bad">-${formatEUR(cb.totalPersonnelCost)} / Mon.</strong>
                 </div>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;">
-                  Team-Brutto: ${formatEUR(cb.grossSalaries)} · GF-Gehalt: ${formatEUR(cb.ceoGross)} · Arbeitgeber-Abgaben (20%): ${formatEUR(cb.payrollTaxes)}${cb.companyCarCost > 0 ? ` · E-Dienstwagen: ${formatEUR(cb.companyCarCost)}` : ''}
+                <div class="u-text-xs txt-body u-mt-1">
+                  Team-Brutto: ${formatEUR(cb.grossSalaries)} · GF-Gehalt: ${formatEUR(cb.ceoGross)} · Arbeitgeber-Abgaben (20%): ${formatEUR(cb.payrollTaxes)}${cb.companyCarCost > 0 ? ` · Dienstwagen: ${formatEUR(cb.companyCarCost)}` : ''}
                 </div>
                 ${
                   g.employees.length > 0
-                    ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">
+                    ? `<div class="u-stack-xs u-mt-2">
                         ${g.employees
                           .map((emp) => {
                             const empFullCost = Math.round(emp.salary * ((emp.hoursPct || 100) / 100) * 1.2);
                             const sev = Math.round(emp.salary * 0.5);
                             return `
-                            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gw-surface);padding:6px 9px;border-radius:10px;font-size:0.77rem;gap:6px;flex-wrap:wrap;">
+                            <div class="gw-card gw-card--sunk u-between u-text-xs">
                               <span><strong>${esc(emp.name)}</strong> (${emp.hoursPct || 100}%) · inkl. AG-Anteil <strong>-${formatEUR(empFullCost)}/M.</strong></span>
-                              <div style="display:flex;gap:4px;">
+                              <div class="u-row-tight">
                                 ${[100, 80, 60]
                                   .map(
-                                    (h) => `<button type="button" class="btn-soft" style="padding:2px 7px;font-size:0.71rem;${(emp.hoursPct || 100) === h ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="cost-emp-hours" data-emp="${emp.id}" data-hours="${h}">${h}%</button>`
+                                    (h) => `<button type="button" class="btn-soft btn--sm ${(emp.hoursPct || 100) === h ? 'is-selected' : ''}" data-action="cost-emp-hours" data-emp="${emp.id}" data-hours="${h}">${h}%</button>`
                                   )
                                   .join('')}
-                                <button type="button" class="btn-soft" style="padding:2px 8px;font-size:0.71rem;color:var(--coral);border-color:#e9b4a9;" data-action="emp-dismiss" data-emp="${emp.id}" ${g.cash < sev ? 'disabled' : ''}>🚪 Entlassen (Abf. ${formatEUR(sev)})</button>
+                                <button type="button" class="btn-soft btn--bad btn--sm" data-action="emp-dismiss" data-emp="${emp.id}" ${g.cash < sev ? 'disabled' : ''}>Entlassen (Abf. ${formatEUR(sev)})</button>
                               </div>
                             </div>`;
                           })
@@ -3265,104 +3423,98 @@ function renderCostsView(g, m) {
                 ${
                   cb.ceoGross > 0
                     ? `<div class="cost-row-actions">
-                        <button type="button" class="btn-soft" data-action="cost-cut-ceo" data-val="${Math.max(0, cb.ceoGross - 1000)}">↘️ GF-Gehalt -1.000 €</button>
-                        <button type="button" class="btn-soft" data-action="cost-cut-ceo" data-val="0">⏸️ GF-Gehalt auf 0 € setzen</button>
+                        <button type="button" class="btn-soft btn--sm" data-action="cost-cut-ceo" data-val="${Math.max(0, cb.ceoGross - 1000)}">GF-Gehalt -1.000 €</button>
+                        <button type="button" class="btn-soft btn--sm" data-action="cost-cut-ceo" data-val="0">GF-Gehalt auf 0 € setzen</button>
                       </div>`
                     : ''
                 }
               </div>
 
-              <!-- 2. Basis-Fixkosten -->
               <div class="cost-row-card">
                 <div class="cost-row-head">
-                  <strong>⚙️ 2. Basis-Fixkosten &amp; Regionale Infrastruktur (${pct(cb.fixedOverhead)}%)</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(cb.fixedOverhead)} / Mon.</strong>
+                  <strong>2. Basis-Fixkosten &amp; Regionale Infrastruktur (${pct(cb.fixedOverhead)}%)</strong>
+                  <strong class="txt-bad">-${formatEUR(cb.fixedOverhead)} / Mon.</strong>
                 </div>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;">
-                  Roh-Fixkosten (${g.markets} Region(en), Infra-Stufe ${g.infraLevel}): ${formatEUR(cb.rawFixedOverhead)} · F&amp;E-Ersparnis: <strong style="color:var(--emerald);">-${formatEUR(cb.overheadSavedEur)} (-${Math.round(cb.overheadCutPct * 100)}%)</strong>
+                <div class="u-text-xs txt-body u-mt-1">
+                  Roh-Fixkosten (${g.markets} Region(en), Infra-Stufe ${g.infraLevel}): ${formatEUR(cb.rawFixedOverhead)} · F&amp;E-Ersparnis: <strong class="txt-good">-${formatEUR(cb.overheadSavedEur)} (-${Math.round(cb.overheadCutPct * 100)}%)</strong>
                 </div>
               </div>
 
-              <!-- 3. Variable Stück- & Objektkosten -->
               <div class="cost-row-card">
                 <div class="cost-row-head">
-                  <strong>📦 3. Variable Stück- &amp; Objektbewirtschaftung (${pct(cb.variableCosts)}%)</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(cb.variableCosts)} / Mon.</strong>
+                  <strong>3. Variable Stück- &amp; Objektbewirtschaftung (${pct(cb.variableCosts)}%)</strong>
+                  <strong class="txt-bad">-${formatEUR(cb.variableCosts)} / Mon.</strong>
                 </div>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;">
-                  ${g.customers} Einheiten × ${m.varCostPerCustomer} €${cb.pfNonRecovCosts > 0 ? ` + Haus-Instandhaltung ${formatEUR(cb.pfNonRecovCosts)}` : ''} · F&amp;E-Ersparnis: <strong style="color:var(--emerald);">-${formatEUR(cb.varCostSavedEur)} (-${Math.round(cb.varCostCutPct * 100)}%)</strong>
+                <div class="u-text-xs txt-body u-mt-1">
+                  ${g.customers} Einheiten × ${m.varCostPerCustomer} €${cb.pfNonRecovCosts > 0 ? ` + Haus-Instandhaltung ${formatEUR(cb.pfNonRecovCosts)}` : ''} · F&amp;E-Ersparnis: <strong class="txt-good">-${formatEUR(cb.varCostSavedEur)} (-${Math.round(cb.varCostCutPct * 100)}%)</strong>
                 </div>
               </div>
 
-              <!-- 4. Büro & Gebäude-Upgrades -->
               <div class="cost-row-card">
                 <div class="cost-row-head">
-                  <strong>🏢 4. Büromiete &amp; Standort-Nebenkosten (${pct(officeTotal)}%)</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(officeTotal)} / Mon.</strong>
+                  <strong>4. Büromiete &amp; Standort-Nebenkosten (${pct(officeTotal)}%)</strong>
+                  <strong class="txt-bad">-${formatEUR(officeTotal)} / Mon.</strong>
                 </div>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;">
-                  Miete: ${formatEUR(cb.hqRent)} + Betriebskosten: ${formatEUR(cb.hqOperatingCost)} ${cb.subleaseIncome > 0 ? `· Gegenrechnung Untervermietung: <strong style="color:var(--emerald);">+${formatEUR(cb.subleaseIncome)}/M.</strong>` : ''}
+                <div class="u-text-xs txt-body u-mt-1">
+                  Miete: ${formatEUR(cb.hqRent)} + Betriebskosten: ${formatEUR(cb.hqOperatingCost)} ${cb.subleaseIncome > 0 ? `· Gegenrechnung Untervermietung: <strong class="txt-good">+${formatEUR(cb.subleaseIncome)}/M.</strong>` : ''}
                 </div>
                 <div class="cost-row-actions">
                   ${
                     m.freeDesks > 0
-                      ? `<button type="button" class="btn-soft" style="${g.realEstate.subleaseFreeDesks ? 'background:#e6f0e8;border-color:#2e7d57;color:#24654a;' : ''}" data-action="toggle-sublease">
-                          🔑 ${g.realEstate.subleaseFreeDesks ? `Untervermietung aktiv (+${m.freeDesks * 180} €)` : `${m.freeDesks} freie Plätze untervermieten (+${m.freeDesks * 180} €/M.)`}
+                      ? `<button type="button" class="btn-soft btn--sm ${g.realEstate.subleaseFreeDesks ? 'btn--good' : ''}" data-action="toggle-sublease">
+                          ${g.realEstate.subleaseFreeDesks ? `Untervermietung aktiv (+${m.freeDesks * 180} €)` : `${m.freeDesks} freie Plätze untervermieten (+${m.freeDesks * 180} €/M.)`}
                         </button>`
                       : ''
                   }
                   ${
                     !g.realEstate.hqOwned && g.realEstate.hqId !== 'coworking' && m.usedDesks <= 5
-                      ? `<button type="button" class="btn-soft" data-action="rent-hq" data-id="coworking">🏢 Zurück ins Co-Working (650 €/M.)</button>`
+                      ? `<button type="button" class="btn-soft btn--sm" data-action="rent-hq" data-id="coworking">Zurück ins Co-Working (650 €/M.)</button>`
                       : ''
                   }
                   ${BUILDING_UPGRADES.filter((u) => u.opSaving > 0 && !g.realEstate.upgrades.includes(u.id))
                     .map(
                       (up) => `
-                    <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="buy-upgrade" data-id="${up.id}" ${!g.realEstate.hqOwned || g.cash < up.cost ? 'disabled' : ''}>
-                      ${esc(up.name)} (-${up.opSaving} €/M. sparen · ${g.realEstate.hqOwned ? formatCompactEUR(up.cost) : 'Eigentums-HQ nötig'})
+                    <button type="button" class="btn-soft btn--good btn--sm" data-action="buy-upgrade" data-id="${up.id}" ${!g.realEstate.hqOwned || g.cash < up.cost ? 'disabled' : ''}>
+                      ${esc(stripEmojis(up.name))} (-${up.opSaving} €/M. sparen · ${g.realEstate.hqOwned ? formatCompactEUR(up.cost) : 'Eigentums-HQ nötig'})
                     </button>`
                     )
                     .join('')}
                 </div>
               </div>
 
-              <!-- 5. Marketing -->
               <div class="cost-row-card">
                 <div class="cost-row-head">
-                  <strong>📡 5. Dauer-Marketing &amp; Konversions-Tests (${pct(mktTotal)}%)</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(mktTotal)} / Mon.</strong>
+                  <strong>5. Dauer-Marketing &amp; Konversions-Tests (${pct(mktTotal)}%)</strong>
+                  <strong class="txt-bad">-${formatEUR(mktTotal)} / Mon.</strong>
                 </div>
                 <div class="cost-row-actions">
                   ${
                     cb.marketingRecurring > 0
-                      ? `<button type="button" class="btn-soft" data-action="cost-cut-mkt" data-val="${Math.floor(cb.marketingRecurring / 2)}">↘️ Budget halbieren (${formatEUR(Math.floor(cb.marketingRecurring / 2))})</button>
-                         <button type="button" class="btn-soft" data-action="cost-cut-mkt" data-val="0">⏸️ Auf 0 € pausieren</button>`
-                      : `<button type="button" class="btn-soft" data-action="quick-nav" data-room="hype">📡 Marketing-Pult öffnen</button>`
+                      ? `<button type="button" class="btn-soft btn--sm" data-action="cost-cut-mkt" data-val="${Math.floor(cb.marketingRecurring / 2)}">Budget halbieren (${formatEUR(Math.floor(cb.marketingRecurring / 2))})</button>
+                         <button type="button" class="btn-soft btn--sm" data-action="cost-cut-mkt" data-val="0">Auf 0 € pausieren</button>`
+                      : `<button type="button" class="btn-soft btn--sm" data-action="quick-nav" data-room="hype">Marketing-Pult öffnen</button>`
                   }
-                  ${cb.abTestingFee > 0 ? `<button type="button" class="btn-soft" data-action="toggle-ab-test">🧪 Tests ausschalten (-450 €/M. sparen)</button>` : ''}
+                  ${cb.abTestingFee > 0 ? `<button type="button" class="btn-soft btn--sm" data-action="toggle-ab-test">Tests ausschalten (-450 €/M. sparen)</button>` : ''}
                 </div>
               </div>
 
-              <!-- 6. Zins, Tilgung & Steuern -->
-              <div class="cost-row-card" style="margin-bottom:0;">
+              <div class="cost-row-card u-mb-0">
                 <div class="cost-row-head">
-                  <strong>🏦 6. Kapitaldienst (${formatEUR(debtTotal)}) + Steuern &amp; ESG (${formatEUR(taxTotal + esgTotal)})</strong>
-                  <strong style="color:var(--coral);">-${formatEUR(debtTotal + taxTotal + esgTotal)} / Mon.</strong>
+                  <strong>6. Kapitaldienst (${formatEUR(debtTotal)}) + Steuern &amp; ESG (${formatEUR(taxTotal + esgTotal)})</strong>
+                  <strong class="txt-bad">-${formatEUR(debtTotal + taxTotal + esgTotal)} / Mon.</strong>
                 </div>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;">
+                <div class="u-text-xs txt-body u-mt-1">
                   Kreditzins: ${formatEUR(cb.bankLoanInterest)} · Hypothek Zins+Tilgung: ${formatEUR(cb.mortgageInterest + cb.mortgagePrincipal)}${cb.silentMezzanineFee > 0 ? ` · Stille Beteiligung: ${formatEUR(cb.silentMezzanineFee)}` : ''} · Kanzlei &amp; Ertragsteuer: ${formatEUR(taxTotal)} · ESG &amp; CO₂: ${formatEUR(esgTotal)}
                 </div>
                 <div class="cost-row-actions">
-                  ${g.bankDebt > 0 ? `<button type="button" class="btn-soft" data-action="repay-loan">🏦 Bankkredit tilgen (${formatEUR(g.bankDebt)})</button>` : ''}
-                  ${g.realEstate.mortgageDebt > 0 ? `<button type="button" class="btn-soft" data-action="repay-mortgage" ${g.cash < 5000 ? 'disabled' : ''}>🏠 15.000 € Hypothek sondertilgen</button>` : ''}
-                  <button type="button" class="btn-soft" data-action="quick-bank-tab" data-tab="taxes">🧾 Steuer-Hebel anpassen</button>
+                  ${g.bankDebt > 0 ? `<button type="button" class="btn-soft btn--sm" data-action="repay-loan">Bankkredit tilgen (${formatEUR(g.bankDebt)})</button>` : ''}
+                  ${g.realEstate.mortgageDebt > 0 ? `<button type="button" class="btn-soft btn--sm" data-action="repay-mortgage" ${g.cash < 5000 ? 'disabled' : ''}>15.000 € Hypothek sondertilgen</button>` : ''}
+                  <button type="button" class="btn-soft btn--sm" data-action="quick-bank-tab" data-tab="taxes">Steuer-Hebel anpassen</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Rechte Spalte: F&E-AP-Generierung, Kostensenkungs-Entwicklung & Mitarbeiter-Ideen -->
           <div>
             ${renderApAndCostRdPanel(g, m)}
             ${renderEmployeeIdeasPanel(g)}
@@ -5167,15 +5319,14 @@ function renderInner(root) {
   }
   document.body.classList.toggle('dark-mode', Boolean(ui.darkMode));
 
-  // Dauerhaftes GründerPhone rechts am Rand + Schwebende Monats-Kontrollleiste unten rechts!
+  // Ausklappbares GründerPhone (geöffnet über das Top-HUD; die alte schwebende Leiste unten rechts entfällt!)
   const phoneDrawerHtml = ui.screen === 'play' && ui.game && playMetrics ? renderSmartphoneDrawer(ui.game, playMetrics, ui.mp) : '';
-  const floatingDockHtml = ui.screen === 'play' && ui.game && playMetrics ? renderFloatingControlDock(ui.game, playMetrics) : '';
 
   const crashBanner = ui.lastCrash
-    ? `<div class="crash-banner" role="alert"><span>🚨 <strong>Fehler/Hänger erkannt:</strong> ${esc(ui.lastCrash.message.slice(0, 90))}</span><span style="display:flex;gap:6px;"><button type="button" class="btn-soft" style="padding:3px 9px;font-size:0.75rem;" data-action="copy-crash-report">📋 Bericht kopieren</button><button type="button" class="btn-soft" style="padding:3px 9px;font-size:0.75rem;" data-action="dismiss-crash">OK</button></span></div>`
+    ? `<div class="crash-banner" role="alert"><span><strong>Fehler erkannt:</strong> ${esc(ui.lastCrash.message.slice(0, 90))}</span><span class="u-row-tight"><button type="button" class="btn-soft" data-action="copy-crash-report">Bericht kopieren</button><button type="button" class="btn-soft" data-action="dismiss-crash">Schließen</button></span></div>`
     : '';
-  const toastHtml = ui.toast ? `<div class="floating-toast" role="status">${esc(ui.toast)}</div>` : '';
-  root.innerHTML = `${crashBanner}${html}${phoneDrawerHtml}${floatingDockHtml}${renderOverlays()}${toastHtml}`;
+  const toastHtml = ui.toast ? `<div class="floating-toast" role="status">${esc(stripEmojis(ui.toast))}</div>` : '';
+  root.innerHTML = `${crashBanner}${html}${phoneDrawerHtml}${renderOverlays()}${toastHtml}`;
 
   bindDynamicInputs();
 }
@@ -5264,24 +5415,48 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
   applyDynastyBonusesToNewGame(ui.game, ui.dynasty);
   ui.elevatorFloor = 1;
   ui.scoreSubmitted = false;
+  ui.hudMenuOpen = false;
+  ui.speedMenuOpen = false;
   ui.screen = 'play';
   saveGame();
-  spawnConfetti();
 }
 
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
-  if (!el) return;
+  if (!el) {
+    if ((ui.hudMenuOpen || ui.speedMenuOpen) && !e.target.closest('.hud-popover')) {
+      ui.hudMenuOpen = false;
+      ui.speedMenuOpen = false;
+      render();
+    }
+    return;
+  }
   const act = el.dataset.action;
+  if (act !== 'toggle-hud-menu' && act !== 'toggle-speed-menu') {
+    ui.hudMenuOpen = false;
+    ui.speedMenuOpen = false;
+  }
   try {
   switch (act) {
+    case 'toggle-hud-menu':
+      playTone('click');
+      ui.speedMenuOpen = false;
+      ui.hudMenuOpen = !ui.hudMenuOpen;
+      render();
+      break;
+    case 'toggle-speed-menu':
+      playTone('click');
+      ui.hudMenuOpen = false;
+      ui.speedMenuOpen = !ui.speedMenuOpen;
+      render();
+      break;
     case 'install-pwa':
       if (ui.deferredInstallPrompt) {
         const promptEvent = ui.deferredInstallPrompt;
         ui.deferredInstallPrompt = null;
         promptEvent.prompt();
         const choice = await promptEvent.userChoice.catch(() => ({ outcome: 'dismissed' }));
-        if (choice?.outcome === 'accepted') showToast('📲 GründerWerk wird als Desktop-App installiert!');
+        if (choice?.outcome === 'accepted') showToast('GründerWerk wird als Desktop-App installiert.');
         render();
       }
       break;
@@ -7779,13 +7954,15 @@ document.addEventListener('click', async (e) => {
       stack: err?.stack || ''
     });
     ui.lastCrash = rep;
-    showToast(`🛡️ Aktion „${act}“ abgefangen — Bericht protokolliert.`);
+    showToast(`Aktion „${act}“ abgefangen: Bericht protokolliert.`);
     try { render(); } catch {}
   }
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    ui.hudMenuOpen = false;
+    ui.speedMenuOpen = false;
     ui.showNovaModal = false;
     ui.showQuitConfirmModal = false;
     ui.selectedEmpId = null;
@@ -7810,8 +7987,8 @@ render();
 document.addEventListener('keydown', (e) => {
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  if (['1', '2', '3', '4'].includes(e.key) && ui.screen === 'play' && ui.game && !ui.modal && !ui.game.pendingEventModal) {
-    const btns = document.querySelectorAll('.topbar-segments .seg-btn');
+  if (['1', '2', '3', '4', '5'].includes(e.key) && ui.screen === 'play' && ui.game && !ui.modal && !ui.game.pendingEventModal) {
+    const btns = document.querySelectorAll('.tycoon-hud__worlds .hud-world-btn, .topbar-segments .seg-btn');
     const target = btns[Number(e.key) - 1];
     if (target) target.click();
   }
