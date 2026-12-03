@@ -425,7 +425,7 @@ function newWish(state) {
   const pool = WISHES.filter((w) => w.when(state) && w.id !== e.wish?.id);
   const def = pool[(e.wishSeq || 0) % pool.length];
   e.wishSeq = (e.wishSeq || 0) + 1;
-  e.wish = { id: def.id, icon: def.icon, ...def.make(state), reward: money(state, 800), fame: 10 };
+  e.wish = { id: def.id, icon: def.icon, ...def.make(state), fame: 10 };
 }
 
 function newFear(state) {
@@ -459,7 +459,6 @@ function processWishesAndFears(state, report) {
 
   const w = e.wish;
   if (wishProgress(state) >= w.target) {
-    state.cash += w.reward;
     e.fame += w.fame;
     if (state.privateLife) state.privateLife.happiness = Math.min(100, (state.privateLife.happiness || 0) + 6);
     e.lastAchievementMonth = state.month;
@@ -477,7 +476,6 @@ function processWishesAndFears(state, report) {
       e.fear.safeMonths += 1;
       if (e.fear.safeMonths >= FEAR_CONQUER_MONTHS) {
         e.fame += 30;
-        state.cash += money(state, 2000);
         e.fearsConquered = (e.fearsConquered || 0) + 1;
         report.fearConquered = fear;
         newFear(state);
@@ -502,9 +500,8 @@ function buildReview(state, report) {
   if (report.customersDelta < 0) notes.push(`${report.customersDelta} Kunden verloren${state.rival?.active ? ' (u. a. an den Rivalen)' : ''}`);
   if (costs[0]) notes.push(`Größter Kostenblock: ${costs[0][0]} (${eur(Math.round(costs[0][1]))})`);
   if (report.cashDelta < 0 && income < (m.totalCashOutflow || 0)) notes.push('Die laufenden Kosten liegen über den Einnahmen.');
-  if (report.completed?.length) notes.push(`Zielprämien: +${eur(report.completed.reduce((s, g) => s + g.reward, 0))}`);
-  if (report.streakReward) notes.push(`Serienbonus: +${eur(report.streakReward)}`);
-  if (report.wish) notes.push(`Wunschprämie: +${eur(report.wish.reward)}`);
+  if (report.completed?.length) notes.push(`Monatsziele erreicht: ${report.completed.length}`);
+  if (report.wish) notes.push(`Wunsch erfüllt: ${report.wish.label}`);
   if (report.perkCash > 0) notes.push(`Perks & ${report.synergyCount || 0} Synergie(n): +${eur(report.perkCash)}`);
   state.engagement.lastReview = {
     month: state.month,

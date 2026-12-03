@@ -716,6 +716,7 @@ test('Phase C: Phasen-Weggabelungen, Perk-Synergien, Mentor & Mitarbeiter-Geschi
   g.cash = 300000;
   g.customers = 40;
   g.month = 6;
+  assert.ok(hireApplicant(g, g.applicantPool[0].id).ok, 'Ein Team ist Voraussetzung für die Büro-Phase');
   const b1 = snapshotForEngagement(g);
   advanceMonth(g);
   const rep1 = processEngagementAfterMonth(g, b1);

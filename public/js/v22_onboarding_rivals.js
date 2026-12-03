@@ -1,6 +1,6 @@
 // v22.0: Einsteiger-/Fokus-Modus, Klartext ohne Finanzchinesisch, Roter Faden (10 Kapitel),
 // Optionales interaktives Tutorial, Nora-Steuer-Autopilot & ⚔️ Rivalen (Attack & Defend) + Gilden-Allianz
-import { nextRandom } from './prng.js';
+import { formatEUR, formatNumber, nextRandom } from './prng.js';
 
 export const FINANCE_GLOSSARY = [
   {
@@ -99,113 +99,124 @@ export const STORY_CHAPTERS = [
     chapter: 1,
     title: 'Der erste Monat',
     icon: '🚀',
-    noraTip: 'Schau dich kurz um, starte eine erste Aktion und klicke dann auf „Monat beenden“.',
+    noraTip: 'Schließe deinen ersten Monat ab und sieh dir den Monatsbericht an.',
     jump: { view: 'tower' },
     reward: { cash: 2500, rep: 4 },
-    check: (g) => (g.month || 1) >= 2,
-    progress: (g) => `Monat ${g.month || 1} / 2`
+    value: (g) => (g.month || 1) - 1,
+    target: () => 1,
+    unit: 'Abschluss'
   },
   {
     id: 'ch2-customers',
     chapter: 2,
-    title: 'Die ersten 15 Kunden',
+    title: '15 neue Kunden',
     icon: '📣',
-    noraTip: 'Kunden bringen dein Geld rein! Mache Werbung oder nutze das Marketing-Büro in deiner Zentrale.',
+    noraTip: 'Gewinne ab jetzt 15 Kunden hinzu. Eine kleine Kampagne bringt die ersten Abschlüsse.',
     jump: { view: 'hype' },
-    reward: { cash: 4000, rep: 5 },
-    check: (g) => (g.customers || 0) >= 15,
-    progress: (g) => `${Math.round(g.customers || 0)} / 15 Kunden`
+    reward: { cash: 3000, rep: 5 },
+    value: (g) => g.customers || 0,
+    target: (start) => start + 15,
+    delta: true,
+    unit: 'neue Kunden'
   },
   {
     id: 'ch3-first-hire',
     chapter: 3,
     title: 'Verstärkung fürs Team',
     icon: '👥',
-    noraTip: 'Allein schaffst du nicht alles. Stelle deinen ersten Mitarbeiter im Team-Bereich ein!',
+    noraTip: 'Verstärke dein Team um eine Person. Im Team-Bereich siehst du Gehalt und Aufgaben der Bewerbenden.',
     jump: { view: 'people' },
-    reward: { cash: 5500, rep: 6 },
-    check: (g) => (g.employees?.length || 0) >= 1,
-    progress: (g) => `${g.employees?.length || 0} / 1 Mitarbeiter`
+    reward: { cash: 4000, rep: 6 },
+    value: (g) => g.employees?.length || 0,
+    target: (start) => start + 1,
+    delta: true,
+    unit: 'Verstärkung'
   },
   {
     id: 'ch4-profit',
     chapter: 4,
     title: 'Im grünen Bereich',
     icon: '📈',
-    noraTip: 'Erreiche ein positives Monats-Plus — mehr Einnahmen als feste Ausgaben.',
+    noraTip: 'Schließe zwei weitere Monate mit positiven laufenden Zahlungen ab. Prämien zählen hier nicht.',
     jump: { view: 'costs' },
-    reward: { cash: 8000, rep: 8 },
-    check: (_g, m) => (m?.netCashflow || 0) > 0,
-    progress: (_g, m) => `${Math.round(m?.netCashflow || 0) >= 0 ? '+' : ''}${Math.round(m?.netCashflow || 0)} € / Monat`
+    reward: { cash: 4500, rep: 8 },
+    value: (g) => g.engagement?.monthsWithSurplus || 0,
+    target: (start) => start + 2,
+    delta: true,
+    unit: 'Monate im Plus'
   },
   {
     id: 'ch5-rival-action',
     chapter: 5,
-    title: 'Erstes Rivalen-Duell',
-    icon: '⚔️',
-    noraTip: 'Öffne „⚔️ Rivalen & Allianz“: Greife einen Rivalen an oder baue deinen ersten Schutzschild!',
-    jump: { modal: 'rivals' },
-    reward: { cash: 10000, rep: 10 },
-    check: (g) => {
-      const r = g.v22?.rivals;
-      return Boolean(r && ((r.wins || 0) + (r.attacksDone || 0) + (r.defensesBuilt || 0) >= 1));
-    },
-    progress: (g) => `${(g.v22?.rivals?.attacksDone || 0) + (g.v22?.rivals?.defensesBuilt || 0)} / 1 Aktion`
+    title: 'Platz fürs Wachstum',
+    icon: '🏢',
+    noraTip: 'Ziehe in ein größeres Büro, kaufe einen Standort oder rüste das Gebäude auf.',
+    jump: { view: 'bank' },
+    reward: { cash: 5000, rep: 10 },
+    value: (g, m) => (m?.hq?.maxDesks || 0) + (g.realEstate?.hqOwned ? 5 : 0) + (g.realEstate?.upgrades?.length || 0),
+    target: (start) => start + 1,
+    delta: true,
+    unit: 'Standortfortschritt'
   },
   {
     id: 'ch6-guild',
     chapter: 6,
-    title: 'Verbündete finden (Gilde)',
-    icon: '🏰',
-    noraTip: 'Gemeinsam seid ihr stärker: Tritt unter „⚔️ Rivalen & Allianz“ einer Wirtschafts-Gilde bei.',
-    jump: { modal: 'rivals' },
-    reward: { cash: 14000, rep: 10 },
-    check: (g) => Boolean(g.v22?.guild?.id),
-    progress: (g) => (g.v22?.guild?.id ? '1 / 1 Beigetreten' : '0 / 1 Gilde')
+    title: 'Ein echtes Team',
+    icon: '🌟',
+    noraTip: 'Baue ein Team auf, das Entwicklung und Kundschaft dauerhaft betreuen kann.',
+    jump: { view: 'people' },
+    reward: { cash: 6500, rep: 12 },
+    value: (g) => g.employees?.length || 0,
+    target: (start) => Math.max(4, start + 2),
+    unit: 'Mitarbeitende'
   },
   {
     id: 'ch7-team4',
     chapter: 7,
-    title: 'Ein echtes Team',
-    icon: '🌟',
-    noraTip: 'Baue deine Mannschaft auf mindestens 4 Mitarbeiter aus, damit deine Kunden happy bleiben.',
-    jump: { view: 'people' },
-    reward: { cash: 25000, rep: 12 },
-    check: (g) => (g.employees?.length || 0) >= 4,
-    progress: (g) => `${g.employees?.length || 0} / 4 Mitarbeiter`
+    title: 'Ein Beitrag zum Gemeinwohl',
+    icon: '🌿',
+    noraTip: 'Verbessere den Gemeinwohl-Faktor. Ein nachhaltiger Standort oder eine Maßnahme im Gemeinwohl-Raum helfen.',
+    jump: { view: 'impact' },
+    reward: { cash: 7000, rep: 12 },
+    value: (_g, m) => Math.round((m?.impactMultiplier || 0) * 100),
+    target: (start) => start + 30,
+    format: (value) => `${(value / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })}×`
   },
   {
     id: 'ch8-cash100k',
     chapter: 8,
-    title: '100.000 € Sicherheits-Polster',
+    title: 'Eine Reserve aufbauen',
     icon: '💰',
-    noraTip: 'Spare 100.000 € auf deinem Firmenkonto an — damit bist du gegen jede Krise gewappnet.',
+    noraTip: 'Baue eine Reserve auf deinem Firmenkonto auf. Sie gibt dir Spielraum für schwache Monate.',
     jump: { view: 'tower' },
-    reward: { cash: 35000, rep: 15 },
-    check: (g) => (g.cash || 0) >= 100000,
-    progress: (g) => `${Math.min(100, Math.round(((g.cash || 0) / 100000) * 100))}%`
+    reward: { cash: 8000, rep: 15 },
+    value: (g) => g.cash || 0,
+    target: (start) => Math.max(50000, start + 20000),
+    format: formatEUR
   },
   {
     id: 'ch9-million',
     chapter: 9,
     title: 'Millionen-Firma',
     icon: '🏆',
-    noraTip: 'Erreiche 1.000.000 € Firmenwert oder 75 Ruf — jetzt spielt deine Firma in der oberen Liga!',
+    noraTip: 'Steigere den Firmenwert durch ein tragfähiges Geschäft und Vermögen im Unternehmen.',
     jump: { view: 'penthouse' },
-    reward: { cash: 75000, rep: 18 },
-    check: (g, m) => (m?.valuation || 0) >= 1000000 || (g.reputation || 0) >= 75,
-    progress: (g, m) => `${Math.min(100, Math.round(Math.max((m?.valuation || 0) / 1000000, (g.reputation || 0) / 75) * 100))}%`
+    reward: { cash: 12000, rep: 18 },
+    value: (_g, m) => m?.valuation || 0,
+    target: (start) => Math.max(1000000, start + 200000),
+    format: formatEUR
   },
   {
     id: 'ch10-empire',
     chapter: 10,
     title: 'Wirtschafts-Legende',
     icon: '👑',
-    noraTip: 'Kröne deinen Aufstieg mit 5.000.000 € Firmenwert — danach warten Profi-Modus, Weltkarte & Dynastie!',
+    noraTip: 'Entwickle das Unternehmen weiter und erreiche die nächste Stufe beim Firmenwert.',
     jump: { view: 'penthouse' },
-    reward: { cash: 250000, rep: 25 },
-    check: (_g, m) => (m?.valuation || 0) >= 5000000,
-    progress: (_g, m) => `${Math.min(100, Math.round(((m?.valuation || 0) / 5000000) * 100))}%`
+    reward: { cash: 20000, rep: 25 },
+    value: (_g, m) => m?.valuation || 0,
+    target: (start) => Math.max(5000000, start + 500000),
+    format: formatEUR
   }
 ];
 
@@ -405,17 +416,25 @@ export function getGuildBonuses(g) {
 
 export function getCurrentStoryChapter(g, m) {
   const v = ensureV22State(g);
-  const claimed = v.story.claimedChapters;
+  const { story } = v;
+  const claimed = story.claimedChapters;
   const next = STORY_CHAPTERS.find((ch) => !claimed.includes(ch.id));
   if (!next) {
     return { doneAll: true, chapter: null, ready: false, completedCount: STORY_CHAPTERS.length, total: STORY_CHAPTERS.length };
   }
-  const ready = Boolean(next.check(g, m));
+  const value = next.value(g, m);
+  if (story.activeGoal?.id !== next.id) {
+    story.activeGoal = { id: next.id, start: value, target: next.target(value) };
+  }
+  const { start, target } = story.activeGoal;
+  const format = next.format || formatNumber;
+  const shown = next.delta ? Math.max(0, value - start) : value;
+  const shownTarget = next.delta ? target - start : target;
   return {
     doneAll: false,
     chapter: next,
-    ready,
-    progressText: next.progress(g, m),
+    ready: value >= target,
+    progressText: `${format(shown)} / ${format(shownTarget)}${next.unit ? ` ${next.unit}` : ''}`,
     completedCount: claimed.length,
     total: STORY_CHAPTERS.length
   };
@@ -423,17 +442,18 @@ export function getCurrentStoryChapter(g, m) {
 
 export function claimStoryChapter(g, m, chapterId) {
   const v = ensureV22State(g);
-  const ch = STORY_CHAPTERS.find((c) => c.id === chapterId);
-  if (!ch) return { ok: false, message: 'Kapitel nicht gefunden.' };
-  if (v.story.claimedChapters.includes(ch.id)) return { ok: false, message: 'Belohnung bereits abgeholt!' };
-  if (!ch.check(g, m)) return { ok: false, message: `Ziel noch nicht erreicht (${ch.progress(g, m)}).` };
+  const active = getCurrentStoryChapter(g, m);
+  const ch = active.chapter;
+  if (!ch || ch.id !== chapterId) return { ok: false, message: 'Dieses Kapitel ist gerade nicht offen.' };
+  if (!active.ready) return { ok: false, message: `Ziel noch offen (${active.progressText}).` };
   v.story.claimedChapters.push(ch.id);
+  v.story.activeGoal = null;
   g.cash = Math.round((g.cash || 0) + ch.reward.cash);
   g.reputation = Math.min(100, Math.round((g.reputation || 0) + ch.reward.rep));
   return {
     ok: true,
     chapter: ch,
-    message: `🎉 Kapitel ${ch.chapter} „${ch.title}“ abgeschlossen! +${ch.reward.cash.toLocaleString('de-DE')} € & +${ch.reward.rep} Ruf!`
+    message: `Kapitel ${ch.chapter} abgeschlossen. ${formatEUR(ch.reward.cash)} Prämie und ${ch.reward.rep} Ruf.`
   };
 }
 

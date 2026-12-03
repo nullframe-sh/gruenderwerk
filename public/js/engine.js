@@ -2730,7 +2730,10 @@ export function checkMilestonesAndRaces(state) {
     if (state.raceResults[race.id]) continue;
     const pv = race.metric === 'valuation' ? m.valuation : state[race.metric];
     const rv = state.rival.active ? state.rival[race.metric] : -1;
-    if (pv >= race.goal) { state.raceResults[race.id] = 'won'; state.cash += race.rewardCash; }
+    if (pv >= race.goal) {
+      state.raceResults[race.id] = 'won';
+      state.reputation = Math.min(100, state.reputation + race.rewardRep);
+    }
     else if (rv >= race.goal) state.raceResults[race.id] = 'lost';
   }
   evaluateAchievements(state);
@@ -3830,8 +3833,11 @@ export function getOperatingCashEntries(state, m) {
 export function advanceMonth(state, opts = {}) {
   const suppressMinorEvents = Boolean(opts?.suppressMinorEvents);
   const ledger = opts.ledger;
-  const recordCash = (label, amount) => {
-    if (ledger && amount) ledger.entries.push({ label, amount });
+  const recordCash = (label, amount, operating = false) => {
+    if (ledger && amount) {
+      ledger.entries.push({ label, amount });
+      if (operating) ledger.operatingCash += amount;
+    }
   };
   ensureV6State(state);
   if (state.gameOver) return { ok: false };
@@ -3997,7 +4003,7 @@ export function advanceMonth(state, opts = {}) {
     }
     for (const { label, amount } of getOperatingCashEntries(state, mNow)) {
       state.cash += amount;
-      recordCash(label, amount);
+      recordCash(label, amount, true);
     }
 
     const taxableMonth = mNow.operatingPreTaxProfit - mNow.totalMonthlyAfa;
@@ -4014,7 +4020,7 @@ export function advanceMonth(state, opts = {}) {
       state.taxes.accruedTaxDue += monthTax;
       if (state.taxes.autoReserve && monthTax > 0 && state.cash > monthTax) {
         state.cash -= monthTax;
-        recordCash('Steuerrücklage', -monthTax);
+        recordCash('Steuerrücklage', -monthTax, true);
         state.taxes.taxReserve += monthTax;
       }
     }
@@ -4024,7 +4030,7 @@ export function advanceMonth(state, opts = {}) {
       const fromRes = Math.min(state.taxes.taxReserve, due);
       state.taxes.taxReserve -= fromRes;
       state.cash -= due - fromRes;
-      recordCash('Steuerzahlung', fromRes - due);
+      recordCash('Steuerzahlung', fromRes - due, true);
       state.taxes.totalTaxesPaid += due;
       state.taxes.accruedTaxDue = 0;
       state.taxes.lastNotice = {
@@ -4058,7 +4064,7 @@ export function advanceMonth(state, opts = {}) {
     const diff = Math.abs(state.privateLife.savings) + 500;
     state.privateLife.savings = 500;
     state.cash -= diff;
-    recordCash('Privatentnahme', -diff);
+    recordCash('Privatentnahme', -diff, true);
     // Die Firma springt privat ein: das kostet Nerven und taucht in der Monatsprognose als Privatentnahme auf.
     state.privateLife.happiness = clamp((state.privateLife.happiness ?? 70) - 3, 0, 100);
     alerts.push(`Dein Erspartes war aufgebraucht. Die Firma hat ${diff.toLocaleString('de-DE')} € Privatentnahme übernommen. Ein Geschäftsführergehalt verhindert das.`);

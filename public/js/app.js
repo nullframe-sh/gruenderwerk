@@ -4591,7 +4591,26 @@ function renderOverlays() {
   }
   if (ui.modal === 'races' && g) {
     const m = computeMetrics(g);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:640px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🏁 Marktrennen gegen ${esc(g.rival.name)}</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">${RIVAL_RACES.map((r) => { const st = g.raceResults[r.id]; const myV = r.metric === 'valuation' ? m.valuation : g[r.metric]; const rv = g.rival.active ? g.rival[r.metric] : 0; return `<div style="padding:10px 13px;background:var(--surface-soft);border-radius:12px;display:flex;justify-content:space-between;"><div><strong>${esc(r.label)}</strong> (+${formatEUR(r.rewardCash)})<div style="font-size:0.75rem;color:var(--text-muted);">Du: ${formatNumber(myV)} · Rivale: ${formatNumber(rv)} / ${formatNumber(r.goal)}</div></div><strong>${st === 'won' ? '🏆 Sieg' : st === 'lost' ? '😤 Zweiter' : '⏳ Offen'}</strong></div>`; }).join('')}</div></div></div>`;
+    return `<div class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="market-races-title">
+      <div class="modal-box modal-box--md modal-box--scroll">
+        <div class="modal-head">
+          <h2 id="market-races-title">Marktrennen gegen ${esc(g.rival.name)}</h2>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Marktrennen schließen">${icon('close', 16)}</button>
+        </div>
+        ${RIVAL_RACES.map((race) => {
+          const result = g.raceResults[race.id];
+          const own = race.metric === 'valuation' ? m.valuation : g[race.metric];
+          const rival = g.rival.active ? g.rival[race.metric] : 0;
+          return `<div class="ledger-row">
+            <div class="u-stack-xs">
+              <strong>${esc(race.label)}</strong>
+              <span class="u-text-xs txt-muted">Du ${formatNumber(own)} · Konkurrenz ${formatNumber(rival)} · Ziel ${formatNumber(race.goal)}</span>
+            </div>
+            <div class="ledger-row__val">${result === 'won' ? 'Gewonnen' : result === 'lost' ? 'Zweiter Platz' : `+${race.rewardRep} Ruf bei Sieg`}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
   }
   if (ui.modal === 'legal-tax' && g) {
     const to = ensureTaxOffice(g);

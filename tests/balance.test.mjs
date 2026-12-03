@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNewGame, advanceMonth, executeRoomAction } from '../public/js/engine.js';
+import { createNewGame, advanceMonth, computeMetrics, executeRoomAction } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
-import { runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
+import { claimStoryChapter, getCurrentStoryChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
+import { computeTargetPhaseIndex } from '../public/js/progression.js';
 
 function playMonths(seed, months) {
   const g = createNewGame({ mode: 'casual', ideaId: 'gaming-studio', incorporateImmediate: true, groupCode: seed });
@@ -53,7 +54,7 @@ function assertReconciled(report) {
   assert.ok(!report.entries.some((entry) => entry.label === 'Weitere Buchungen'));
 }
 
-test('Monatsabschluss bucht Privatentnahme und Sonderprämie nachvollziehbar', () => {
+test('Monatsabschluss bucht die Privatentnahme passend zur Prognose', () => {
   const game = makeMonthGame();
   game.privateLife.savings = 0;
   game.privateLife.ceoGrossSalary = 0;
@@ -63,7 +64,7 @@ test('Monatsabschluss bucht Privatentnahme und Sonderprämie nachvollziehbar', (
   const { report } = endMonth(game);
   assert.deepEqual(report.entries.find((entry) => entry.label === 'Privatentnahme'), topUp);
   assert.equal(report.forecast, forecast.net);
-  assert.equal(report.cashDelta - forecast.net, 500);
+  assert.equal(report.cashDelta, forecast.net);
   assert.equal(report.savingsAfter, game.privateLife.savings);
   assertReconciled(report);
 });
@@ -103,4 +104,18 @@ test('Vorspulen lässt eine offene strategische Weggabelung zur Entscheidung ste
   assert.equal(result.monthsAdvanced, 0);
   assert.equal(result.stoppedForEvent, true);
   assert.equal(result.report, null);
+});
+
+test('Kapitelstart übernimmt den aktuellen Kundenstand als Ausgangspunkt', () => {
+  const game = makeMonthGame();
+  game.month = 3;
+  game.customers = 40;
+  const first = getCurrentStoryChapter(game, computeMetrics(game));
+  assert.ok(claimStoryChapter(game, computeMetrics(game), first.chapter.id).ok);
+  const second = getCurrentStoryChapter(game, computeMetrics(game));
+  assert.equal(second.progressText, '0 / 15 neue Kunden');
+  assert.equal(claimStoryChapter(game, computeMetrics(game), second.chapter.id).ok, false);
+  game.customers = 55;
+  assert.equal(getCurrentStoryChapter(game, computeMetrics(game)).ready, true);
+  assert.equal(computeTargetPhaseIndex(game), 0);
 });

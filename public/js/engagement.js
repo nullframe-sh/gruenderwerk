@@ -12,14 +12,14 @@ import { ensureTaxOffice, processTaxOfficeMonth } from './legal_and_tax.js';
 import { ensureBitlife, ensureCraftOps, processBitlifeMonth } from './bitlife_pack.js';
 
 export const ONBOARDING_STEPS = [
-  { id: 'month', icon: '🗓️', label: 'Schließe deinen ersten Monat ab', reward: 500 },
+  { id: 'month', icon: '🗓️', label: 'Schließe deinen ersten Monat ab', reward: 0 },
   { id: 'phone', icon: '📱', label: 'Öffne dein GründerPhone', reward: 300 },
   { id: 'strategy', icon: '🃏', label: 'Öffne dein Strategie-Deck', reward: 300 }
 ];
 
 const GOAL_DEADLINE_MONTHS = 4;
 const MAX_ACTIVE_GOALS = 2;
-const STREAK_MILESTONES = { 3: 400, 6: 1000, 12: 2500, 24: 6000 };
+const STREAK_MILESTONES = [3, 6, 12, 24];
 
 export function ensureEngagement(state) {
   if (!state.engagement || typeof state.engagement !== 'object') {
@@ -72,19 +72,19 @@ function buildGoal(state, kind) {
   const base = { id, kind, startMonth: state.month, deadline: state.month + GOAL_DEADLINE_MONTHS };
   if (kind === 'cash') {
     const gain = small ? roundTo((state.cash || 0) * 0.3, 100) + 200 : roundTo(Math.max(2000, (state.cash || 0) * 0.12), 500);
-    return { ...base, label: `Steigere dein Guthaben um ${gain.toLocaleString('de-DE')} €`, start: state.cash || 0, target: gain, reward: Math.round(gain * 0.15), fame: 15 };
+    return { ...base, label: `Steigere dein Guthaben um ${gain.toLocaleString('de-DE')} €`, start: state.cash || 0, target: gain, fame: 15 };
   }
   if (kind === 'customers') {
     const gain = Math.max(3, Math.round((state.customers || 0) * 0.1));
-    return { ...base, label: `Gewinne ${gain} neue Kunden`, start: state.customers || 0, target: gain, reward: gain * 60, fame: 15 };
+    return { ...base, label: `Gewinne ${gain} neue Kunden`, start: state.customers || 0, target: gain, fame: 15 };
   }
   if (kind === 'valuation') {
     const start = currentValue(state, 'valuation');
     const gain = roundTo(Math.max(5000, start * 0.15), 1000);
-    return { ...base, label: `Steigere deine Bewertung um ${gain.toLocaleString('de-DE')} €`, start, target: gain, reward: Math.round(gain * 0.05), fame: 25 };
+    return { ...base, label: `Steigere deine Bewertung um ${gain.toLocaleString('de-DE')} €`, start, target: gain, fame: 25 };
   }
   // 'survive': immer machbar, hält das Ziel-Netz nie leer
-  return { ...base, kind: 'survive', label: 'Überstehe 3 weitere Monate', start: state.month, target: 3, reward: small ? 150 : 600, fame: 10 };
+  return { ...base, kind: 'survive', label: 'Überstehe 3 weitere Monate', start: state.month, target: 3, fame: 10 };
 }
 
 function pickGoalKinds(state) {
@@ -138,7 +138,7 @@ export function snapshotForEngagement(state) {
 /** Nach advanceMonth aufrufen. Liefert einen Bericht für die UI-Effekte. */
 export function processEngagementAfterMonth(state, before, entries) {
   const e = ensureEngagement(state);
-  const report = { cashDelta: 0, customersDelta: 0, completed: [], expired: [], streak: 0, streakReward: 0, onboarding: [] };
+  const report = { cashDelta: 0, customersDelta: 0, completed: [], expired: [], streak: 0, onboarding: [] };
   if (!before) return report;
   let accountedCash = state.cash;
   const recordCash = (label) => {
@@ -154,11 +154,7 @@ export function processEngagementAfterMonth(state, before, entries) {
   if (report.cashDelta >= 0) {
     e.streak += 1;
     e.bestStreak = Math.max(e.bestStreak, e.streak);
-    const bonus = STREAK_MILESTONES[e.streak];
-    if (bonus) {
-      grantReward(state, bonus, e.streak * 2);
-      report.streakReward = bonus;
-    }
+    if (STREAK_MILESTONES.includes(e.streak)) grantReward(state, 0, e.streak * 2);
   } else {
     e.streak = 0;
   }
@@ -167,7 +163,7 @@ export function processEngagementAfterMonth(state, before, entries) {
   const remaining = [];
   for (const goal of e.goals) {
     if (goalProgress(state, goal) >= goal.target) {
-      grantReward(state, goal.reward, goal.fame);
+      grantReward(state, 0, goal.fame);
       e.completedGoals += 1;
       e.lastAchievementMonth = state.month;
       report.completed.push(goal);
@@ -179,7 +175,6 @@ export function processEngagementAfterMonth(state, before, entries) {
   }
   e.goals = remaining;
   fillGoals(state);
-  recordCash('Monatsziele und Plus-Serie');
   processProgressionAfterMonth(state, report);
   recordCash('Vorteile und Synergien');
   processSectorOpsMonth(state, report);
@@ -266,8 +261,8 @@ export function getLiveTicker(state) {
     if (runway <= 12) items.push({ icon: '⚠️', tone: 'urgent', text: `Bei diesem Tempo reicht das Geld noch ca. ${runway} Mon.` });
   }
   if (e.streak >= 2) {
-    const nextMs = Object.keys(STREAK_MILESTONES).map(Number).find((n) => n > e.streak);
-    items.push({ icon: '🔥', tone: 'streak', text: `Plus-Serie: ${e.streak} Mon.${nextMs ? ` · Bonus bei ${nextMs}` : ''}` });
+    const nextMs = STREAK_MILESTONES.find((n) => n > e.streak);
+    items.push({ icon: '🔥', tone: 'streak', text: `Plus-Serie: ${e.streak} Mon.${nextMs ? ` · Ruhm bei ${nextMs}` : ''}` });
   }
   return items.slice(0, 3);
 }

@@ -55,7 +55,7 @@ export function endMonth(state, options) {
   const savingsBefore = state.privateLife.savings;
   const forecast = getMonthForecast(state);
   const hadCompany = !state.lifecycle?.enabled || state.lifecycle.hasBigCompany;
-  const ledger = { entries: [], customersGained: 0, customersLost: 0 };
+  const ledger = { entries: [], operatingCash: 0, customersGained: 0, customersLost: 0 };
   const result = advanceMonth(state, { ...options, ledger });
   const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries);
   const cashDelta = state.cash - before.cash;
@@ -64,6 +64,9 @@ export function endMonth(state, options) {
   if (engagement) {
     engagement.cashDelta = Math.round(cashDelta);
     state.engagement.lastCashDelta = engagement.cashDelta;
+    if (hadCompany && ledger.operatingCash > 0) {
+      state.engagement.monthsWithSurplus = (state.engagement.monthsWithSurplus || 0) + 1;
+    }
   }
   const report = {
     firstMonth: before.month,
@@ -111,6 +114,7 @@ export function endMonths(state, count) {
       cashBefore: first.cashBefore,
       cashDelta: last.cashAfter - first.cashBefore,
       forecast: reports.reduce((sum, report) => sum + report.forecast, 0),
+      operatingCash: reports.reduce((sum, report) => sum + report.operatingCash, 0),
       customersBefore: first.customersBefore,
       savingsBefore: first.savingsBefore,
       customersGained: reports.reduce((sum, report) => sum + report.customersGained, 0),

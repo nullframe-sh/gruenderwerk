@@ -21,9 +21,9 @@ export function computeTargetPhaseIndex(state) {
   const val = m.valuation || 0;
   const cust = state.customers || 0;
   const team = state.employees?.length || 0;
-  if (val >= 1500000 || cust >= 250 || team >= 10) return 3;
-  if (val >= 450000 || cust >= 80 || team >= 4) return 2;
-  if (val >= 150000 || cust >= 25 || state.month >= 10) return 1;
+  if (val >= 5000000 || team >= 10) return 3;
+  if (cust >= 250 || (team >= 4 && cust >= 100) || m.pf.buildingCount >= 5) return 2;
+  if ((team >= 1 && cust >= 40) || m.pf.buildingCount >= 2) return 1;
   return 0;
 }
 
@@ -300,9 +300,6 @@ function applyMonthlyPerksAndSynergies(state, report) {
 
   report.perkCash = planned.total;
   report.synergyCount = activeSyns.length;
-  if (report.perkCash > 0 && e.lastReview) {
-    e.lastReview.notes.push(`Perks & ${activeSyns.length} Synergie(n): +${report.perkCash.toLocaleString('de-DE')} €`);
-  }
 }
 
 // ==================== MITARBEITER-GESCHICHTEN ====================

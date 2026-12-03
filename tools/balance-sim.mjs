@@ -6,11 +6,12 @@
 //   node tools/balance-sim.mjs gaming-studio 36 X   # anderer Zufalls-Seed (Standard: BALANCE)
 //
 // Derselbe Monatsabschluss wie im Browser. Bei Ereignissen gilt die erste Wahl,
-// Beteiligungsangebote werden abgelehnt. Kapitelprämien werden nicht abgeholt.
+// Beteiligungsangebote werden abgelehnt. Aktive Strategien holen Kapitelprämien ab.
 
 import { createNewGame, computeMetrics, executeRoomAction, hireApplicant, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth } from '../public/js/month_flow.js';
+import { claimStoryChapter, getCurrentStoryChapter } from '../public/js/v22_onboarding_rivals.js';
 
 const ideaId = process.argv[2] || 'gaming-studio';
 const months = Number(process.argv[3] || 36);
@@ -44,11 +45,22 @@ function resolveChoices(g) {
   if (!g.gameOver && g.pendingInvestorModal) resolveInvestorOffer(g, 'decline');
 }
 
+function claimReadyChapter(g) {
+  const metrics = computeMetrics(g);
+  const chapter = getCurrentStoryChapter(g, metrics);
+  if (chapter.ready) {
+    claimStoryChapter(g, metrics, chapter.chapter.id);
+    getCurrentStoryChapter(g, computeMetrics(g));
+  }
+}
+
 const pad = (v, n) => String(v).padStart(n);
 
 for (const [label, strategy] of Object.entries(strategies)) {
   const g = createNewGame({ mode: 'casual', ideaId, incorporateImmediate: true, groupCode: seed });
   initEngagement(g);
+  const active = strategy !== strategies['Nichts tun'];
+  if (active) getCurrentStoryChapter(g, computeMetrics(g));
   const gaps = [];
   console.log(`\n== ${label} (${ideaId})`);
   console.log(' Mon |     Kasse | Kunden | Netto/M. angezeigt | Kasse real +/- | Stufe | Team |   Firmenwert');
@@ -68,6 +80,7 @@ for (const [label, strategy] of Object.entries(strategies)) {
       console.log(`Spielende in Monat ${done}: ${g.gameOverReason}`);
       break;
     }
+    if (active) claimReadyChapter(g);
     if (g.pendingIllnessChoice) {
       console.log(`Simulation in Monat ${done} unterbrochen: Entscheidung bei schwerer Erkrankung`);
       break;

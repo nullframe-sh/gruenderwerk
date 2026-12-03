@@ -1154,24 +1154,24 @@ export const ESG_MEASURES = [
 
 export const MILESTONES = [
   { id: 'm10cust', title: 'Gewinne deine ersten 10 Kunden', targetRoom: 'cafe', check: (s) => s.customers >= 10, rewardText: '+8 Strahlkraft & +1 Wissen', apply: (s) => { s.hype = Math.min(100, s.hype + 8); s.knowledge += 1; } },
-  { id: 'm1krev', title: 'Erziele 1.000 € Monatsumsatz', targetRoom: 'hype', check: (s, m) => m.revenue >= 1000, rewardText: '+2.500 € Aufbauprämie', apply: (s) => { s.cash += 2500; } },
-  { id: 'mhire1', title: 'Stelle deine erste Fachkraft persönlich ein', targetRoom: 'people', check: (s) => s.employees.length >= 1, rewardText: '+2.500 € Einstellungszuschuss', apply: (s) => { s.cash += 2500; } },
+  { id: 'm1krev', title: 'Erziele 1.000 € Monatsumsatz', targetRoom: 'hype', check: (s, m) => m.revenue >= 1000, rewardText: '+3 Ruf', apply: (s) => { s.reputation = Math.min(100, s.reputation + 3); } },
+  { id: 'mhire1', title: 'Verstärke dein Team zum ersten Mal', targetRoom: 'people', check: (s) => s.employees.length >= 1, rewardText: '+2 Ruf', apply: (s) => { s.reputation = Math.min(100, s.reputation + 2); } },
   { id: 'mlvl4', title: 'Entwickle dein Produkt auf Stufe 4', targetRoom: 'lab', check: (s) => s.productLevel >= 4, rewardText: '+10 Strahlkraft & +2 Wissen', apply: (s) => { s.hype = Math.min(100, s.hype + 10); s.knowledge += 2; } },
   { id: 'mpromo1', title: 'Bilde jemanden weiter oder sprich eine Beförderung aus', targetRoom: 'people', check: (s) => s.employees.some((e) => (e.coursesDone || []).length > 0 || e.seniority >= 1), rewardText: '+8 Strahlkraft & Top-Arbeitgeber-Ruf', apply: (s) => { s.hype = Math.min(100, s.hype + 8); } },
-  { id: 'mprop', title: 'Beziehe ein größeres Büro oder kaufe eine Immobilie', targetRoom: 'bank', check: (s) => s.realEstate.hqId !== 'coworking' || s.realEstate.investmentProps.length > 0, rewardText: '+5.000 € Standort-Bonus', apply: (s) => { s.cash += 5000; } },
+  { id: 'mprop', title: 'Beziehe ein größeres Büro oder kaufe eine Immobilie', targetRoom: 'bank', check: (s) => s.realEstate.hqId !== 'coworking' || s.realEstate.investmentProps.length > 0, rewardText: '+5 Ruf', apply: (s) => { s.reputation = Math.min(100, s.reputation + 5); } },
   { id: 'mimpact2', title: 'Erreiche mindestens 1,80x Gemeinwohl-Faktor', targetRoom: 'impact', check: (s, m) => m.impactMultiplier >= 1.8, rewardText: '+12 Strahlkraft', apply: (s) => { s.hype = Math.min(100, s.hype + 12); } },
-  { id: 'mmvp', title: 'Erreiche Marktreife-Vorstufe (Produkt Stufe 11)', targetRoom: 'lab', check: (s) => s.productLevel >= 11, rewardText: '+12.000 € Innovationspreis', apply: (s) => { s.cash += 12000; } },
+  { id: 'mmvp', title: 'Erreiche Marktreife-Vorstufe (Produkt Stufe 11)', targetRoom: 'lab', check: (s) => s.productLevel >= 11, rewardText: '+8 Ruf und +2 Wissen', apply: (s) => { s.reputation = Math.min(100, s.reputation + 8); s.knowledge += 2; } },
   { id: 'm1mval', title: 'Knacke 1 Mio. € Unternehmensbewertung', targetRoom: 'bank', check: (s, m) => m.valuation >= 1_000_000, rewardText: 'Verkauf & Angel-Club im Penthouse bereit!', apply: (s) => { s.knowledge += 3; } },
   { id: 'm5mval', title: 'Werde 5-Mio.-€-Wachstumschampion (Börsengang möglich!)', targetRoom: 'scale', check: (s, m) => m.valuation >= 5_000_000, rewardText: 'IPO / Börsengang freigeschaltet!', apply: (s) => { s.hype = Math.min(100, s.hype + 20); } }
 ];
 
 export const RIVAL_RACES = [
-  { id: 'r_25cust', label: 'Erste 25 Kunden', metric: 'customers', goal: 25, rewardCash: 3500 },
-  { id: 'r_lvl5', label: 'Produkt Stufe 5', metric: 'productLevel', goal: 5, rewardCash: 5500 },
-  { id: 'r_100cust', label: '100 aktive Kunden', metric: 'customers', goal: 100, rewardCash: 14000 },
-  { id: 'r_lvl11', label: 'Produkt Stufe 11', metric: 'productLevel', goal: 11, rewardCash: 20000 },
-  { id: 'r_1m', label: '1 Mio. € Bewertung', metric: 'valuation', goal: 1_000_000, rewardCash: 28000 },
-  { id: 'r_500cust', label: 'Marktführerschaft (500 Kunden)', metric: 'customers', goal: 500, rewardCash: 65000 }
+  { id: 'r_25cust', label: 'Erste 25 Kunden', metric: 'customers', goal: 25, rewardRep: 2 },
+  { id: 'r_lvl5', label: 'Produkt Stufe 5', metric: 'productLevel', goal: 5, rewardRep: 3 },
+  { id: 'r_100cust', label: '100 aktive Kunden', metric: 'customers', goal: 100, rewardRep: 4 },
+  { id: 'r_lvl11', label: 'Produkt Stufe 11', metric: 'productLevel', goal: 11, rewardRep: 5 },
+  { id: 'r_1m', label: '1 Mio. € Bewertung', metric: 'valuation', goal: 1_000_000, rewardRep: 6 },
+  { id: 'r_500cust', label: 'Marktführerschaft (500 Kunden)', metric: 'customers', goal: 500, rewardRep: 8 }
 ];
 
 // Penthouse Meta-Spiel: Business-Angel-Startups & Stiftungs-Projekte
