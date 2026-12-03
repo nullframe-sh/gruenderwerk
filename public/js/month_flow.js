@@ -87,7 +87,7 @@ export function endMonth(state, options) {
   };
   state.monthReport = report;
   if (hadCompany && !result.gameOver) {
-    state.tickerText = `Monat ${state.month} · ${formatNumber(state.customers)} Kunden · Firmenkasse ${formatEUR(state.cash)}`;
+    state.tickerText = `Abschluss Monat ${before.month} · ${formatNumber(state.customers)} Kunden · Firmenkasse ${formatEUR(state.cash)}`;
   }
   return { ...result, engagement, report };
 }

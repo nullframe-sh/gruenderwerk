@@ -489,6 +489,21 @@ body.dark-mode .hud-world-btn.is-active {
   border-bottom: none;
 }
 
+.ledger-details > summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 12px var(--gw-space-3);
+  border-top: 1px solid var(--gw-line);
+  color: var(--gw-ink-2);
+  font-size: var(--gw-text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ledger-details > summary:hover {
+  background: var(--gw-surface-sunk);
+}
+
 button.ledger-row:hover {
   background: var(--gw-surface-sunk);
 }
@@ -632,6 +647,27 @@ button.ledger-row:hover {
 .room-diorama-card:hover {
   transform: translateY(-2px);
   border-color: var(--gw-accent);
+}
+
+.room-vacant {
+  display: flex;
+  align-items: center;
+  gap: var(--gw-space-3);
+  min-width: 0;
+  min-height: 172px;
+  padding: var(--gw-space-4);
+  border: 1px dashed var(--gw-line-strong);
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink-2);
+  font-size: var(--gw-text-sm);
+}
+
+.room-vacant svg { flex: 0 0 auto; }
+.room-vacant small { display: block; color: var(--gw-ink-3); }
+
+@media (max-width: 760px) {
+  .room-vacant { min-height: 54px; padding: var(--gw-space-2) var(--gw-space-3); }
 }
 
 .room-diorama-card.quest-target {

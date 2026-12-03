@@ -1,16 +1,24 @@
-# 🏛️ GründerWerk — Unternehmens-, Immobilien-, Steuer- & Lebens-Simulation
+# GründerWerk
 
-**GründerWerk** ist eine interaktive, browserbasierte Wirtschafts- und Gründungssimulation ohne externe Abhängigkeiten (Vanilla ES-Module + schlanker Node.js-Server). Du gründest ein eigenes Tech-, Produktions- oder Immobilienunternehmen — wahlweise direkt in Vollzeit oder sicher aus einem Angestelltenverhältnis heraus — und steuerst Finanzen, Team, Immobilien, Steuern, Marketing und dein Privatleben bis zum eigenen Imperium.
+**[Im Browser spielen](https://nicolasb-wq.github.io/Gr-nderwerk/)** öffnet die veröffentlichte Version ohne Installation.
 
-> **Gesamtindex:** `💰 Persönliches Gesamtvermögen × 🌍 Gemeinwohl-Faktor = GründerWerk-Index`
+Gründe ein Unternehmen, finde erste Kunden und entscheide, wann du dir Verstärkung leisten kannst. Im Monatsbericht siehst du, was sich in der Kasse geändert hat. Zur Firma gehören auch Immobilien, Steuern und dein privater Haushalt.
 
----
+Der GründerWerk-Index multipliziert dein persönliches Gesamtvermögen mit dem Gemeinwohl-Faktor.
 
-## 💻 Vollautomatische 1-Zeilen-Installation (inkl. Node.js, Git & Desktop-App)
+## Lokalen Stand im Browser starten
 
-Der offizielle Installer prüft und installiert **alles, was GründerWerk braucht** (**Node.js LTS**, **Git** und das Spiel inkl. Desktop-Icon) automatisch in einem einzigen Schritt!
+Im Projektordner mit vorhandenem Node.js ab Version 18 ausführen.
 
-🌐 **Oder direkt ohne Installation im Browser spielen:** https://nicolasb-wq.github.io/Gr-nderwerk/
+```bash
+node server.mjs
+```
+
+Öffne anschließend die im Terminal angezeigte Adresse. Standardmäßig ist das [localhost:4173](http://localhost:4173/).
+
+## Desktop-Version installieren
+
+Der Installer richtet Node.js, Git und die Desktop-Verknüpfung ein.
 
 ### ⚡ All-in-One-Befehl pro Betriebssystem (Empfohlen)
 
@@ -51,11 +59,9 @@ npm install -g https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/mai
 
 ## ✨ Hauptfunktionen
 
-### 🧭 12 Geschäftsmodelle mit branchenspezifischen Abläufen
-Gründungsschritte (6-stufige Werkstatt mit Kanzlei- & Bankenprüfung), Rechtsformen, Hauptquartier-Räume, Fachrollen, Marketing-Kanäle und Markt-Ereignisse passen sich automatisch an deine Branche an:
-- **🏘️ Immobilien-Unternehmen (3 Modelle):** *Bestands-Immobilien (vvGmbH)*, *Projektentwickler & Bauträger*, *Quartiers- & Gewerbe-Umnutzer*
-- **⚙️ Produktion & GreenTech (4 Modelle):** z. B. *Quartiers-Energiespeicher*, *Mehrweg-Logistik*, *Pflege-Sensorik*
-- **💻 Software & KI (5 Modelle):** z. B. *KI-Wissensplattform*, *B2B-Automatisierung*, *Lern- & Gesundheits-Apps*
+### 25 Branchen
+
+Das Spiel reicht vom Indie-Gaming-Studio und der KI-Prozess-Suite über Spedition und Landwirtschaft bis zur Bestands-Immobilienfirma. Räume, Fachrollen und Marktgeschehen richten sich nach der gewählten Branche.
 
 ### 🏗️ Realistischer Immobilien-Unternehmensbereich (`🏘️ Portfolio & Bau`)
 - **Ankaufs-Exposés & Due Diligence:** Baugutachten (-2.800 €) zur Aufdeckung versteckter Mängel, Kaufpreis- & Makler-Verhandlung, Kaufnebenkosten (GrESt nach Bundesland, Notar, Makler bzw. 0 % Off-Market) und 3 Bank-Finanzierungsstrukturen (30 % / 20 % / 10 % EK, Zins & Tilgung).
@@ -75,10 +81,10 @@ Gründungsschritte (6-stufige Werkstatt mit Kanzlei- & Bankenprüfung), Rechtsfo
 - **Rollen- & positionsabhängige Weiterbildungen** (z. B. HOAI/VOB-Bauleitung, § 26a WEG-Verwalter, dena-Energieberater, Cloud-Architektur, Junior-Bootcamp, Executive-MBA).
 - **Eigene Mitarbeiter-Ideen:** Mitarbeitende entwickeln Produkt-Features, gründen **Tochterfirmen (Spin-offs mit 45 % Holding-Anteil & monatlicher Gewinnabführung)** aus oder liefern lizenzierbare Schwester-Firmenideen.
 
-### 🔍 Ruhiger Investoren-Rhythmus, Marketing-Pult, Hauptberuf, Privatleben & KI-Assistentin Nova
+### Investoren, Marketing, Hauptberuf, Privatleben und Assistentin Nora
 - **Investoren:** Unaufgeforderte Anfragen treffen maximal **1× pro Jahr** ein; zusätzlich aktive Suche nach Business Angel, Wachstums-VC, Family Office oder **Stiller Beteiligung / Mezzanine (0 % Anteilsabgabe)**.
 - **Angestelltenverhältnis & Privatleben:** Start neben dem Hauptberuf (Chef-Genehmigung, Teilzeit-Brücke, Abfindung, Gründungszuschuss), Wohnen (Miete/Eigenheim), Beziehung & Hochzeit (**Ehegattensplitting**), Kinder & Kindergeld sowie **0,25-%-Elektro-Dienstwagen**.
-- **Assistentin Nova:** Proaktive Empfehlungen, 1× monatlich kostenloser Direktauftrag (0 AP) und 5 schaltbare Autopilots.
+- **Assistentin Nora:** Empfehlungen, ein kostenloser Direktauftrag pro Monat und fünf abschaltbare Automatiken.
 
 ---
 
@@ -120,7 +126,7 @@ Alle Asset-Pfade im Ordner `public/` sind vollständig relativ (`./styles/main.c
 │       ├── realestate_company.js   # Objektmarkt, Finanzierung & 5-Phasen-Bauträger
 │       ├── sector_profiles.js      # Branchen-Werkstätten, Raum- & Rollenprofile
 │       ├── operations_and_growth.js# Investorensuche, Weiterbildungen, Ideen & AP-F&E
-│       ├── life_and_proptech.js    # Hauptberuf, Privatleben, Marketing & Nova
+│       ├── life_and_proptech.js    # Hauptberuf, Privatleben, Marketing und Nora
 │       ├── scenes.js               # Dynamische SVG-Szenen (Hausbestand, Privat, Job)
 │       ├── avatars.js              # Prozedurale 3D-SVG-Avatare
 │       ├── charts.js               # Cap-Table-Kreisdiagramm & Verlaufskurve

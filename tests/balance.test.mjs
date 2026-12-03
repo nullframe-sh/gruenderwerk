@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
-import { claimStoryChapter, getCurrentStoryChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
+import { claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
 import { runBalanceScenarios } from '../tools/balance-sim.mjs';
 
@@ -142,6 +142,20 @@ test('Kapitelstart übernimmt den aktuellen Kundenstand als Ausgangspunkt', () =
   game.customers = 55;
   assert.equal(getCurrentStoryChapter(game, computeMetrics(game)).ready, true);
   assert.equal(computeTargetPhaseIndex(game), 0);
+});
+
+test('Räume öffnen sich im neuen Einsteiger-Spiel mit Kapiteln, ältere Spielstände bleiben zugänglich', () => {
+  const game = makeMonthGame();
+  for (const room of ['lab', 'hype', 'people', 'bank']) assert.equal(getRoomUnlockChapter(game, room), 0);
+  assert.equal(getRoomUnlockChapter(game, 'cafe'), 2);
+  assert.equal(getRoomUnlockChapter(game, 'impact'), 6);
+  game.v22.story.claimedChapters.push('ch1-first-month', 'ch2-customers');
+  assert.equal(getRoomUnlockChapter(game, 'cafe'), 0);
+  game.v22.uiMode = 'pro';
+  assert.equal(getRoomUnlockChapter(game, 'impact'), 0);
+  game.v22.uiMode = 'beginner';
+  delete game.guidedRooms;
+  assert.equal(getRoomUnlockChapter(game, 'impact'), 0);
 });
 
 test('Automatisierungs-Sprint ist jährlich verfügbar und kostet beim nächsten Mal mehr', () => {

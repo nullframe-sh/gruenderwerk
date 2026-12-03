@@ -349,6 +349,7 @@ import {
   labelPlain,
   getGuildBonuses,
   getCurrentStoryChapter,
+  getRoomUnlockChapter,
   claimStoryChapter,
   runRivalAttack,
   activateRivalDefense,
@@ -402,7 +403,7 @@ const ui = {
       bpChurnBonus: 0,
       sixMonthGoal: 45
     },
-    victoryGoal: 'sandbox',
+    victoryGoal: 'market_king',
     planGrade: 'A',
     bankGrant: 12000
   },
@@ -966,7 +967,11 @@ function renderStartScreen() {
               ? '<button type="button" class="btn btn--primary btn--lg btn--block" data-action="start-ultimate-life">Leben mit 14 starten</button>'
               : `<button type="button" class="btn btn--primary btn--lg btn--block" data-action="confirm-idea">${setup.mode === 'ceo' ? 'Weiter zur Businessplan-Werkstatt' : 'Firma gründen'}</button>`
           }
-          <p class="start__summary">${lifePath ? 'Lebensweg ab 14' : setup.mode === 'ceo' ? 'Mit Businessplan-Werkstatt' : 'Direkt loslegen'} · ${esc(arch.name)} · Ziel: ${esc(goal.name)}</p>
+          <p class="start__summary">${lifePath
+            ? 'Dein Lebensweg beginnt mit 14 Jahren.'
+            : setup.mode === 'ceo'
+              ? 'Vor der Gründung arbeitest du deinen Businessplan aus.'
+              : 'Dein erstes Ziel ist der Abschluss des ersten Monats.'} ${esc(stripEmojis(goal.desc))}</p>
         </section>
 
         <nav class="start__links" aria-label="Weiteres">
@@ -1582,11 +1587,10 @@ function renderTopGameBar(g, m) {
 }
 
 // Kompakte Auftrags- & Kapitelkarte für das linke Kontor-Hauptbuch (ersetzt die 3 horizontalen Bannerleisten)
-function renderKontorQuestCard(g, m) {
+function renderKontorQuestCard(g, m, story) {
   const v22 = ensureV22State(g);
   const e = g.engagement;
-  const story = getCurrentStoryChapter(g, m || computeMetrics(g));
-  const showTutHint = g.month <= 2 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial';
+  const showTutHint = g.month === 1 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial';
 
   const tutBar = showTutHint
     ? `<div class="gw-callout gw-callout--info u-stack-xs">
@@ -1819,11 +1823,13 @@ function renderSectorOpsCard(g) {
 function renderTowerOverview(g, m) {
   const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
-  const targetRoomId = m.activeMilestone?.targetRoom || null;
+  const chapter = getCurrentStoryChapter(g, m);
+  const targetRoomId = chapter.ready ? null : chapter.chapter?.jump?.view;
   const labels = getSectorLabels(g.ideaId);
   const cyc = getMarketCycle(g);
   const legalBadge = formatLegalFormBadge(g);
   const forecast = m.monthForecast;
+  const cashRunway = forecast.net < 0 ? Math.max(0, Math.floor(g.cash / -forecast.net)) : null;
 
   return `
     <div class="play-shell">
@@ -1831,7 +1837,7 @@ function renderTowerOverview(g, m) {
 
       <div class="tower-workspace">
         <aside class="kontor-ledger" aria-label="Kontor-Hauptbuch">
-          ${renderKontorQuestCard(g, m)}
+          ${renderKontorQuestCard(g, m, chapter)}
 
           <section class="ledger-sheet" aria-label="Unternehmenskennzahlen">
             <div class="ledger-sheet__head">
@@ -1839,30 +1845,15 @@ function renderTowerOverview(g, m) {
               <span>${legalBadge ? esc(legalBadge) : 'Gründung'}</span>
             </div>
 
-            <div class="ledger-row ${m.burnRate > 0 && m.runwayMonths < 4 ? 'is-alert' : ''}">
-              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Firmenkasse (${lex('runway', m.burnRate > 0 ? `${m.runwayMonths} Mon.` : 'gedeckt')})</span></span>
+            <div class="ledger-row ${cashRunway != null && cashRunway < 4 ? 'is-alert' : ''}">
+              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Firmenkasse</span></span>
               <span class="ledger-row__val">${formatEUR(g.cash)}</span>
             </div>
-
-            <div class="ledger-row">
-              <span class="ledger-row__lbl">${icon('trendUp', 14)}<span>${g.isRealEstateStartup ? 'Miet- &amp; Verwaltungserlös' : 'Einnahmen / Mon.'}</span></span>
-              <span class="ledger-row__val txt-good">+${formatEUR(forecast.inflow)}</span>
-            </div>
-
-            <button type="button" class="ledger-row" data-action="open-view" data-view="costs" title="Monatsausgaben einzeln aufschlüsseln und anpassen">
-              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Ausgaben / Mon. (Details)</span></span>
-              <span class="ledger-row__val txt-bad">-${formatEUR(forecast.outflow)}</span>
-            </button>
 
             <div class="ledger-row">
               <span class="ledger-row__lbl">${icon('cash', 14)}<span>Kassenprognose</span></span>
               <span class="ledger-row__val ${forecast.net >= 0 ? 'txt-good' : 'txt-bad'}">${forecast.net > 0 ? '+' : ''}${formatEUR(forecast.net)}</span>
             </div>
-
-            ${g.monthReport?.hasCompany ? `<button type="button" class="ledger-row" data-action="open-modal" data-modal="month-report">
-              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Letzter Monatsbericht</span></span>
-              <span class="ledger-row__val">Monat ${g.monthReport.lastMonth}</span>
-            </button>` : ''}
 
             ${
               g.isRealEstateStartup
@@ -1880,6 +1871,26 @@ function renderTowerOverview(g, m) {
               <span class="ledger-row__lbl">${icon('wrench', 14)}<span>${esc(labels.productNoun)}</span></span>
               <span class="ledger-row__val">Stufe ${g.productLevel} (${esc(getProductStageName(g.productLevel, g.ideaId))})</span>
             </div>
+
+            ${g.monthReport?.hasCompany ? `<button type="button" class="ledger-row" data-action="open-modal" data-modal="month-report">
+              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Letzter Monatsbericht</span></span>
+              <span class="ledger-row__val">Monat ${g.monthReport.lastMonth}</span>
+            </button>` : ''}
+
+            <details class="ledger-details">
+              <summary>Weitere Kennzahlen</summary>
+              ${cashRunway != null ? `<div class="ledger-row">
+                <span class="ledger-row__lbl">${icon('cash', 14)}<span>Reichweite der Firmenkasse</span></span>
+                <span class="ledger-row__val">${cashRunway} Mon.</span>
+              </div>` : ''}
+              <div class="ledger-row">
+                <span class="ledger-row__lbl">${icon('trendUp', 14)}<span>Erwartete Zuflüsse</span></span>
+                <span class="ledger-row__val txt-good">+${formatEUR(forecast.inflow)}</span>
+              </div>
+              <button type="button" class="ledger-row" data-action="open-view" data-view="costs" title="Monatsausgaben aufschlüsseln und anpassen">
+                <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Erwartete Abflüsse</span></span>
+                <span class="ledger-row__val txt-bad">-${formatEUR(forecast.outflow)}</span>
+              </button>
 
             <div class="ledger-row">
               <span class="ledger-row__lbl">${icon('megaphone', 14)}<span>Strahlkraft &amp; Wissen</span></span>
@@ -1900,6 +1911,7 @@ function renderTowerOverview(g, m) {
               <span class="ledger-row__lbl">${icon('life', 14)}<span>Privat (${g.job.employed ? 'Angestellt' : `${g.privateLife.happiness} %`})</span></span>
               <span class="ledger-row__val">${formatEUR(g.privateLife.savings)}</span>
             </button>
+            </details>
           </section>
 
           <div class="kontor-shortcuts" role="group" aria-label="Schnellzugriffe">
@@ -1959,6 +1971,13 @@ function renderTowerOverview(g, m) {
                           .map((room) => {
                             const isQuest = targetRoomId === room.id;
                             const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
+                            const unlockChapter = getRoomUnlockChapter(g, room.id);
+                            if (unlockChapter) {
+                              return `<div class="room-vacant" data-locked-room="${room.id}">
+                                ${roomIcon(room.id, 18)}
+                                <span><strong>${esc(roomTitle)}</strong><small>Öffnet nach Kapitel ${unlockChapter}</small></span>
+                              </div>`;
+                            }
                             return `
                               <button
                                 type="button"
@@ -5351,6 +5370,7 @@ function renderInner(root) {
   else if (ui.screen === 'bank-result') html = renderBankResultScreen();
   else if (ui.screen === 'play' && ui.game) {
     initEngagement(ui.game);
+    if (getRoomUnlockChapter(ui.game, ui.game.view)) ui.game.view = 'tower';
     const m = computeMetrics(ui.game);
     m.monthForecast = getMonthForecast(ui.game, m);
     playMetrics = m;
@@ -5682,6 +5702,7 @@ document.addEventListener('click', async (e) => {
       if (!ui.game || ui.elevatorMoving) break;
       const targetFloor = Number(el.dataset.floor) || 1;
       const roomId = el.dataset.room;
+      if (getRoomUnlockChapter(ui.game, roomId)) break;
       playTone('click');
       ui.roomBubbleOverride = null;
       ui.hideBubble = false;
@@ -7486,7 +7507,7 @@ document.addEventListener('click', async (e) => {
       v22.uiMode = v22.uiMode === 'pro' ? 'beginner' : 'pro';
       saveGame();
       playTone('click');
-      showToast(v22.uiMode === 'pro' ? '⚡ Profi-Ansicht aktiv — alle Experten-Menüs sind sichtbar!' : '🌱 Einsteiger-Modus aktiv — übersichtlich & ohne Reizüberflutung!');
+      showToast(v22.uiMode === 'pro' ? 'Profi-Ansicht aktiv. Alle Räume sind geöffnet.' : 'Einsteiger-Ansicht aktiv.');
       render();
       break;
     }

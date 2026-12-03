@@ -280,6 +280,7 @@ export function createNewGame(config) {
 
   const state = {
     version: 6,
+    guidedRooms: !isUltimateLife && !config.turnaroundMode,
     mode,
     groupCode,
     seedBase,

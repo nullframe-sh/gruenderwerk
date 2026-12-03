@@ -394,6 +394,14 @@ export function isBeginnerMode(g) {
   return ensureV22State(g)?.uiMode !== 'pro';
 }
 
+const ROOM_CHAPTERS = { cafe: 2, chef: 3, studio: 4, scale: 5, impact: 6 };
+
+export function getRoomUnlockChapter(g, roomId) {
+  const chapter = ROOM_CHAPTERS[roomId];
+  if (!chapter || !g.guidedRooms || !isBeginnerMode(g)) return 0;
+  return ensureV22State(g).story.claimedChapters.length < chapter ? chapter : 0;
+}
+
 export function labelPlain(g, proText, plainText) {
   return isPlainMode(g) ? plainText : proText;
 }

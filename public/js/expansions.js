@@ -55,7 +55,7 @@ export const VICTORY_GOALS = [
   { id: 'sandbox', icon: '♾️', name: 'Endlos-Sandbox', desc: 'Kein festes Ende — spiele frei über Jahrhunderte.' },
   { id: 'billionaire', icon: '💎', name: '10-Mio.-Imperium', desc: 'Erreiche 10.000.000 € Gesamtvermögen.' },
   { id: 'century', icon: '🏛️', name: '100-Jahre-Dynastie', desc: 'Führe deine Familie bis ins Jahr 2126 (100 Jahre).' },
-  { id: 'market_king', icon: '👑', name: 'Marktführer-Sprint', desc: 'Erreiche Phase 4 (Konzern) & überhole deinen Rivalen.' }
+  { id: 'market_king', icon: '👑', name: 'Marktführung', desc: 'Baue deine Firma zum Konzern auf und überhole die Konkurrenz bei der Kundenzahl.' }
 ];
 
 export function evaluateVictoryGoal(state) {
