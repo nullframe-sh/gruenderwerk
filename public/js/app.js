@@ -2069,11 +2069,16 @@ function renderPrivateLifeView(g, m) {
               ${priv.scholarshipIncome > 0 ? `<div class="stat-line"><span>Stipendium</span><strong class="txt-good">+${formatEUR(priv.scholarshipIncome)}</strong></div>` : ''}
               ${priv.pensionIncome > 0 ? `<div class="stat-line"><span>Alters- &amp; Stiftungsrente</span><strong class="txt-good">+${formatEUR(priv.pensionIncome)}</strong></div>` : ''}
               ${priv.kindergeld > 0 ? `<div class="stat-line"><span>Kindergeld (${life.children}×)</span><strong class="txt-good">+${formatEUR(priv.kindergeld)}</strong></div>` : ''}
+              ${priv.householdInflow > 0 ? `<div class="stat-line"><span>Haushaltsbeiträge und Ersparnisse</span><strong class="txt-good">+${formatEUR(priv.householdInflow)}</strong></div>` : ''}
               ${priv.zuschuss > 0 ? `<div class="stat-line"><span>${lex('gruendungszuschuss', 'Gründungszuschuss')} (${g.job.gruendungszuschussMonthsLeft} Mon.)</span><strong class="txt-good">+1.500 €</strong></div>` : ''}
               <div class="stat-line"><span>Wohnen (${esc(stripEmojis(priv.home.name))})</span><strong class="txt-bad">-${formatEUR(priv.housingOutflow)}</strong></div>
               <div class="stat-line"><span>Mobilität (${esc(stripEmojis(priv.car.name))})</span><strong class="txt-bad">-${formatEUR(priv.carPrivateOutflow)}</strong></div>
               <div class="stat-line"><span>Lebenshaltung, Gesundheit &amp; Familie</span><strong class="txt-bad">-${formatEUR(priv.familyAndLiving)}</strong></div>
-              <div class="stat-line"><span><strong>Monatliche Privat-Sparrate</strong></span><strong class="${priv.monthlySavingsDelta >= 0 ? 'txt-good' : 'txt-bad'}">${priv.monthlySavingsDelta >= 0 ? '+' : ''}${formatEUR(priv.monthlySavingsDelta)} / Mon.</strong></div>
+              ${priv.householdExtras > 0 ? `<div class="stat-line"><span>Routinen, Tiere und Versicherungen</span><strong class="txt-bad">-${formatEUR(priv.householdExtras)}</strong></div>` : ''}
+              ${priv.etfMonthly > 0 ? `<div class="stat-line"><span>ETF-Sparplan bei ausreichendem Guthaben</span><strong>-${formatEUR(priv.etfMonthly)}</strong></div>` : ''}
+              <div class="stat-line"><span><strong>Privater Monatssaldo vor Sparplan</strong></span><strong class="${priv.monthlySavingsDelta >= 0 ? 'txt-good' : 'txt-bad'}">${priv.monthlySavingsDelta > 0 ? '+' : ''}${formatEUR(priv.monthlySavingsDelta)}</strong></div>
+              ${priv.monthlySavingsDelta < priv.etfMonthly ? `<div class="stat-line"><span>Reichweite des Ersparten</span><strong>${m.privateRunwayMonths} Mon.</strong></div>` : ''}
+              ${m.privateRunwayMonths < 3 ? `<p class="gw-callout gw-callout--warn u-text-sm" role="status">Die private Reserve reicht weniger als drei Monate.${m.privateTopUp > 0 ? ` Die Firma müsste im nächsten Monat ${formatEUR(m.privateTopUp)} zuschießen.` : ''}</p>` : ''}
 
               ${
                 hasBigCo
@@ -2082,7 +2087,7 @@ function renderPrivateLifeView(g, m) {
                 <strong class="u-text-sm">Geschäftsführer-Gehalt aus ${esc(g.companyName)} (als Betriebsausgabe absetzbar)</strong>
                 <div class="slider-control-row">
                   <span>Brutto: <strong id="lbl-ceo-sal">${formatEUR(life.ceoGrossSalary)}</strong>/Mon.</span>
-                  <input id="rng-ceo-salary" type="range" min="0" max="15000" step="250" value="${life.ceoGrossSalary}" aria-label="Geschäftsführergehalt" />
+                  <input id="rng-ceo-salary" type="range" min="0" max="15000" step="50" value="${life.ceoGrossSalary}" aria-label="Geschäftsführergehalt" />
                   <button type="button" class="btn-soft" data-action="apply-ceo-salary">Übernehmen</button>
                 </div>
                 <div class="u-row-tight">
@@ -4179,6 +4184,7 @@ function renderMonthReport(report) {
       <dl class="month-report__book">${entries.slice(3).map(({ label, amount }) => renderEntry(label, amount)).join('')}</dl>
     </details>` : ''}
     ${report.cashDelta < 0 ? '<p class="month-report__comparison">Prüfe vor der nächsten größeren Ausgabe die Kassenprognose im Hauptbuch.</p>' : ''}
+    ${report.privateRunway != null && report.privateRunway < 3 ? '<p class="gw-callout gw-callout--warn u-text-sm u-mt-3">Die private Reserve reicht weniger als drei Monate. Die Monatsbilanz im Privatbereich zeigt den Fehlbetrag.</p>' : ''}
   `;
   return `<dialog class="modal-box modal-box--sm month-report" id="month-report" aria-labelledby="month-report-title">
     <header class="modal-head"><h2 id="month-report-title">Monatsbericht · ${period}</h2></header>

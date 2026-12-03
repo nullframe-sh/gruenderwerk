@@ -13,6 +13,7 @@ import {
   computeYouthStartupMetrics
 } from './youth_and_lifecycle.js';
 import { computePhonePassiveIncome, computeDepotTotal } from './smartphone.js';
+import { computeHouseholdBudget } from './privatelife_deep.js';
 
 export const PRIVATE_HOMES = [
   {
@@ -407,6 +408,8 @@ export function computePrivateFinances(state) {
   const phonePassive = computePhonePassiveIncome(state.smartphone);
   const onlinePassiveIncome = phonePassive.total;
   const depotTotal = computeDepotTotal(state.smartphone);
+  const household = computeHouseholdBudget(state);
+  const householdInflow = household.partnerIncome + household.pvSaving;
 
   const totalPrivateInflow =
     netEarnedIncome +
@@ -418,7 +421,8 @@ export function computePrivateFinances(state) {
     educationIncome +
     scholarshipIncome +
     pensionIncome +
-    onlinePassiveIncome;
+    onlinePassiveIncome +
+    householdInflow;
 
   // Wohnkosten (bei Zusammenleben Stage >= 3 steuert Partner:in 30% zur Miete/Rate bei!)
   const partnerShareFactor = life.relationshipStage >= 3 ? 0.7 : 1.0;
@@ -437,6 +441,8 @@ export function computePrivateFinances(state) {
     else if (home.id === 'parents-home') baseLiving = 260;
     else if (ageYears < 25) baseLiving = 490;
   }
+  // Der Lebensstil bestimmt hier die Lebenshaltung. Bei den Eltern gilt weiterhin das altersabhängige Grundbudget.
+  if (home.id !== 'parents-home') baseLiving = household.livingCost;
   // Nur Kinder unter 20 kosten Unterhalt zu Hause
   const dependentKids = isLc && lc.childrenProfiles.length > 0
     ? lc.childrenProfiles.filter((k) => k.ageMonths < 20 * 12).length
@@ -448,7 +454,8 @@ export function computePrivateFinances(state) {
     civicOutflow;
 
   const totalPrivateOutflow = housingOutflow + carPrivateOutflow + familyAndLiving;
-  const monthlySavingsDelta = totalPrivateInflow - totalPrivateOutflow;
+  const householdExtras = household.petCost + household.routineCost + household.insCost;
+  const monthlySavingsDelta = totalPrivateInflow - totalPrivateOutflow - householdExtras;
 
   const privateNetWorth =
     life.savings +
@@ -472,13 +479,16 @@ export function computePrivateFinances(state) {
     scholarshipIncome,
     pensionIncome,
     onlinePassiveIncome,
+    householdInflow,
+    householdExtras,
+    etfMonthly: household.etfMonthly,
     depotTotal,
     civicOutflow,
     totalPrivateInflow,
     housingOutflow,
     carPrivateOutflow,
     familyAndLiving,
-    totalPrivateOutflow,
+    totalPrivateOutflow: totalPrivateOutflow + householdExtras,
     monthlySavingsDelta,
     privateNetWorth
   };

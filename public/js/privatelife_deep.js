@@ -325,12 +325,10 @@ export function processPrivateDeepMonth(state, report) {
   if (!d) return;
   const life = state.privateLife;
 
-  // 1) Haushaltskasse & ETF-Sparplan (mit Zinseszins ~0,6 %/Mon.)
-  const bud = computeHouseholdBudget(state);
-  life.savings = Math.max(0, Math.round((life.savings || 0) + bud.income - (bud.expenses - bud.etfMonthly)));
-  if (bud.etfMonthly > 0 && life.savings >= bud.etfMonthly) {
-    life.savings -= bud.etfMonthly;
-    d.etfBalance = Math.round((d.etfBalance || 0) + bud.etfMonthly);
+  // Laufende Haushaltszahlungen sind bereits im Monatsabschluss gebucht. Der Sparplan legt nur verfügbares Geld an.
+  if (d.etfMonthly > 0 && life.savings >= d.etfMonthly) {
+    life.savings -= d.etfMonthly;
+    d.etfBalance = Math.round((d.etfBalance || 0) + d.etfMonthly);
   }
   if ((d.etfBalance || 0) > 0) {
     d.etfBalance = Math.round(d.etfBalance * 1.006);

@@ -1225,8 +1225,9 @@ export function computeMetrics(state) {
   // Reicht das Ersparte nicht, gleicht die Firma das private Minus aus (advanceMonth). Das gehört in die Monatsprognose.
   const savingsAfterMonth = (state.privateLife.savings || 0) + (priv.monthlySavingsDelta || 0);
   const privateTopUp = !noBigCo && savingsAfterMonth < 0 ? Math.abs(savingsAfterMonth) + 500 : 0;
-  const privateRunwayMonths = priv.monthlySavingsDelta < 0
-    ? Math.max(0, Math.floor((state.privateLife.savings || 0) / Math.abs(priv.monthlySavingsDelta)))
+  const savingsAfterPlan = priv.monthlySavingsDelta - priv.etfMonthly;
+  const privateRunwayMonths = savingsAfterPlan < 0
+    ? Math.max(0, Math.floor((state.privateLife.savings || 0) / Math.abs(savingsAfterPlan)))
     : 99;
   const netCashflow = revenue + totalRentalIncome + vcManagementIncome - totalCashOutflow - privateTopUp;
   const burnRate = netCashflow < 0 ? Math.abs(netCashflow) : 0;
@@ -2215,8 +2216,17 @@ export function formIabTaxReserve(state, amount = 15000) {
   state.taxes.lastIabMonth = state.month;
   return { ok: true, message: `🧾 +${amount.toLocaleString('de-DE')} € IAB-Steuerrücklage gebildet (wird mit künftigen Gewinnen verrechnet)!` };
 }
+function getResearchTaxCredit(state) {
+  return Math.round(state.taxes.rndPoolSpend * 0.25);
+}
+
+export function getAutomaticResearchCredit(state) {
+  const credit = getResearchTaxCredit(state);
+  return state.assistant.autopilots.autoTaxGrants && credit >= 400 ? credit : 0;
+}
+
 export function claimResearchTaxCredit(state) {
-  const refund = Math.round(state.taxes.rndPoolSpend * 0.25);
+  const refund = getResearchTaxCredit(state);
   if (refund < 250) return { ok: false, message: 'Mind. 250 € nötig.' };
   state.cash += refund;
   state.taxes.rndPoolSpend = 0;
@@ -3896,11 +3906,15 @@ export function advanceMonth(state, opts = {}) {
 
   if (runBigCompany) {
     mBook = computeMetrics(state);
-    const beforeAutopilots = state.cash;
     // Nova Autopilots
     const ap = state.assistant.autopilots;
     if (ap.autoSublease) state.realEstate.subleaseFreeDesks = computeMetrics(state).freeDesks > 0;
-    if (ap.autoTaxGrants && Math.round(state.taxes.rndPoolSpend * 0.25) >= 400) claimResearchTaxCredit(state);
+    const automaticCredit = getAutomaticResearchCredit(state);
+    if (automaticCredit) {
+      claimResearchTaxCredit(state);
+      recordCash('Automatische Forschungszulage', automaticCredit);
+    }
+    const beforeAutopilots = state.cash;
     if (ap.autoCare) {
       state.employees.forEach((emp) => {
         if (state.month - emp.lastCoachedMonth >= 3 && emp.morale < 75) careForEmployee(state, emp.id, 'coaching');
@@ -4102,7 +4116,7 @@ export function advanceMonth(state, opts = {}) {
   }
 
   // Privatleben & Hauptberuf
-  const priv = computePrivateFinances(state);
+  const priv = mBook?.priv ?? computePrivateFinances(state);
   state.privateLife.savings += priv.monthlySavingsDelta;
   if (state.job.gruendungszuschussMonthsLeft > 0) state.job.gruendungszuschussMonthsLeft -= 1;
   if (state.job.employed) state.job.workTaskDoneThisMonth = false;

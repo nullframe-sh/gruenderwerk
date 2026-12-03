@@ -1,4 +1,4 @@
-import { advanceMonth, advanceMonthsBatch, computeMetrics, getOperatingCashEntries } from './engine.js';
+import { advanceMonth, advanceMonthsBatch, computeMetrics, getAutomaticResearchCredit, getOperatingCashEntries } from './engine.js';
 import { processEngagementAfterMonth, snapshotForEngagement } from './engagement.js';
 import { computeCraftMonthly } from './bitlife_pack.js';
 import { getSectorOpsMonthlyCash } from './expansions.js';
@@ -24,7 +24,8 @@ export function getMonthForecast(state, metrics = computeMetrics(state)) {
   const emigration = state.bitlife?.emigration;
   const exitDebt = emigration?.exitTaxDebt || 0;
   const exitTax = Math.min(exitDebt, emigration?.exitTaxMonthly || Math.ceil(exitDebt / 84));
-  const cashBeforeTax = state.cash + sumEntries(operating) - renovation - exitTax;
+  const automaticCredit = getAutomaticResearchCredit(state);
+  const cashBeforeTax = state.cash + sumEntries(operating) + automaticCredit - renovation - exitTax;
   const tax = state.taxes;
   const reserve = tax.autoReserve && cashBeforeTax > m.estimatedMonthlyTax ? m.estimatedMonthlyTax : 0;
   const quarterDue = state.month % 3 === 0
@@ -37,6 +38,7 @@ export function getMonthForecast(state, metrics = computeMetrics(state)) {
     { label: 'Privatentnahme', amount: -m.privateTopUp },
     { label: 'Sanierungsrate', amount: -renovation },
     { label: 'Wegzugssteuer', amount: -exitTax },
+    { label: 'Automatische Forschungszulage', amount: automaticCredit },
     { label: 'Gilde und Noras Steuer-Autopilot', amount: getV22MonthlyCash(state, m).total },
     { label: 'Vorteile und Synergien', amount: getProgressionMonthlyCash(state).total },
     { label: 'Branchenbetrieb', amount: getSectorOpsMonthlyCash(state).total },
@@ -80,6 +82,7 @@ export function endMonth(state, options) {
     customersAfter: state.customers,
     savingsBefore,
     savingsAfter: state.privateLife.savings,
+    privateRunway: result.gameOver ? null : computeMetrics(state).privateRunwayMonths,
     ...ledger
   };
   state.monthReport = report;

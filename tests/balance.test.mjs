@@ -82,6 +82,29 @@ test('Quartalszahlung berücksichtigt vorhandene Steuerrücklage in Prognose und
   assertReconciled(report);
 });
 
+test('Noras automatische Forschungszulage ist in der Kassenprognose enthalten', () => {
+  const game = makeMonthGame();
+  game.assistant.autopilots.autoTaxGrants = true;
+  game.taxes.rndPoolSpend = 3600;
+  const entry = { label: 'Automatische Forschungszulage', amount: 900 };
+  const forecast = getMonthForecast(game);
+  assert.deepEqual(forecast.entries.find((item) => item.label === entry.label), entry);
+  const { report } = endMonth(game);
+  assert.deepEqual(report.entries.find((item) => item.label === entry.label), entry);
+  assert.equal(report.cashDelta, forecast.net);
+  assertReconciled(report);
+});
+
+test('Der private Monatsabschluss bucht laufenden Haushalt und ETF-Sparrate je einmal', () => {
+  const game = makeMonthGame();
+  game.privateLife.deep.etfMonthly = 100;
+  const m = computeMetrics(game);
+  const before = game.privateLife.savings;
+  const { report } = endMonth(game);
+  assert.equal(report.savingsAfter, before + m.priv.monthlySavingsDelta - 100);
+  assert.equal(game.privateLife.deep.etfBalance, 101);
+});
+
 test('Vorspulen führt die Nebensysteme monatlich aus und fasst die Buchungen zusammen', () => {
   const batch = makeMonthGame();
   const single = makeMonthGame();
