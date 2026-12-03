@@ -1,4 +1,4 @@
-import { advanceMonth, advanceMonthsBatch, computeMetrics, getAutomaticResearchCredit, getOperatingCashEntries } from './engine.js';
+import { advanceMonth, advanceMonthsBatch, computeMetrics, getAutomaticResearchCredit, getOperatingCashEntries, recordSnapshot } from './engine.js';
 import { processEngagementAfterMonth, snapshotForEngagement } from './engagement.js';
 import { computeCraftMonthly } from './bitlife_pack.js';
 import { getSectorOpsMonthlyCash } from './expansions.js';
@@ -31,6 +31,11 @@ export function getMonthForecast(state, metrics = computeMetrics(state)) {
   const quarterDue = state.month % 3 === 0
     ? Math.max(0, tax.accruedTaxDue + m.estimatedMonthlyTax - tax.taxReserve - reserve)
     : 0;
+  const recurring = {
+    progression: getProgressionMonthlyCash(state),
+    masterplan: getMasterplanMonthlyCash(state),
+    globalEmpire: getGlobalEmpireMonthlyCash(state)
+  };
   const entries = [
     ...operating,
     { label: 'Steuerrücklage', amount: -reserve },
@@ -40,26 +45,32 @@ export function getMonthForecast(state, metrics = computeMetrics(state)) {
     { label: 'Wegzugssteuer', amount: -exitTax },
     { label: 'Automatische Forschungszulage', amount: automaticCredit },
     { label: 'Gilde und Noras Steuer-Autopilot', amount: getV22MonthlyCash(state, m).total },
-    { label: 'Vorteile und Synergien', amount: getProgressionMonthlyCash(state).total },
+    { label: 'Vorteile und Synergien', amount: recurring.progression.total },
     { label: 'Branchenbetrieb', amount: getSectorOpsMonthlyCash(state).total },
-    { label: 'Versicherung, Bonität und Tochterfirmen', amount: getMasterplanMonthlyCash(state).total },
-    { label: 'Internationale Beteiligungen und Mieten', amount: getGlobalEmpireMonthlyCash(state).total },
+    { label: 'Versicherung, Bonität und Tochterfirmen', amount: recurring.masterplan.total },
+    { label: 'Internationale Beteiligungen und Mieten', amount: recurring.globalEmpire.total },
     { label: 'Lokaler Betrieb', amount: computeCraftMonthly(state) }
   ].filter((entry) => entry.amount !== 0);
   const inflow = sumEntries(entries.filter((entry) => entry.amount > 0));
   const outflow = -sumEntries(entries.filter((entry) => entry.amount < 0));
-  return { inflow, outflow, net: inflow - outflow, entries };
+  return { inflow, outflow, net: inflow - outflow, entries, recurring };
 }
 
 export function endMonth(state, options) {
   if (state.gameOver) return { ok: false, gameOver: true };
   const before = snapshotForEngagement(state);
   const savingsBefore = state.privateLife.savings;
-  const forecast = getMonthForecast(state);
+  const openingMetrics = computeMetrics(state);
+  const forecast = getMonthForecast(state, openingMetrics);
   const hadCompany = !state.lifecycle?.enabled || state.lifecycle.hasBigCompany;
   const ledger = { entries: [], operatingCash: 0, customersGained: 0, customersLost: 0 };
-  const result = advanceMonth(state, { ...options, ledger });
-  const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries);
+  const result = advanceMonth(state, { ...options, ledger, openingMetrics, deferSettlement: true });
+  const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries, forecast.recurring);
+  if (hadCompany && !state.gameOver && state.cash < 0) {
+    state.gameOver = true;
+    state.gameOverReason = 'bankrupt';
+  }
+  recordSnapshot(state);
   const cashDelta = state.cash - before.cash;
   const unlisted = cashDelta - sumEntries(ledger.entries);
   if (Math.abs(unlisted) >= 0.01) ledger.entries.push({ label: 'Weitere Buchungen', amount: unlisted });
@@ -77,19 +88,20 @@ export function endMonth(state, options) {
     cashBefore: before.cash,
     cashAfter: state.cash,
     cashDelta,
+    bankrupt: state.gameOverReason === 'bankrupt',
     forecast: forecast.net,
     customersBefore: before.customers,
     customersAfter: state.customers,
     savingsBefore,
     savingsAfter: state.privateLife.savings,
-    privateRunway: result.gameOver ? null : computeMetrics(state).privateRunwayMonths,
+    privateRunway: state.gameOver ? null : computeMetrics(state).privateRunwayMonths,
     ...ledger
   };
   state.monthReport = report;
-  if (hadCompany && !result.gameOver) {
+  if (hadCompany && !state.gameOver) {
     state.tickerText = `Abschluss Monat ${before.month} · ${formatNumber(state.customers)} Kunden · Firmenkasse ${formatEUR(state.cash)}`;
   }
-  return { ...result, engagement, report };
+  return { ...result, gameOver: Boolean(state.gameOver), reason: state.gameOverReason, engagement, report };
 }
 
 export function endMonths(state, count) {

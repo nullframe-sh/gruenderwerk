@@ -479,12 +479,12 @@ export function performFamilyInteraction(state, action, dyn = null) {
 // ==================== MONATLICHE SIMULATION ====================
 /** Firmen-Einnahmen des Weltreichs im nächsten Monatsabschluss, ohne Nebenwirkung (für die Monatsprognose). */
 export function getGlobalEmpireMonthlyCash(state) {
-  const ge = state.globalEmpire ? ensureGlobalEmpire(state) : null;
+  const ge = state.globalEmpire;
   if (!ge) return { rent: 0, privateRent: 0, dividends: 0, mega: 0, total: 0 };
   const mult = ge.mergeMultiplier || 1;
   let compRent = 0;
   let privateRent = 0;
-  for (const p of ge.worldProps) {
+  for (const p of ge.worldProps || []) {
     if (p.rented && p.monthlyRent > 0) {
       if (p.owner === 'private') privateRent += p.monthlyRent;
       else compRent += p.monthlyRent;
@@ -493,23 +493,23 @@ export function getGlobalEmpireMonthlyCash(state) {
   const rent = Math.round(compRent * mult);
   let dividends = 0;
   for (const tc of TARGET_COMPANIES) {
-    const rec = ge.investments[tc.id];
+    const rec = ge.investments?.[tc.id];
     if (!rec || rec.stakePct <= 0) continue;
     const share = rec.merged ? 1.35 : (rec.stakePct / 100);
     dividends += Math.round(tc.baseProfit * share * mult);
   }
   let mega = 0;
-  for (const id of ge.megaProjects) {
+  for (const id of ge.megaProjects || []) {
     const mp = MEGA_PROJECTS.find((m) => m.id === id);
     if (mp) mega += Math.round(mp.monthlyIncome * mult);
   }
   return { rent, privateRent, dividends, mega, total: rent + dividends + mega };
 }
 
-export function processGlobalEmpireMonth(state, report) {
+export function processGlobalEmpireMonth(state, report, forecast) {
   const ge = ensureGlobalEmpire(state);
   if (!ge) return;
-  const planned = getGlobalEmpireMonthlyCash(state);
+  const planned = forecast ?? getGlobalEmpireMonthlyCash(state);
 
   // 1) Weltweite Immobilien: Miete & sanfte Wertsteigerung, 2) Dividenden, 3) Mega-Projekte
   for (const p of ge.worldProps) p.value = Math.round(p.value * 1.004);

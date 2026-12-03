@@ -3888,7 +3888,8 @@ export function getOperatingCashEntries(state, m) {
 
 export function advanceMonth(state, opts = {}) {
   const suppressMinorEvents = Boolean(opts?.suppressMinorEvents);
-  const ledger = opts.ledger;
+  const deferredSettlement = Boolean(opts?.deferSettlement);
+  const ledger = opts?.ledger;
   const recordCash = (label, amount, operating = false) => {
     if (ledger && amount) {
       ledger.entries.push({ label, amount });
@@ -3906,7 +3907,7 @@ export function advanceMonth(state, opts = {}) {
   let mBook = null;
 
   if (runBigCompany) {
-    mBook = computeMetrics(state);
+    mBook = opts?.openingMetrics ?? computeMetrics(state);
     // Nova Autopilots
     const ap = state.assistant.autopilots;
     if (ap.autoSublease) state.realEstate.subleaseFreeDesks = computeMetrics(state).freeDesks > 0;
@@ -4136,7 +4137,7 @@ export function advanceMonth(state, opts = {}) {
 
   alerts.forEach((a) => pushNews(state, 'Wichtiger Hinweis ⚠️', a));
 
-  if (runBigCompany && state.cash < 0) {
+  if (!deferredSettlement && runBigCompany && state.cash < 0) {
     state.gameOver = true;
     state.gameOverReason = 'bankrupt';
     recordSnapshot(state);
@@ -4149,7 +4150,7 @@ export function advanceMonth(state, opts = {}) {
   if (isLc) {
     tickLifecycleMonth(state);
     if (state.gameOver) {
-      recordSnapshot(state);
+      if (!deferredSettlement) recordSnapshot(state);
       return { ok: true, gameOver: true, reason: state.gameOverReason };
     }
   }
@@ -4215,7 +4216,7 @@ export function advanceMonth(state, opts = {}) {
     processV22Monthly(state, mBook || mNext);
     recordCash('Gilde, Rivalen und Noras Steuer-Autopilot', state.cash - cashBeforeRivals);
   }
-  recordSnapshot(state);
+  if (!deferredSettlement) recordSnapshot(state);
 
   // v19.0: Schwere Krankheit mit Kind -> Wahl: Therapie, Als Kind weiterspielen oder Komplett neues Spiel!
   const hasAnyChild = (state.privateLife?.children || 0) >= 1 || (state.privateLife?.childrenRoster?.length || 0) >= 1 || (state.lifecycle?.childrenProfiles?.length || 0) >= 1;

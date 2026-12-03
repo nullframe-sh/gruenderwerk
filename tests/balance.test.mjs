@@ -105,6 +105,27 @@ test('Der private Monatsabschluss bucht laufenden Haushalt und ETF-Sparrate je e
   assert.equal(game.privateLife.deep.etfBalance, 101);
 });
 
+test('Insolvenz wird nach allen laufenden Zahlungen geprüft und der Endstand wird gespeichert', () => {
+  const surviving = makeMonthGame();
+  surviving.cash = 3000;
+  surviving.engagement.perks.push('cost_fox');
+  const before = surviving.history.length;
+  const result = endMonth(surviving);
+  assert.equal(result.gameOver, false);
+  assert.equal(result.report.cashAfter, 372);
+  assert.equal(surviving.history.length, before + 1);
+  assert.equal(surviving.history.at(-1).cash, 372);
+  assertReconciled(result.report);
+
+  const insolvent = makeMonthGame();
+  insolvent.cash = 100;
+  const finalMonth = endMonth(insolvent);
+  assert.equal(finalMonth.reason, 'bankrupt');
+  assert.equal(finalMonth.report.bankrupt, true);
+  assert.equal(finalMonth.report.lastMonth, 1);
+  assertReconciled(finalMonth.report);
+});
+
 test('Vorspulen führt die Nebensysteme monatlich aus und fasst die Buchungen zusammen', () => {
   const batch = makeMonthGame();
   const single = makeMonthGame();

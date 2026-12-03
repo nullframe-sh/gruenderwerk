@@ -6,7 +6,8 @@
 //   node tools/balance-sim.mjs gaming-studio 36 X   # anderer Zufalls-Seed (Standard: BALANCE)
 //
 // Derselbe Monatsabschluss wie im Browser. Ereignisse werden mit möglichst
-// kleiner Kassenwirkung entschieden. Aktive Strategien holen Kapitelprämien ab.
+// kleiner Kassenwirkung entschieden. Bezahlbare Optionen gehen vor.
+// Aktive Strategien holen Kapitelprämien ab.
 // Die beiden Wachstumsstrategien versichern bei tragfähigem Cashflow den Betrieb.
 
 import { createNewGame, computeMetrics, executeRoomAction, getApplicantContracts, getIntroCampaignCost, hireApplicant, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
@@ -68,7 +69,11 @@ function resolveChoices(g) {
   const cashBefore = g.cash;
   let choiceLabel;
   if (event) {
-    const cost = (choice) => Math.abs(choice.fx?.cash || 0) + (choice.gamble ? 1_000_000 : 0);
+    const cost = (choice) => {
+      const cashDelta = choice.fx?.cash || 0;
+      if (cashDelta < -g.cash) return Infinity;
+      return Math.abs(cashDelta) + (choice.gamble ? 1_000_000 : 0);
+    };
     let index = 0;
     if (!event.id?.startsWith('fork-')) {
       for (let i = 1; i < event.choices.length; i++) {

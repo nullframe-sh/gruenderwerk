@@ -81,8 +81,8 @@ export function renderHistoryChartSVG(history, series, { width = 440, height = 1
       const val = minVal + span * t;
       const y = yFor(val);
       return `
-        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="3 3" />
-        <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="10">${formatCompactEUR(val)}</text>
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="var(--gw-line-strong)" stroke-dasharray="3 3" />
+        <text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--gw-ink-3)" font-size="10">${formatCompactEUR(val)}</text>
       `;
     })
     .join('');

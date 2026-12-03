@@ -272,10 +272,10 @@ export function getProgressionMonthlyCash(state) {
   return { perkCash, synergyCash, total: perkCash + synergyCash };
 }
 
-function applyMonthlyPerksAndSynergies(state, report) {
+function applyMonthlyPerksAndSynergies(state, report, planned) {
   const e = ensureProgression(state);
   if (!e || !e.perks.length) return;
-  const planned = getProgressionMonthlyCash(state);
+  const amounts = planned ?? getProgressionMonthlyCash(state);
   const big = hasBigCo(state);
 
   for (const id of e.perks) {
@@ -296,9 +296,9 @@ function applyMonthlyPerksAndSynergies(state, report) {
 
   const activeSyns = getActiveSynergies(state);
   for (const syn of activeSyns) syn.apply(state);
-  state.cash += planned.total;
+  state.cash += amounts.total;
 
-  report.perkCash = planned.total;
+  report.perkCash = amounts.total;
   report.synergyCount = activeSyns.length;
 }
 
@@ -425,7 +425,7 @@ export function recordDecisionForMentor(state, fx = {}, gambleWin = null) {
 }
 
 // ==================== MONATS-VERARBEITUNG ====================
-export function processProgressionAfterMonth(state, report) {
+export function processProgressionAfterMonth(state, report, planned) {
   const e = ensureProgression(state);
   if (!e) return;
 
@@ -444,7 +444,7 @@ export function processProgressionAfterMonth(state, report) {
   }
 
   // 2) Laufende Perks & Balatro-Synergien anwenden
-  applyMonthlyPerksAndSynergies(state, report);
+  applyMonthlyPerksAndSynergies(state, report, planned);
 
   // 3) Mitarbeiter-Geschichte auslösen (wenn kein anderes Event offen ist)
   maybeTriggerStaffStory(state, report);

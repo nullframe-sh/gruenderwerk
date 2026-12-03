@@ -136,7 +136,7 @@ export function snapshotForEngagement(state) {
 }
 
 /** Nach advanceMonth aufrufen. Liefert einen Bericht für die UI-Effekte. */
-export function processEngagementAfterMonth(state, before, entries) {
+export function processEngagementAfterMonth(state, before, entries, planned) {
   const e = ensureEngagement(state);
   const report = { cashDelta: 0, customersDelta: 0, completed: [], expired: [], streak: 0, onboarding: [] };
   if (!before) return report;
@@ -175,17 +175,17 @@ export function processEngagementAfterMonth(state, before, entries) {
   }
   e.goals = remaining;
   fillGoals(state);
-  processProgressionAfterMonth(state, report);
+  processProgressionAfterMonth(state, report, planned?.progression);
   recordCash('Vorteile und Synergien');
   processSectorOpsMonth(state, report);
   recordCash('Branchenbetrieb');
   processMarketCycleAndFlash(state);
   recordCash('Marktgeschehen');
-  processMasterplanMonth(state, report);
+  processMasterplanMonth(state, report, planned?.masterplan);
   recordCash('Versicherung, Bonität und Tochterfirmen');
   processPrivateDeepMonth(state, report);
   recordCash('Privatleben');
-  processGlobalEmpireMonth(state, report);
+  processGlobalEmpireMonth(state, report, planned?.globalEmpire);
   recordCash('Internationale Beteiligungen und Mieten');
   processTaxOfficeMonth(state);
   recordCash('Finanzamt');

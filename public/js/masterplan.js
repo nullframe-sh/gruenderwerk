@@ -187,11 +187,11 @@ export function getMasterplanMonthlyCash(state) {
   return { insurance, creditRebate, subsidiaries, autopilot, total: insurance + creditRebate + subsidiaries + autopilot };
 }
 
-export function processMasterplanMonth(state, report) {
+export function processMasterplanMonth(state, report, forecast) {
   const mp = ensureMasterplan(state);
   if (!mp) return;
   const big = hasBigCo(state);
-  const planned = getMasterplanMonthlyCash(state);
+  const planned = forecast ?? getMasterplanMonthlyCash(state);
 
   // 1) Monats-Highlight-Zitat
   mp.lastQuote = MONTH_QUOTES[state.month % MONTH_QUOTES.length];

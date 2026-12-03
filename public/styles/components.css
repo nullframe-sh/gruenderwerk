@@ -431,6 +431,51 @@ input:disabled,
 
 .month-report__footer .btn { min-height: 44px; }
 
+.career-report {
+  display: grid;
+  gap: var(--gw-space-4);
+}
+
+.career-report__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--gw-space-2);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.career-report__figures > div {
+  padding: var(--gw-space-3);
+  border: 1px solid var(--gw-line);
+  background: var(--gw-surface-sunk);
+  border-radius: var(--gw-radius-sm);
+}
+
+.career-report__figures dt { color: var(--gw-ink-2); font-size: var(--gw-text-sm); }
+.career-report__figures dd { margin: 0; font-size: var(--gw-text-lg); font-weight: 800; }
+
+.career-report__notes {
+  display: grid;
+  gap: var(--gw-space-2);
+  padding-inline-start: var(--gw-space-4);
+}
+
+.career-report__chronicle {
+  display: grid;
+  gap: var(--gw-space-3);
+  max-height: 240px;
+  overflow: auto;
+  font-size: var(--gw-text-sm);
+}
+
+.career-report__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gw-space-2);
+}
+
+.career-report__actions button { min-height: 44px; }
+
 .room-action-kpis {
   margin: 0;
   display: flex;

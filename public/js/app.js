@@ -4112,62 +4112,58 @@ function renderGameOverScreen() {
   recordFamilyTreeMember(g, ui.dynasty, undefined, saveDynasty);
   if (rec.earnedPoints > 0) ui.lastEarnedLegacy = rec.earnedPoints;
   const isLc = Boolean(g.lifecycle?.enabled);
+  const roster = ensureChildrenRoster(g);
+  const hasChild = roster.length > 0 || (g.privateLife?.children || 0) >= 1 || (g.lifecycle?.childrenProfiles?.length || 0) >= 1;
+  const childName = roster[0]?.name || g.lifecycle?.childrenProfiles?.[0]?.name || `${g.founderName} Jr.`;
   return `
     <main class="wizard-wrap">
-      <div class="wizard-card">
-        <div style="text-align:center;">
-          <span style="background:#f6e1d5;color:var(--brand-indigo);padding:6px 16px;border-radius:999px;font-weight:800;">${dip.emoji} ${isLc ? 'Lebens-Biografie-Urkunde' : 'GründerWerk-Urkunde'} · ${esc(dip.grade)}</span>
-          <h1 style="font-size:2.1rem;margin:12px 0 8px;">${esc(dip.rankTitle)}</h1>
-          <p style="color:var(--text-body);max-width:680px;margin:0 auto 20px;">${esc(dip.summary)}</p>
-        </div>
-        <div style="background:linear-gradient(135deg,#f8ece3,#e6f0e8);border:2px solid #e8c9b8;border-radius:20px;padding:18px;display:grid;grid-template-columns:1fr auto 1fr auto 1.2fr;align-items:center;text-align:center;gap:10px;margin-bottom:20px;">
-          <div><div style="font-size:1.3rem;font-weight:900;">${formatEUR(m.totalFounderWealth)}</div><div style="font-size:0.75rem;color:var(--text-muted);">Gesamtvermögen</div></div>
-          <div style="font-size:1.3rem;font-weight:900;">×</div>
-          <div><div style="font-size:1.3rem;font-weight:900;color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</div><div style="font-size:0.75rem;color:var(--text-muted);">Gemeinwohl</div></div>
-          <div style="font-size:1.3rem;font-weight:900;">=</div>
-          <div><div style="font-size:1.55rem;font-weight:900;color:var(--brand-indigo);">${formatNumber(m.gruenderWerkIndex)}</div><div style="font-size:0.75rem;color:var(--text-muted);">GründerWerk-Index</div></div>
-        </div>
+      <div class="wizard-card career-report">
+        <header class="u-stack-sm">
+          <h1 class="u-m-0">${g.gameOverReason === 'bankrupt' ? 'Deine Firma ist zahlungsunfähig' : 'Deine Bilanz'}</h1>
+          <p class="u-m-0">${esc(stripEmojis(dip.summary))}</p>
+          <p class="u-text-sm txt-muted u-m-0">${esc(stripEmojis(dip.rankTitle))} · Note ${esc(dip.grade)}</p>
+        </header>
+        <dl class="career-report__figures">
+          <div><dt>Gesamtvermögen</dt><dd>${formatEUR(m.totalFounderWealth)}</dd></div>
+          <div><dt>Gemeinwohl-Faktor</dt><dd>${m.impactMultiplier.toLocaleString('de-DE', { minimumFractionDigits: 2 })}×</dd></div>
+          <div><dt>GründerWerk-Index</dt><dd class="txt-accent">${formatNumber(m.gruenderWerkIndex)}</dd></div>
+        </dl>
         <div class="room-columns">
-          <div class="white-panel" style="background:var(--surface-soft);"><h3>🎓 Deine Bilanz</h3><ul style="padding-left:18px;display:flex;flex-direction:column;gap:8px;">${dip.insights.map((ins) => `<li>${esc(ins)}</li>`).join('')}</ul></div>
-          <div class="white-panel" style="background:var(--surface-soft);">
+          <section class="gw-card gw-card--sunk">
+            <h2 class="u-text-md u-mt-0">Dein Spielverlauf</h2>
+            <ul class="career-report__notes">${dip.insights.map((ins) => `<li>${esc(stripEmojis(ins))}</li>`).join('')}</ul>
+            ${g.monthReport ? '<button type="button" class="btn-soft" data-action="open-modal" data-modal="month-report">Letzten Monatsbericht öffnen</button>' : ''}
+          </section>
+          <section class="gw-card gw-card--sunk">
             ${
               isLc
-                ? `<h3>📖 Lebens-Chronik (${g.lifecycle.biographyLog.length} Stationen)</h3>
-                   <div style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;">
+                ? `<h2 class="u-text-md u-mt-0">Lebenschronik</h2>
+                   <div class="career-report__chronicle">
                      ${g.lifecycle.biographyLog
                        .slice(0, 14)
                        .map(
-                         (ev) => `<div style="padding:7px 10px;border-radius:10px;background:var(--gw-surface);border-left:3px solid var(--brand-indigo);font-size:0.78rem;"><strong>${ev.emoji} ${esc(ev.age)}: ${esc(ev.title)}</strong><div style="color:var(--text-muted);">${esc(ev.detail)}</div></div>`
+                         (ev) => `<article class="u-stack-xs"><strong>${esc(ev.age)} · ${esc(stripEmojis(ev.title))}</strong><p class="u-m-0 txt-muted">${esc(stripEmojis(ev.detail))}</p></article>`
                        )
                        .join('')}
                    </div>`
-                : `<h3>📈 Wertentwicklung</h3>${renderHistoryChartSVG(g.history, [{ key: 'valuation', color: '#b4532f' }, { key: 'realEstateEquity', color: '#2e7d57' }])}`
+                : `<h2 class="u-text-md u-mt-0">Wertentwicklung</h2>
+                   <div class="u-row-tight u-text-xs"><span class="txt-accent">Firmenwert</span><span class="txt-good">Immobilien-Eigenkapital</span></div>
+                   ${renderHistoryChartSVG(g.history, [{ key: 'valuation', color: 'var(--gw-accent-text)' }, { key: 'realEstateEquity', color: 'var(--gw-good)' }])}`
             }
-          </div>
+          </section>
         </div>
-        ${ui.lastEarnedLegacy > 0 ? `<div class="legacy-earned-banner">✨ <strong>+${ui.lastEarnedLegacy} Vermächtnispunkte</strong> für deine Dynastie gesichert! (Gesamt: ${ui.dynasty.legacyPoints || 0} ✨)</div>` : ''}
-        <div style="margin-top:20px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn-soft" data-action="download-career-card">📸 Lebenslauf-Karte (PNG)</button>
-          <button type="button" class="btn-soft" data-action="copy-career-text">📋 Bilanz kopieren</button>
-          <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="open-modal" data-modal="dynasty">🏛️ Dynastie &amp; Vermächtnis</button>
-          <button type="button" class="btn-soft" data-action="open-leaderboard">🏆 Bestenliste</button>
-          <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;background:#f0f9ff;" data-action="open-modal" data-modal="feedback">💬 Feedback &amp; Erweiterung vorschlagen</button>
+        ${ui.lastEarnedLegacy > 0 ? `<p class="gw-callout gw-callout--good u-m-0"><strong>${ui.lastEarnedLegacy} Vermächtnispunkte erhalten.</strong> Deine Dynastie hat jetzt ${ui.dynasty.legacyPoints || 0} Punkte.</p>` : ''}
+        <div class="career-report__actions">
+          <button type="button" class="btn-soft" data-action="download-career-card">Lebenslauf-Karte herunterladen</button>
+          <button type="button" class="btn-soft" data-action="copy-career-text">Bilanz kopieren</button>
+          <button type="button" class="btn-soft" data-action="open-modal" data-modal="dynasty">Dynastie</button>
+          <button type="button" class="btn-soft" data-action="open-leaderboard">Bestenliste</button>
+          <button type="button" class="btn-soft" data-action="open-modal" data-modal="feedback">Feedback geben</button>
         </div>
-        ${(() => {
-          const roster = ensureChildrenRoster(g);
-          const hasChild = roster.length > 0 || (g.privateLife?.children || 0) >= 1 || (g.lifecycle?.childrenProfiles?.length || 0) >= 1;
-          const childName = roster[0]?.name || g.lifecycle?.childrenProfiles?.[0]?.name || `${g.founderName} Jr.`;
-          if (!hasChild && !isLc) {
-            return `<div style="margin-top:14px;display:flex;justify-content:center;"><button type="button" class="btn-cta" style="max-width:300px;margin:0;" data-action="restart-fresh">🚀 Komplett neues Spiel starten</button></div>`;
-          }
-          return `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:#e6f0e8;border:2px solid #3f9a6e;text-align:center;">
-            <div style="font-weight:800;font-size:0.95rem;color:#24654a;margin-bottom:8px;">🌳 Wie möchtest du weitermachen?</div>
-            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-              <button type="button" class="btn-cta" style="max-width:340px;margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="play-as-child-gameover">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
-              <button type="button" class="btn-cta" style="max-width:280px;margin:0;" data-action="restart-fresh">🆕 Komplett neues Spiel starten</button>
-            </div>
-          </div>`;
-        })()}
+        <div class="career-report__actions">
+          ${hasChild || isLc ? `<button type="button" class="btn btn--primary" data-action="play-as-child-gameover">Als ${esc(childName)} weiterspielen</button>` : ''}
+          <button type="button" class="btn ${hasChild || isLc ? 'btn--secondary' : 'btn--primary'}" data-action="restart-fresh">Neues Spiel starten</button>
+        </div>
       </div>
     </main>
   `;
@@ -4202,7 +4198,9 @@ function renderMonthReport(report) {
     ${entries.length > 3 ? `<details class="month-report__details"><summary>Weitere Buchungen</summary>
       <dl class="month-report__book">${entries.slice(3).map(({ label, amount }) => renderEntry(label, amount)).join('')}</dl>
     </details>` : ''}
-    ${report.cashDelta < 0 ? '<p class="month-report__comparison">Prüfe vor der nächsten größeren Ausgabe die Kassenprognose im Hauptbuch.</p>' : ''}
+    ${report.bankrupt
+      ? '<p class="gw-callout gw-callout--bad u-text-sm u-mt-3">Die Kasse deckt die Zahlungen dieses Monats nicht. Das Unternehmen ist zahlungsunfähig.</p>'
+      : report.cashDelta < 0 ? '<p class="month-report__comparison">Prüfe vor der nächsten größeren Ausgabe die Kassenprognose im Hauptbuch.</p>' : ''}
     ${report.privateRunway != null && report.privateRunway < 3 ? '<p class="gw-callout gw-callout--warn u-text-sm u-mt-3">Die private Reserve reicht weniger als drei Monate. Die Monatsbilanz im Privatbereich zeigt den Fehlbetrag.</p>' : ''}
   `;
   return `<dialog class="modal-box modal-box--sm month-report" id="month-report" aria-labelledby="month-report-title">
@@ -4225,7 +4223,7 @@ function closeMonthReport() {
   report.close();
   ui.modal = null;
   render();
-  (document.querySelector('.overlay-backdrop button') ?? document.querySelector('.hud-end-month-btn'))?.focus();
+  (document.querySelector('.overlay-backdrop button') ?? document.querySelector('.hud-end-month-btn, [data-modal="month-report"]'))?.focus();
 }
 
 function renderOverlays() {
@@ -4254,7 +4252,7 @@ function renderOverlays() {
     `;
   }
 
-  if (ui.screen === 'play' && ui.modal === 'month-report' && g?.monthReport) {
+  if ((ui.screen === 'play' || ui.screen === 'gameover') && ui.modal === 'month-report' && g?.monthReport) {
     return renderMonthReport(g.monthReport);
   }
 
@@ -6952,6 +6950,7 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         const months = Number(el.dataset.months || 3);
         const res = endMonths(ui.game, months);
+        if (res.report) ui.modal = 'month-report';
         saveGame();
         if (res.gameOver) {
           playTone('warn');
@@ -6961,7 +6960,6 @@ document.addEventListener('click', async (e) => {
         } else {
           playTone('month');
           applyMonthMilestones(res.engagements);
-          if (res.report) ui.modal = 'month-report';
         }
         render();
       }
@@ -7024,7 +7022,7 @@ document.addEventListener('click', async (e) => {
         const prevVictoryGoal = prev.engagement?.victoryGoal || 'sandbox';
         const heirBonuses = getHeirInheritanceBonuses(prev);
         const heirName = child?.name || prev.lifecycle?.childrenProfiles?.[0]?.name || `${prev.founderName} Jr.`;
-        const isDead = action === 'play-as-child-gameover';
+        const isDead = act === 'play-as-child-gameover';
         const parentLegacy = buildParentLegacyFromState(prev, mPrev, isDead);
         const startYouthCash = Math.max(500, 800 + (heirBonuses.extraSavings || 0));
         ui.game = createNewGame({
@@ -7059,6 +7057,7 @@ document.addEventListener('click', async (e) => {
         // Aktuelle Seite bleibt erhalten, damit man auf jeder Ansicht nahtlos den Monat abschließen kann!
         if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) break;
         const res = endMonth(ui.game);
+        ui.modal = 'month-report';
         saveGame();
         if (res.gameOver) {
           playTone('warn');
@@ -7068,7 +7067,6 @@ document.addEventListener('click', async (e) => {
         } else {
           playTone('month', ui.game.engagement?.streak || 0);
           applyMonthMilestones([res.engagement]);
-          ui.modal = 'month-report';
         }
         render();
       }
