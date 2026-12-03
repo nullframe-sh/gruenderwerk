@@ -136,25 +136,25 @@ function renderPhoneHomeApp(g, ph, tierObj, gear, passive, depotSum, weather, mp
     </div>
 
     <div class="phone-apps-grid">
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#3b82f6,#1d4ed8);" data-action="phone-app" data-app="chat">
+      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#3b82f6,#3f6b9a);" data-action="phone-app" data-app="chat">
         <div class="tile-icon">💬${chatBadge > 0 ? `<span class="tile-badge">${chatBadge}</span>` : ''}</div>
         <strong>FunkChat</strong>
         <small>Freunde &amp; Tel.</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#ec4899,#be185d);" data-action="phone-app" data-app="social">
+      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#8e7fc4,#6e5fa8);" data-action="phone-app" data-app="social">
         <div class="tile-icon">📸${socialBadge > 0 ? `<span class="tile-badge">${socialBadge}</span>` : ''}</div>
         <strong>ClipStrom</strong>
         <small>${formatNumber(ph.social.followers)} Fol.</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#10b981,#047857);" data-action="phone-app" data-app="hustle">
+      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#3f9a6e,#24654a);" data-action="phone-app" data-app="hustle">
         <div class="tile-icon">💻</div>
         <strong>Online-Jobs</strong>
         <small>Flips &amp; Shop</small>
       </button>
 
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#8b5cf6,#5b21b6);" data-action="phone-app" data-app="depot">
+      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#b4532f,#9c4626);" data-action="phone-app" data-app="depot">
         <div class="tile-icon">📈</div>
         <strong>NeoDepot</strong>
         <small>ETF &amp; Aktien</small>
@@ -171,7 +171,7 @@ function renderPhoneHomeApp(g, ph, tierObj, gear, passive, depotSum, weather, mp
         <strong>KiezMap</strong>
         <small>Stadt &amp; Fotos</small>
       </button>
-      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#6366f1,#4338ca);grid-column:span 3;flex-direction:row;justify-content:center;gap:10px;padding:8px 12px;" data-action="phone-app" data-app="mpchat">
+      <button type="button" class="phone-app-tile" style="--tile-bg:linear-gradient(135deg,#b4532f,#9c4626);grid-column:span 3;flex-direction:row;justify-content:center;gap:10px;padding:8px 12px;" data-action="phone-app" data-app="mpchat">
         <div class="tile-icon" style="margin:0;width:34px;height:34px;font-size:1.05rem;">🌐</div>
         <div style="text-align:left;"><strong>Spieler-Chat &amp; Koop-Funk</strong><small style="display:block;">${mpState?.user ? `Eingeloggt als ${esc(mpState.user.displayName)}` : 'Mit echten Spielern schreiben'}</small></div>
       </button>
@@ -231,7 +231,7 @@ function renderMultiplayerChatApp(mp) {
           }).join('')}
     </div>
     <div style="display:flex;gap:5px;margin-top:8px;">
-      <input id="mp-chat-input" type="text" maxlength="260" placeholder="Nachricht schreiben..." style="flex:1;padding:7px 9px;border-radius:10px;border:1.5px solid #94a3b8;font-size:0.76rem;background:#ffffff;color:#0f172a;" />
+      <input id="mp-chat-input" type="text" maxlength="260" placeholder="Nachricht schreiben..." style="flex:1;padding:7px 9px;border-radius:10px;border:1.5px solid #a39587;font-size:0.76rem;background:var(--gw-surface);color:#2b2420;" />
       <button type="button" class="phone-btn primary" data-action="mp-send-msg">➤</button>
     </div>
   `;
@@ -247,7 +247,7 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
       ph.pendingChatPrompt
         ? `
       <div class="phone-alert-box">
-        <strong style="font-size:0.76rem;color:#be123c;display:block;">🚨 ${esc(ph.pendingChatPrompt.sender)}</strong>
+        <strong style="font-size:0.76rem;color:#8e2d20;display:block;">🚨 ${esc(ph.pendingChatPrompt.sender)}</strong>
         <div style="font-size:0.73rem;margin:4px 0 7px;">${esc(ph.pendingChatPrompt.text)}</div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="phone-btn primary" data-action="phone-scam" data-choice="report">🛡️ Blockieren &amp; melden (+2 Wissen)</button>
@@ -306,15 +306,15 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
           ? `
       <div class="phone-card-lite">
         <div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;">
-          <div style="width:46px;height:46px;border-radius:14px;overflow:hidden;flex-shrink:0;border:2px solid #c7d2fe;">
-            ${renderCharacterAvatar(`friend-${activeFriendMeta.id}`, activeFriendMeta.emoji, '#e0e7ff')}
+          <div style="width:46px;height:46px;border-radius:14px;overflow:hidden;flex-shrink:0;border:2px solid #ebcdbd;">
+            ${renderCharacterAvatar(`friend-${activeFriendMeta.id}`, activeFriendMeta.emoji, '#f3dccf')}
           </div>
           <div style="flex:1;min-width:0;">
             <strong style="font-size:0.84rem;display:block;">${esc(activeFriendMeta.name)}</strong>
             <div style="font-size:0.7rem;color:var(--text-muted);">Freundschaft: <strong>${activeFriendState.affinity}/100</strong> ${activeFriendState.coFounderJoined ? '· 🤝 Co-Founder!' : ''}</div>
           </div>
         </div>
-        <div style="font-size:0.71rem;color:#4338ca;background:#eef2ff;padding:6px 8px;border-radius:9px;margin-bottom:7px;">
+        <div style="font-size:0.71rem;color:#9c4626;background:#f6e1d5;padding:6px 8px;border-radius:9px;margin-bottom:7px;">
           ✨ ${esc(activeFriendMeta.networkPerk)}
         </div>
 
@@ -349,7 +349,7 @@ function renderChatApp(g, ph, isLc, ageYears, mpState = null) {
 function renderSocialApp(g, ph, gear, passive) {
   const s = ph.social;
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#db2777,#7c3aed);">
+    <div class="phone-widget-card" style="background:linear-gradient(135deg,#db2777,#9c4626);">
       <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
         <span>📸 ClipStrom Creator</span>
         <span>Glaubwürdigkeit ${s.credibility}%</span>
@@ -401,7 +401,7 @@ function renderSocialApp(g, ph, gear, passive) {
 
 function renderHustleApp(g, ph, gear, passive, ageYears) {
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#059669,#0f766e);">
+    <div class="phone-widget-card" style="background:linear-gradient(135deg,#2e7d57,#0f766e);">
       <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
         <span>💻 Online Geld verdienen</span>
         <span>Gear-Boost ${gear.onlineMult}x</span>
@@ -424,7 +424,7 @@ function renderHustleApp(g, ph, gear, passive, ageYears) {
                   <div class="phone-card-lite" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                     <div>
                       <strong style="font-size:0.76rem;display:block;">${d.emoji} ${esc(d.title)}</strong>
-                      <span style="font-size:0.7rem;color:#059669;font-weight:700;">Kauf ${d.buyCost} € → Gewinn ~+${estGain} €</span>
+                      <span style="font-size:0.7rem;color:#2e7d57;font-weight:700;">Kauf ${d.buyCost} € → Gewinn ~+${estGain} €</span>
                     </div>
                     <button type="button" class="phone-btn primary" data-action="phone-hustle" data-mode="flip" data-id="${d.id}" ${ph.freeActionsLeft < 1 || g.privateLife.savings < d.buyCost ? 'disabled' : ''}>
                       Flip!
@@ -463,7 +463,7 @@ function renderHustleApp(g, ph, gear, passive, ageYears) {
           <div class="phone-card-lite">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong style="font-size:0.75rem;">${prod.emoji} ${esc(prod.name)} ${owned ? `(St. ${owned.level})` : ''}</strong>
-              <span style="font-size:0.7rem;font-weight:800;color:#059669;">+${owned ? Math.round(owned.monthlyIncome * gear.onlineMult) : Math.round(prod.baseMonthlyPassive * gear.onlineMult)} €/M.</span>
+              <span style="font-size:0.7rem;font-weight:800;color:#2e7d57;">+${owned ? Math.round(owned.monthlyIncome * gear.onlineMult) : Math.round(prod.baseMonthlyPassive * gear.onlineMult)} €/M.</span>
             </div>
             <button type="button" class="phone-btn primary" style="margin-top:5px;width:100%;" data-action="phone-hustle" data-mode="digital-product" data-id="${prod.id}" ${g.actionsLeft < 1 || g.privateLife.savings < cost ? 'disabled' : ''}>
               ${owned ? `🔼 Update veröffentlichen (-${cost} € · 1 AP)` : `🚀 Produkt bauen & launchen (-${cost} € · 1 AP)`}
@@ -540,14 +540,14 @@ function renderDepotApp(g, ph, depotSum, weather, ageYears) {
 
   const etfProfit = d.etfValue - d.etfInvested;
   return `
-    <div class="phone-widget-card" style="background:linear-gradient(135deg,#312e81,#4f46e5);">
+    <div class="phone-widget-card" style="background:linear-gradient(135deg,#3a2a21,#b4532f);">
       <div style="display:flex;justify-content:space-between;font-size:0.72rem;">
         <span>📈 NeoDepot Vermögen</span>
         <span>${esc(weather.short)}</span>
       </div>
       <div style="font-size:1.3rem;font-weight:900;margin:2px 0;">${formatEUR(depotSum)}</div>
       <div style="font-size:0.72rem;">
-        Letzter Monat: <strong style="color:${d.lastMonthReturnEur >= 0 ? '#6ee7b7' : '#fda4af'};">${d.lastMonthReturnEur >= 0 ? '+' : ''}${formatEUR(d.lastMonthReturnEur)}</strong>
+        Letzter Monat: <strong style="color:${d.lastMonthReturnEur >= 0 ? '#9cc9ae' : '#e9b4a9'};">${d.lastMonthReturnEur >= 0 ? '+' : ''}${formatEUR(d.lastMonthReturnEur)}</strong>
       </div>
     </div>
 
@@ -569,7 +569,7 @@ function renderDepotApp(g, ph, depotSum, weather, ageYears) {
       <div class="phone-card-lite">
         <div style="display:flex;justify-content:space-between;font-size:0.78rem;">
           <strong>🌍 Welt-ETF (Basis)</strong>
-          <strong>${formatEUR(d.etfValue)} <small style="color:${etfProfit >= 0 ? '#059669' : '#e11d48'};">(${etfProfit >= 0 ? '+' : ''}${formatEUR(etfProfit)})</small></strong>
+          <strong>${formatEUR(d.etfValue)} <small style="color:${etfProfit >= 0 ? '#2e7d57' : '#e11d48'};">(${etfProfit >= 0 ? '+' : ''}${formatEUR(etfProfit)})</small></strong>
         </div>
         <div style="display:flex;gap:5px;margin-top:6px;">
           <button type="button" class="phone-btn primary" data-action="phone-depot" data-type="invest" data-asset="etf" data-amt="200" ${g.privateLife.savings < 200 ? 'disabled' : ''}>+200 €</button>

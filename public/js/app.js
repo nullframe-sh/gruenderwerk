@@ -228,6 +228,7 @@ import {
   CURRENT_APP_VERSION,
   RELEASE_NOTES,
   shouldShowChangelogModal,
+  isReturningVisitor,
   markChangelogSeen
 } from './changelog.js';
 import {
@@ -371,19 +372,21 @@ const ui = {
   ideaSectorFilter: 'all',
   selectedFinancingMode: 'balanced',
   showGroupBox: Boolean(urlParams.get('gruppe')),
+  showMoreOptions: Boolean(urlParams.get('gruppe')), // UX-Demo: Gruppen-Link öffnet die Optionen gleich mit
   serialBonusNext: 0,
   emigrateTarget: 'ch',
   emigrateCompanyMode: 'move',
   feedbackDraft: { category: 'extension', rating: 5, author: '', text: '' },
   setup: {
     founderName: 'Alex',
-    mode: 'ceo',
+    mode: 'casual', // UX-Demo: Direktstart als Standard, die Werkstatt bleibt unter „Weitere Optionen“
     sideHustle: false,
     ultimateLifePath: false,
     lifecycleDifficulty: 'realistic',
     groupCode: (urlParams.get('gruppe') || '').trim().toUpperCase(),
-    ideaId: STARTUP_IDEAS[0].id,
-    companyName: STARTUP_IDEAS[0].defaultCompany,
+    // UX-Demo: einsteigerfreundliche Standard-Branche statt der vvGmbH (STARTUP_IDEAS[0])
+    ideaId: 'gaming-studio',
+    companyName: (STARTUP_IDEAS.find((i) => i.id === 'gaming-studio') || STARTUP_IDEAS[0]).defaultCompany,
     hardwareTier: 0,
     softwareTier: 0,
     bpStepIdx: 0,
@@ -679,9 +682,13 @@ window.addEventListener('load', () => {
   checkForAppUpdates(true);
   syncMpProfile();
   if (shouldShowChangelogModal()) {
-    ui.modal = 'changelog';
+    // UX-Demo: Erstbesucher sehen zuerst das Spiel. „Was ist neu?“ bekommen nur Wiederkehrende.
+    const returning = isReturningVisitor() || Boolean(loadGame());
     markChangelogSeen();
-    render();
+    if (returning) {
+      ui.modal = 'changelog';
+      render();
+    }
   }
   setTimeout(() => {
     if (ui.screen === 'play') showToast('☕ Kurze Pause? Du spielst schon 45 Minuten — trink gern einen Schluck Wasser!');
@@ -831,192 +838,238 @@ async function submitScoreOnce(force = false) {
 }
 
 // ==================== 1. START SCREEN ====================
+// UX-Demo (Branch ux-vorschlag-demo): drei einsteigerfreundliche Branchen ohne Qualifikations-Hürde
+// (der Frisör-Salon braucht z. B. einen Meisterbrief). Alle 25 bleiben über „Alle 25 Branchen“ erreichbar.
+const STARTER_SECTORS = [
+  {
+    id: 'gaming-studio',
+    title: 'Indie-Gaming-Studio',
+    hint: 'Spiele entwickeln, Fans gewinnen',
+    img: './assets/room_hype.jpg',
+    art: 'hype',
+    pitch: 'Du entwickelst eigene PC- und Konsolenspiele, baust eine Community auf und verdienst an Verkäufen und Erweiterungen.'
+  },
+  {
+    id: 'ecom-marke',
+    title: 'Eigene Online-Marke',
+    hint: 'Produkte direkt verkaufen',
+    img: './assets/room_studio.jpg',
+    art: 'studio',
+    pitch: 'Du baust eine eigene Produktmarke auf und verkaufst direkt an deine Kundschaft: Shop, Lager, Versand und Werbung.'
+  },
+  {
+    id: 'immo-bestand',
+    title: 'Immobilien',
+    hint: 'Häuser kaufen und vermieten',
+    img: './assets/scene_kiez_city.jpg',
+    art: 'kiez',
+    pitch: 'Du kaufst Mehrfamilienhäuser, sanierst sie und vermietest die Wohnungen. Langsamer, aber solider Start.'
+  }
+];
+
+// UX-Demo: Startscreen mit genau einer Hauptaktion. „Weiterspielen“ steht oben, ein neues Spiel braucht
+// zwei Klicks (Branche, „Firma gründen“). Alles mit sinnvollem Standardwert wandert in „Weitere Optionen“.
+// Alle data-action-Werte sind deine bestehenden Handler; neu ist nur 'toggle-more-options'.
 function renderStartScreen() {
   const saved = loadGame();
+  const canResume = Boolean(saved && !saved.gameOver);
+  const setup = ui.setup;
+  const lifePath = Boolean(setup.ultimateLifePath);
+  const idea = STARTUP_IDEAS.find((i) => i.id === setup.ideaId) || STARTUP_IDEAS[0];
+  const starter = STARTER_SECTORS.find((s) => s.id === idea.id);
   const arch = FOUNDER_ARCHETYPES[ui.archIndex];
-  const nextArch = FOUNDER_ARCHETYPES[(ui.archIndex + 1) % FOUNDER_ARCHETYPES.length];
+  const goal = VICTORY_GOALS.find((g) => g.id === setup.victoryGoal) || VICTORY_GOALS[0];
+  const album = getAlbumStats(ui.dynasty);
+  const hasDynasty = album.done > 0 || (ui.dynasty.legacyPoints || 0) > 0;
+  const art = lifePath ? 'teen' : starter?.art || 'city';
+  const caption = lifePath
+    ? { title: 'Ein ganzes Leben ab 14', text: 'Schule, Nebenjobs, Ausbildung oder Studium, Familie und irgendwann die eigene Firma.' }
+    : { title: idea.name, text: starter?.pitch || idea.desc };
 
   return `
-    <div class="start-screen">
-      <div class="start-bg-photo" aria-hidden="true"></div>
-      <div class="start-bg-veil" aria-hidden="true"></div>
+    <div class="start">
+      <div class="start__art" data-art="${art}">
+        <p class="start__caption"><strong>${esc(caption.title)}</strong><span class="start__caption-text">${esc(caption.text)}</span></p>
+      </div>
 
-      <main class="start-layout">
-        <section>
-          <div class="rocket-app-icon" aria-hidden="true">🏛️</div>
-          <h1 class="start-brand-title">GründerWerk</h1>
-          <p class="start-subtitle">Unternehmens-, Immobilien-, Steuer- &amp; Lebens-Simulation</p>
+      <main class="start__panel">
+        <header class="start__brand">
+          <img src="./assets/app-icon.svg" alt="" class="start__logo" width="48" height="48" />
+          <div>
+            <h1 class="start__title">GründerWerk</h1>
+            <p class="start__claim">Gründe deine Firma. Bau dir ein Leben auf.</p>
+          </div>
+        </header>
 
-          <p class="start-copy">
-            Gründe ein Tech- oder <strong>Immobilien-Startup</strong>, starte auf Wunsch aus dem ${lex('nebenerwerb', 'Angestelltenverhältnis')},
-            gestalte dein <strong>Privatleben</strong> (Wohnen, Beziehung, Auto, Familie) und lass dir von <strong>Assistentin Nora</strong> Aufgaben abnehmen.<br/>
-            Dein Gesamtindex = 💰 Vermögen × 🌍 ${lex('impact', 'Gemeinwohl')}.
-          </p>
+        ${
+          canResume
+            ? `
+        <button type="button" class="continue-card" data-action="resume-saved">
+          <span class="continue-card__label">Weiterspielen</span>
+          <strong class="continue-card__title">${esc(saved.companyName)}</strong>
+          <span class="continue-card__meta">Monat ${saved.month} · Firmenkonto ${formatEUR(saved.cash)}</span>
+          <span class="continue-card__go" aria-hidden="true">Weiter</span>
+        </button>`
+            : ''
+        }
 
-          <div class="info-pills-stack">
-            <div class="glass-info-pill">🏘️ <strong>Immobilien-Unternehmen:</strong> vvGmbH/Holding, Objekt-Ankauf, GEG/KfW &amp; 5-Phasen-Bauträger</div>
-            <div class="glass-info-pill">🧭 <strong>Maßgeschneiderte Schritte:</strong> Werkstatt, Rechtsform, Räume &amp; Rollen passen sich dem Startup an</div>
-            <div class="glass-info-pill">🏡 <strong>Privat, Job &amp; Nora:</strong> Hauptberuf, Eigenheim, Ehegattensplitting &amp; KI-Stabschefin</div>
+        <section class="new-game" aria-labelledby="new-game-title">
+          <div class="new-game__head">
+            <h2 id="new-game-title" class="new-game__title">${canResume ? 'Oder neu gründen' : 'Was willst du gründen?'}</h2>
+            ${ui.serialBonusNext > 0 ? `<span class="new-game__bonus">+${formatEUR(ui.serialBonusNext)} Erfahrungs-Bonus</span>` : ''}
           </div>
 
-          <div style="margin-top:12px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;">
-            <button
-              type="button"
-              class="btn-soft"
-              style="${ui.update.updateAvailable ? 'border-color:#059669;background:#ecfdf5;color:#047857;box-shadow:var(--shadow-soft);' : 'background:#ffffff;box-shadow:var(--shadow-soft);'}"
-              data-action="open-update-modal"
-            >
-              ${
-                ui.update.updateAvailable
-                  ? `⬆️ Update verfügbar (v${esc(ui.update.latestVersion)}) — Jetzt aktualisieren!`
-                  : `🔄 Updates prüfen (v${esc(ui.update.currentVersion)})`
-              }
-            </button>
-            <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;background:#fffbeb;box-shadow:var(--shadow-soft);" data-action="open-modal" data-modal="dynasty">
-              🏛️ Dynastie &amp; Album (${getAlbumStats(ui.dynasty).done}/${getAlbumStats(ui.dynasty).total} · ✨ ${ui.dynasty.legacyPoints || 0})
-            </button>
-            <button type="button" class="btn-soft" style="border-color:#4f46e5;color:#3730a3;background:#eef2ff;box-shadow:var(--shadow-soft);" data-action="open-modal" data-modal="multiplayer">
-              🌐 ${ui.mp.user ? `${esc(ui.mp.user.avatar)} ${esc(ui.mp.user.displayName)} · Koop (${ui.mp.coops.length})` : 'Multiplayer & Konto'}
-            </button>
-            <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;background:#f0f9ff;box-shadow:var(--shadow-soft);" data-action="open-modal" data-modal="feedback">
-              💬 Feedback &amp; Erweiterungs-Ideen
-            </button>
-            <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;background:#ecfdf5;box-shadow:var(--shadow-soft);" data-action="open-leaderboard">
-              🏆 Bestenliste
-            </button>
-            <button type="button" class="btn-soft" data-action="open-modal" data-modal="changelog">
-              ✨ Neu in v${CURRENT_APP_VERSION}
-            </button>
-            <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="quick-start-now">
-              ⚡ 1-Klick-Schnellstart
-            </button>
+          ${
+            lifePath
+              ? '<p class="option-hint">Du startest mit 14 im Elternhaus. Deine Firma gründest du später im Spiel.</p>'
+              : `
+          <div class="sector-picker">
+            ${STARTER_SECTORS.map(
+              (s) => `
+            <button type="button" class="sector-tile" aria-pressed="${idea.id === s.id}" data-action="select-idea" data-id="${s.id}">
+              <img src="${s.img}" alt="" class="sector-tile__img" loading="lazy" />
+              <span class="sector-tile__title">${s.title}</span>
+              <span class="sector-tile__hint">${s.hint}</span>
+            </button>`
+            ).join('')}
+          </div>
+          <p class="sector-note">
+            <span>Gewählt: <strong>${esc(idea.name)}</strong></span>
+            <button type="button" class="link" data-action="go-ideas">Alle ${STARTUP_IDEAS.length} Branchen</button>
+          </p>`
+          }
+
+          <div class="field-row">
+            <label class="field">
+              <span class="field__label">Dein Name</span>
+              <input id="inp-boss-name" class="field__input" value="${esc(setup.founderName)}" maxlength="26" autocomplete="off" />
+            </label>
             ${
-              ui.deferredInstallPrompt
-                ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);background:#ffffff;box-shadow:var(--shadow-soft);" data-action="install-pwa">
-                    📲 Als Desktop-App installieren
-                  </button>`
-                : ''
+              lifePath
+                ? ''
+                : `
+            <label class="field">
+              <span class="field__label">Name der Firma</span>
+              <input id="inp-company-name" class="field__input" value="${esc(setup.companyName)}" maxlength="40" autocomplete="off" />
+            </label>`
             }
           </div>
-          ${(() => {
-            const wc = getWeeklyChallenge();
-            return `<div class="weekly-card">
-              <div>
-                <span class="weekly-badge">📅 WÖCHENTLICHE HERAUSFORDERUNG · ${esc(wc.code)}</span>
-                <div style="font-weight:800;font-size:0.95rem;margin-top:3px;">${esc(wc.title)}</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);">${esc(wc.desc)} · Branche: ${esc(wc.ideaName)}</div>
-              </div>
-              <button type="button" class="btn-soft" style="border-color:#7c3aed;color:#6d28d9;white-space:nowrap;" data-action="start-weekly-challenge">⚔️ Starten</button>
-            </div>`;
-          })()}
+
+          <button type="button" class="more-toggle" aria-expanded="${Boolean(ui.showMoreOptions)}" aria-controls="more-options" data-action="toggle-more-options">Weitere Optionen</button>
+          ${ui.showMoreOptions ? renderStartMoreOptions(arch, goal, lifePath) : ''}
 
           ${
-            saved && !saved.gameOver
-              ? `
-            <div style="margin-top:14px;max-width:465px;background:#ffffff;border:2px solid #059669;border-radius:16px;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:var(--shadow-soft);">
-              <div style="font-size:0.84rem;">
-                <strong>💾 Aktives Spiel: ${esc(saved.companyName)}</strong><br/>
-                <span style="color:var(--text-muted);">Monat ${saved.month} · Firma ${formatEUR(saved.cash)} · Privat ${formatEUR(saved.privateLife.savings)}</span>
-              </div>
-              <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="resume-saved">▶️ Weiter</button>
-            </div>`
-              : ''
+            lifePath
+              ? '<button type="button" class="btn btn--primary btn--lg btn--block" data-action="start-ultimate-life">Leben mit 14 starten</button>'
+              : `<button type="button" class="btn btn--primary btn--lg btn--block" data-action="confirm-idea">${setup.mode === 'ceo' ? 'Weiter zur Businessplan-Werkstatt' : 'Firma gründen'}</button>`
           }
+          <p class="start__summary">${lifePath ? 'Lebensweg ab 14' : setup.mode === 'ceo' ? 'Mit Businessplan-Werkstatt' : 'Direkt loslegen'} · ${esc(arch.name)} · Ziel: ${esc(goal.name)}</p>
         </section>
 
-        <section class="setup-card" aria-label="Neues Spiel konfigurieren">
-          <h2>Neues Spiel starten ${ui.serialBonusNext > 0 ? `<span class="rank-badge">+${formatEUR(ui.serialBonusNext)} Erfahrungs-Bonus!</span>` : ''}</h2>
-          <p class="setup-sub">Drei Schritte bis zum Start in dein Unternehmerleben.</p>
-
-          <div class="step-label"><span class="step-num">1</span> Dein Name:</div>
-          <input id="inp-boss-name" class="clean-input" value="${esc(ui.setup.founderName)}" maxlength="26" />
-
-          <div class="step-label" style="margin-top:10px;"><span class="step-num">🎯</span> Spielziel wählen:</div>
-          <div class="victory-grid">
-            ${VICTORY_GOALS.map((vg) => `<button type="button" class="victory-chip ${ui.setup.victoryGoal === vg.id ? 'active' : ''}" data-action="select-victory-goal" data-goal="${vg.id}" title="${esc(vg.desc)}">${vg.icon} ${esc(vg.name)}</button>`).join('')}
-          </div>
-
-          <div class="step-label"><span class="step-num">2</span> Deine Gründer-Persönlichkeit (${ui.archIndex + 1}/9):</div>
-          <div class="carousel-row">
-            <button type="button" class="carousel-nav" data-action="prev-arch" aria-label="Vorherige Persönlichkeit">‹</button>
-            <div class="archetype-showcase">
-              <div class="arch-card">
-                <div class="arch-avatar-box">${renderCharacterAvatar(arch.id, arch.emoji, arch.bg)}</div>
-                <strong style="font-size:0.94rem;display:block;">${esc(arch.name)}</strong>
-                <div style="font-size:0.76rem;color:var(--text-body);margin-top:2px;">${esc(arch.tagline)}</div>
-                <div style="font-size:0.7rem;color:var(--brand-indigo);font-weight:700;margin-top:4px;">${esc(arch.perks[0])} · ${esc(arch.perks[1])}</div>
-              </div>
-              <button type="button" class="arch-peek" data-action="next-arch" title="Nächste Persönlichkeit">
-                <div class="arch-avatar-box">${renderCharacterAvatar(nextArch.id, nextArch.emoji, nextArch.bg)}</div>
-                <strong style="font-size:0.8rem;display:block;">${esc(nextArch.name)}</strong>
-                <div style="font-size:0.69rem;color:var(--text-muted);margin-top:2px;">${esc(nextArch.tagline)}</div>
-              </button>
-            </div>
-            <button type="button" class="carousel-nav" data-action="next-arch" aria-label="Nächste Persönlichkeit">›</button>
-          </div>
-
-          <div class="step-label"><span class="step-num">3</span> Spielmodus:</div>
-          <div class="mode-duo">
-            <button type="button" class="mode-choice ${ui.setup.mode === 'casual' ? 'active-casual' : ''}" data-action="pick-mode" data-mode="casual">
-              <strong style="display:block;font-size:0.92rem;">🚀 Direktstart</strong>
-              <span style="font-size:0.75rem;color:var(--text-body);">Sofort loslegen und Hauptquartier, Immobilien &amp; Privatleben entdecken.</span>
-            </button>
-            <button type="button" class="mode-choice ${ui.setup.mode === 'ceo' ? 'active-ceo' : ''}" data-action="pick-mode" data-mode="ceo">
-              <strong style="display:block;font-size:0.92rem;">🎓 Vorstands-Modus</strong>
-              <span style="font-size:0.75rem;color:var(--text-body);">Mit 6-stufiger Finanzplan-Werkstatt, Förderkredit, Handelsregister &amp; Urkunde.</span>
-            </button>
-          </div>
-
-          <button type="button" class="sidehustle-toggle ${ui.setup.ultimateLifePath ? 'on' : ''}" style="border-color:${ui.setup.ultimateLifePath ? '#059669' : '#a7f3d0'};background:${ui.setup.ultimateLifePath ? '#ecfdf5' : '#f8fafc'};" data-action="toggle-ultimate-life">
-            <span>🌱 <strong>Ultimativer Lebens- &amp; Startup-Weg (Optional · Start mit 14):</strong> Schule, Elternhaus, Nebenjobs, Jugend-Startup, 13 moderne Wunschberufe, Familie, Rente &amp; komplettes Leben!</span>
-            <span>${ui.setup.ultimateLifePath ? '✅' : '○'}</span>
-          </button>
-
-          ${
-            ui.setup.ultimateLifePath
-              ? `
-            <div style="margin-top:8px;padding:10px 12px;border-radius:14px;background:#f5f3ff;border:1.5px solid #c4b5fd;">
-              <div style="font-size:0.78rem;font-weight:800;color:var(--brand-indigo);margin-bottom:6px;">🎚️ Schwierigkeitsmodus für dein komplettes Leben:</div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-                ${LIFECYCLE_DIFFICULTIES.map(
-                  (d) => `
-                  <button type="button" class="mode-choice ${ui.setup.lifecycleDifficulty === d.id ? 'active-casual' : ''}" style="padding:7px 8px;text-align:left;" data-action="pick-lc-diff" data-diff="${d.id}" title="${esc(d.desc)}">
-                    <strong style="display:block;font-size:0.78rem;">${esc(d.name.split(' ')[0])} ${esc(d.short)}</strong>
-                    <span style="font-size:0.66rem;color:var(--text-muted);">${d.id === 'relaxed' ? 'Milde Folgen' : d.id === 'hardcore' ? 'Echtes Risiko' : 'Ausgewogen'}</span>
-                  </button>`
-                ).join('')}
-              </div>
-            </div>
-            <button type="button" class="btn-cta" style="background:linear-gradient(135deg,#059669,#10b981);" data-action="start-ultimate-life">🌱 Mit 14 Jahren im Elternhaus starten →</button>`
-              : `
-            <button type="button" class="sidehustle-toggle ${ui.setup.sideHustle ? 'on' : ''}" data-action="toggle-sidehustle">
-              <span>💼 Ich bin angestellt – erst mal nebenbei im Hauptberuf gründen (15.000 € Erspartes, festes Gehalt, Chef-Genehmigung &amp; Teilzeit/Abfindung)</span>
-              <span>${ui.setup.sideHustle ? '✅' : '○'}</span>
-            </button>
-            <button type="button" class="btn-cta" data-action="go-ideas">🚀 Geschäftsmodell wählen →</button>`
-          }
-
-          <div style="margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.78rem;">
-            <button type="button" class="lex-term" data-action="start-weekly-challenge">
-              🏆 Wochen-Meisterschaft (${esc(WEEKLY_CHALLENGE.companyName)})
-            </button>
-            <button type="button" class="lex-term" data-action="toggle-group-box">
-              🏫 Gruppen-Code &amp; Rangliste
-            </button>
-          </div>
-
-          ${
-            ui.showGroupBox
-              ? `
-            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
-              <input id="inp-group-code" class="clean-input" style="padding:7px 11px;font-size:0.84rem;" placeholder="Gruppen-Code z. B. GW-2026" value="${esc(ui.setup.groupCode)}" />
-              <button type="button" class="btn-soft" data-action="random-group">🎲</button>
-              <button type="button" class="btn-soft" data-action="open-leaderboard">🏆 Liste</button>
-            </div>`
-              : ''
-          }
-        </section>
+        <nav class="start__links" aria-label="Weiteres">
+          <button type="button" class="link" data-action="open-leaderboard">Bestenliste</button>
+          <button type="button" class="link" data-action="open-modal" data-modal="multiplayer">${ui.mp.user ? `Konto: ${esc(ui.mp.user.displayName)}` : 'Mit Freunden spielen'}</button>
+          ${hasDynasty ? `<button type="button" class="link" data-action="open-modal" data-modal="dynasty">Dynastie &amp; Album (${album.done}/${album.total})</button>` : ''}
+          <button type="button" class="link" data-action="open-modal" data-modal="changelog">Neu in v${CURRENT_APP_VERSION}</button>
+          <button type="button" class="link" data-action="open-modal" data-modal="feedback">Feedback</button>
+          <button type="button" class="link" data-action="toggle-theme">${ui.darkMode ? 'Helles Design' : 'Dunkles Design'}</button>
+          ${ui.update.updateAvailable ? `<button type="button" class="link link--good" data-action="open-update-modal">Update auf v${esc(ui.update.latestVersion)}</button>` : ''}
+          ${ui.deferredInstallPrompt ? '<button type="button" class="link" data-action="install-pwa">Als App installieren</button>' : ''}
+        </nav>
       </main>
+    </div>
+  `;
+}
+
+// UX-Demo: alles, was vorher gleichrangig auf dem Startscreen lag, mit Standardwerten vorbelegt.
+function renderStartMoreOptions(arch, goal, lifePath) {
+  const setup = ui.setup;
+  const diff = LIFECYCLE_DIFFICULTIES.find((d) => d.id === setup.lifecycleDifficulty) || LIFECYCLE_DIFFICULTIES[0];
+  const chip = (pressed, attrs, label) => `<button type="button" class="chip" aria-pressed="${pressed}" ${attrs}>${label}</button>`;
+
+  return `
+    <div class="more-options" id="more-options">
+      ${
+        lifePath
+          ? ''
+          : `
+      <div class="option-group">
+        <span class="option-group__label">Spielstil</span>
+        <div class="chip-row">
+          ${chip(setup.mode !== 'ceo', 'data-action="pick-mode" data-mode="casual"', 'Direkt loslegen')}
+          ${chip(setup.mode === 'ceo', 'data-action="pick-mode" data-mode="ceo"', 'Mit Businessplan-Werkstatt')}
+        </div>
+        <p class="option-hint">${
+          setup.mode === 'ceo'
+            ? 'Vorher planst du in sechs Schritten Preis, Finanzen und Förderkredit und meldest die Firma beim Handelsregister an.'
+            : 'Deine Firma ist sofort gegründet und du kannst direkt loslegen.'
+        }</p>
+      </div>`
+      }
+
+      <div class="option-group">
+        <span class="option-group__label">Gründer-Persönlichkeit · ${ui.archIndex + 1} von ${FOUNDER_ARCHETYPES.length}</span>
+        <div class="persona">
+          <button type="button" class="icon-btn" data-action="prev-arch" aria-label="Vorherige Persönlichkeit">‹</button>
+          <div class="persona__avatar">${renderCharacterAvatar(arch.id, arch.emoji, '#efdcc8')}</div>
+          <div>
+            <span class="persona__name">${esc(arch.name)}</span>
+            <span class="persona__tagline">${esc(arch.tagline)}</span>
+            <span class="persona__perk">${esc(arch.perks[0])} · ${esc(arch.perks[1])}</span>
+          </div>
+          <button type="button" class="icon-btn" data-action="next-arch" aria-label="Nächste Persönlichkeit">›</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <span class="option-group__label">Spielziel</span>
+        <div class="chip-row">
+          ${VICTORY_GOALS.map((vg) => chip(goal.id === vg.id, `data-action="select-victory-goal" data-goal="${vg.id}"`, esc(vg.name))).join('')}
+        </div>
+        <p class="option-hint">${esc(goal.desc)}</p>
+      </div>
+
+      <div class="option-group">
+        <span class="option-group__label">Startsituation</span>
+        ${
+          lifePath
+            ? ''
+            : `
+        <button type="button" class="switch" role="switch" aria-checked="${Boolean(setup.sideHustle)}" data-action="toggle-sidehustle">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text">Nebenberuflich gründen<small>Du behältst erst mal deinen Job: festes Gehalt und 15.000 € Erspartes.</small></span>
+        </button>`
+        }
+        <button type="button" class="switch" role="switch" aria-checked="${lifePath}" data-action="toggle-ultimate-life">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text">Ganzes Leben ab 14 spielen<small>Schule, Nebenjobs, Ausbildung, Familie und Rente. Die Firma kommt später.</small></span>
+        </button>
+        ${
+          lifePath
+            ? `
+        <div class="chip-row">
+          ${LIFECYCLE_DIFFICULTIES.map((d) => chip(diff.id === d.id, `data-action="pick-lc-diff" data-diff="${d.id}"`, esc(d.short))).join('')}
+        </div>
+        <p class="option-hint">${esc(diff.desc)}</p>`
+            : ''
+        }
+      </div>
+
+      <div class="option-group">
+        <span class="option-group__label">Mit anderen spielen</span>
+        <div class="challenge">
+          <div>
+            <span class="challenge__title">${esc(WEEKLY_CHALLENGE.title.replace(/^Wochen-Meisterschaft:\s*/, ''))}</span>
+            <span class="challenge__meta">Wochen-Meisterschaft · gleiche Startbedingungen für alle</span>
+          </div>
+          <button type="button" class="btn btn--secondary" data-action="start-weekly-challenge">Mitspielen</button>
+        </div>
+        <div class="inline-form">
+          <input id="inp-group-code" class="field__input" placeholder="Gruppen-Code, z. B. GW-2026" value="${esc(setup.groupCode)}" aria-label="Gruppen-Code" />
+          <button type="button" class="btn btn--secondary" data-action="random-group">Zufällig</button>
+        </div>
+        <p class="option-hint">Mit demselben Code landet ihr gemeinsam in einer Rangliste, z. B. als Kurs oder Klasse.</p>
+      </div>
     </div>
   `;
 }
@@ -1060,7 +1113,7 @@ function renderIdeasScreen() {
 
         <div class="sector-filter-bar" role="tablist" aria-label="Branchenfilter">
           <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'all' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="all">Alle (${STARTUP_IDEAS.length})</button>
-          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'immo' ? 'background:#059669;color:#fff;border-color:#059669;' : ''}" data-action="filter-idea-sector" data-sec="immo">🏘️ Immobilien-Unternehmen (3)</button>
+          <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'immo' ? 'background:#2e7d57;color:#fff;border-color:#2e7d57;' : ''}" data-action="filter-idea-sector" data-sec="immo">🏘️ Immobilien-Unternehmen (3)</button>
           <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'hw' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="hw">⚙️ Produktion &amp; GreenTech (4)</button>
           <button type="button" class="btn-soft" style="${ui.ideaSectorFilter === 'saas' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-idea-sector" data-sec="saas">💻 Software &amp; KI (5)</button>
         </div>
@@ -1089,7 +1142,7 @@ function renderIdeasScreen() {
             <button type="button" class="idea-card ${ui.setup.ideaId === idea.id ? 'selected' : ''}" data-action="select-idea" data-id="${idea.id}">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:6px;">
                 <strong style="font-size:0.98rem;">${idea.emoji} ${esc(idea.name)}</strong>
-                <span style="font-size:0.71rem;font-weight:800;color:${idea.isRealEstateStartup ? '#059669' : 'var(--brand-indigo)'};">
+                <span style="font-size:0.71rem;font-weight:800;color:${idea.isRealEstateStartup ? '#2e7d57' : 'var(--brand-indigo)'};">
                   ${sectorBadgeFor(idea)}
                 </span>
               </div>
@@ -1134,7 +1187,7 @@ function renderWorkshopScreen() {
     <main class="wizard-wrap" style="max-width:820px;">
       <div class="wizard-card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span style="font-size:0.8rem;font-weight:800;color:${isRealEstateSector(idea.id) ? '#059669' : 'var(--brand-indigo)'};text-transform:uppercase;">
+          <span style="font-size:0.8rem;font-weight:800;color:${isRealEstateSector(idea.id) ? '#2e7d57' : 'var(--brand-indigo)'};text-transform:uppercase;">
             ${sectorTitle} · ${esc(current.title)}
           </span>
           <span style="font-size:0.8rem;color:var(--text-muted);">
@@ -1148,10 +1201,10 @@ function renderWorkshopScreen() {
           </span>
         </div>
         <div class="mini-progress" style="height:8px;margin-top:9px;">
-          <span style="width:${((ui.setup.bpStepIdx + 1) / steps.length) * 100}%;background:${isRealEstateSector(idea.id) ? '#059669' : 'var(--brand-indigo)'};"></span>
+          <span style="width:${((ui.setup.bpStepIdx + 1) / steps.length) * 100}%;background:${isRealEstateSector(idea.id) ? '#2e7d57' : 'var(--brand-indigo)'};"></span>
         </div>
         <div class="advisor-banner">
-          <div class="advisor-portrait">${renderCharacterAvatar('kanzlei', '🏛️', '#e0e7ff')}</div>
+          <div class="advisor-portrait">${renderCharacterAvatar('kanzlei', '🏛️', '#f3dccf')}</div>
           <div>
             <strong style="display:block;font-size:0.94rem;">Dr. Henrik Thaler · ${isRealEstateSector(idea.id) ? 'Immobilienfinanzierung, Steuerrecht & Kreditausschuss' : 'Kanzlei & Förderbank'}</strong>
             <p style="margin:5px 0 0;font-size:0.96rem;">${esc(current.question)}</p>
@@ -1160,8 +1213,8 @@ function renderWorkshopScreen() {
         ${
           ui.setup.bpFeedback
             ? `
-          <div style="background:#f0fdf4;border:2px solid #059669;border-radius:16px;padding:15px 18px;">
-            <strong style="color:#065f46;">💡 Einschätzung:</strong>
+          <div style="background:#e6f0e8;border:2px solid #2e7d57;border-radius:16px;padding:15px 18px;">
+            <strong style="color:#24654a;">💡 Einschätzung:</strong>
             <p style="margin:6px 0 12px;">${esc(ui.setup.bpFeedback)}</p>
             <button type="button" class="btn-cta" style="margin:0;max-width:220px;padding:10px 16px;" data-action="next-bp-step">Weiter →</button>
           </div>`
@@ -1177,8 +1230,8 @@ function renderBankResultScreen() {
   return `
     <main class="wizard-wrap" style="max-width:700px;">
       <div class="wizard-card" style="text-align:center;">
-        <div style="width:96px;height:96px;margin:0 auto 12px;border-radius:22px;overflow:hidden;border:3px solid #c7d2fe;">
-          ${renderCharacterAvatar('kanzlei', '🏛️', '#e0e7ff')}
+        <div style="width:96px;height:96px;margin:0 auto 12px;border-radius:22px;overflow:hidden;border:3px solid #ebcdbd;">
+          ${renderCharacterAvatar('kanzlei', '🏛️', '#f3dccf')}
         </div>
         <span style="background:#fef3c7;color:#92400e;padding:5px 14px;border-radius:999px;font-weight:800;font-size:0.84rem;">
           📋 Konzept-Note ${esc(ui.setup.planGrade)}
@@ -1201,7 +1254,7 @@ function renderBankResultScreen() {
           </div>
           <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">☁️ Software-Stack (Setup + laufende Lizenz):</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            ${SOFTWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft" style="font-size:0.74rem;padding:5px 9px;${ui.setup.softwareTier === t.id ? 'background:#059669;color:#fff;' : ''}" data-action="select-start-sw" data-tier="${t.id}">${t.icon} ${esc(t.name)} (${t.setupCost === 0 ? 'Gratis' : `${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.`})</button>`).join('')}
+            ${SOFTWARE_TIERS.slice(0, 3).map((t) => `<button type="button" class="btn-soft" style="font-size:0.74rem;padding:5px 9px;${ui.setup.softwareTier === t.id ? 'background:#2e7d57;color:#fff;' : ''}" data-action="select-start-sw" data-tier="${t.id}">${t.icon} ${esc(t.name)} (${t.setupCost === 0 ? 'Gratis' : `${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.`})</button>`).join('')}
           </div>
         </div>
         <button type="button" class="btn-cta" style="max-width:340px;margin:10px auto 0;" data-action="launch-from-workshop">
@@ -1328,7 +1381,7 @@ function renderEngagementStrip(g, m) {
 
   // Optionales Tutorial-Angebot im 1. Monat (1 Klick zum Starten oder Überspringen)
   const tutOfferHtml = (g.month <= 2 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial')
-    ? `<div class="welcome-banner" style="background:linear-gradient(135deg,#eef2ff,#f0fdf4);border-color:#6366f1;">
+    ? `<div class="welcome-banner" style="background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border-color:#b4532f;">
         <span>👩‍💼 <strong>Nora:</strong> Neu bei GründerWerk? Ich zeige dir in 60 Sekunden alles ganz entspannt ohne Finanzchinesisch!</span>
         <span style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn-primary" style="padding:3px 10px;font-size:0.76rem;" data-action="start-tutorial">🎓 Kurze Führung starten</button>
@@ -1343,9 +1396,9 @@ function renderEngagementStrip(g, m) {
   if (!story.doneAll && story.chapter) {
     const ch = story.chapter;
     focusHtml = `<div class="focus-goal" style="flex-wrap:wrap;gap:8px;">
-      <span class="focus-badge" style="background:${story.ready ? '#16a34a' : '#4f46e5'};color:#fff;">🧭 KAPITEL ${ch.chapter}/${story.total}</span>
+      <span class="focus-badge" style="background:${story.ready ? '#16a34a' : '#b4532f'};color:#fff;">🧭 KAPITEL ${ch.chapter}/${story.total}</span>
       <span>${ch.icon} <strong>${esc(ch.title)}</strong> · <span style="color:var(--text-muted);">${esc(ch.noraTip)}</span></span>
-      <span style="font-size:0.76rem;font-weight:800;color:${story.ready ? '#15803d' : '#4338ca'};">(${esc(story.progressText)})</span>
+      <span style="font-size:0.76rem;font-weight:800;color:${story.ready ? '#2e7d57' : '#9c4626'};">(${esc(story.progressText)})</span>
       ${story.ready
         ? `<button type="button" class="btn-primary" style="padding:3px 10px;font-size:0.76rem;background:#16a34a;" data-action="claim-story-chapter" data-chapter="${ch.id}">🎁 +${ch.reward.cash.toLocaleString('de-DE')} € &amp; +${ch.reward.rep} Ruf abholen!</button>`
         : `<button type="button" class="btn-soft" style="padding:2px 9px;font-size:0.74rem;" data-action="story-jump" data-chapter="${ch.id}">👉 Hinbringen</button>`}
@@ -1547,7 +1600,7 @@ function renderSectorOpsCard(g) {
       </div>
       <div class="sector-ops-actions">
         <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_diesel">🚛 +Diesel-LKW (-22k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#10b981;color:#047857;" data-action="sector-op" data-op="buy_etruck">⚡ +E-LKW (-36k €)</button>
+        <button type="button" class="btn-soft" style="border-color:#3f9a6e;color:#24654a;" data-action="sector-op" data-op="buy_etruck">⚡ +E-LKW (-36k €)</button>
         <button type="button" class="btn-soft" data-action="sector-op" data-op="build_hub">🏗️ +Autobahn-Hub (-65k €)</button>
         <button type="button" class="btn-soft" data-action="sector-op" data-op="upgrade_route">🗺️ KI-Route (-14k €)</button>
       </div>
@@ -1570,7 +1623,7 @@ function renderSectorOpsCard(g) {
       <div class="sector-ops-actions">
         <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_rack">⚡ +ASIC-Rack (-24k €)</button>
         <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="sector-op" data-op="sign_ppa" ${min.ctPerKwh <= 4 ? 'disabled' : ''}>🌬️ Öko-PPA -2 ct (-28k €)</button>
-        <button type="button" class="btn-soft" style="border-color:#10b981;color:#047857;" data-action="sector-op" data-op="build_heat" ${min.heatNetwork ? 'disabled' : ''}>🌿 Fernwärme (-35k €)</button>
+        <button type="button" class="btn-soft" style="border-color:#3f9a6e;color:#24654a;" data-action="sector-op" data-op="build_heat" ${min.heatNetwork ? 'disabled' : ''}>🌿 Fernwärme (-35k €)</button>
         <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sector-op" data-op="sell_btc_half" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>💶 50 % BTC verkaufen</button>
         <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sector-op" data-op="sell_btc_all" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>💰 Alle BTC verkaufen</button>
       </div>
@@ -1657,7 +1710,7 @@ function renderTowerOverview(g, m) {
               </div>
             </div>
 
-            <div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;border:1px solid #fecdd3;background:#fff1f2;" data-action="open-view" data-view="costs" title="Klicken: Monatskosten einzeln aufschlüsseln & senken!">
+            <div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;border:1px solid #fecdd3;background:#f7e3de;" data-action="open-view" data-view="costs" title="Klicken: Monatskosten einzeln aufschlüsseln & senken!">
               <span class="hud-stat-icon">💸</span>
               <div class="hud-stat-body">
                 <div class="hud-stat-lbl">KOSTEN / MON. · DETAILS ↗</div>
@@ -1667,11 +1720,11 @@ function renderTowerOverview(g, m) {
 
             ${
               g.isRealEstateStartup
-                ? `<div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;background:#ecfdf5;border:1px solid #a7f3d0;" data-action="open-immo-hub" title="Immobilien-Portfolio & Bauträger öffnen">
+                ? `<div role="button" tabindex="0" class="hud-stat" style="cursor:pointer;background:#e6f0e8;border:1px solid #b9d8c4;" data-action="open-immo-hub" title="Immobilien-Portfolio & Bauträger öffnen">
                     <span class="hud-stat-icon">🏘️</span>
                     <div class="hud-stat-body">
                       <div class="hud-stat-lbl">PORTFOLIO · ${lex('dscr', `DSCR ${m.pf.dscr}x`)}</div>
-                      <div class="hud-stat-val" style="color:#065f46;">${m.pf.buildingCount} ${m.pf.buildingCount === 1 ? 'Haus' : 'Häuser'} (${m.pf.totalUnits} WE)</div>
+                      <div class="hud-stat-val" style="color:#24654a;">${m.pf.buildingCount} ${m.pf.buildingCount === 1 ? 'Haus' : 'Häuser'} (${m.pf.totalUnits} WE)</div>
                     </div>
                   </div>`
                 : `<div class="hud-stat">
@@ -1688,7 +1741,7 @@ function renderTowerOverview(g, m) {
               <div class="hud-stat-body">
                 <div class="hud-stat-lbl">${esc(labels.productNoun.toUpperCase())}</div>
                 <div class="hud-stat-val">Stufe ${g.productLevel} <span style="font-size:0.68rem;color:var(--text-muted);">(${getProductStageName(g.productLevel, g.ideaId)})</span></div>
-                <div class="mini-progress"><span style="width:${Math.min(100, g.productLevel * 5)}%;background:#10b981;"></span></div>
+                <div class="mini-progress"><span style="width:${Math.min(100, g.productLevel * 5)}%;background:#3f9a6e;"></span></div>
               </div>
             </div>
 
@@ -1713,7 +1766,7 @@ function renderTowerOverview(g, m) {
               <span class="hud-stat-icon">🌿</span>
               <div class="hud-stat-body">
                 <div class="hud-stat-lbl">${lex('impact', 'GEMEINWOHL')}</div>
-                <div class="hud-stat-val" style="color:#059669;">${m.impactMultiplier.toFixed(2)}x</div>
+                <div class="hud-stat-val" style="color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</div>
               </div>
             </div>
 
@@ -1730,7 +1783,7 @@ function renderTowerOverview(g, m) {
             <div class="month-pill-dark">🗓️ Monat ${g.month} · Wissen ${g.knowledge} 🧠</div>
             <div role="button" tabindex="0" class="ap-dots-bar" style="cursor:pointer;" data-action="open-view" data-view="costs" title="Durch F&E weitere AP freischalten!">
               ${renderApDots(g.actionsLeft, m.maxAp)}
-              <span style="font-size:0.74rem;color:#cbd5e1;margin-left:4px;">${g.actionsLeft}/${m.maxAp} AP ${m.rdApBonus > 0 ? `(+${m.rdApBonus}⚡)` : '(+⚡F&E)'}</span>
+              <span style="font-size:0.74rem;color:#d9cbb5;margin-left:4px;">${g.actionsLeft}/${m.maxAp} AP ${m.rdApBonus > 0 ? `(+${m.rdApBonus}⚡)` : '(+⚡F&E)'}</span>
             </div>
 
             <button type="button" class="quest-gold-btn" data-action="open-modal" data-modal="milestones">
@@ -1808,7 +1861,7 @@ function renderTowerOverview(g, m) {
                       ${
                         floorEmp
                           ? `<button type="button" class="floor-staff-chip" style="left:${floorNum === 2 ? '52%' : '20%'};" data-action="open-emp-dossier" data-emp="${floorEmp.id}">
-                              <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed, '🙂', '#e0e7ff')}</span>
+                              <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed, '🙂', '#f3dccf')}</span>
                               <span>${floorEmp.morale >= 70 ? '😊' : floorEmp.stress >= 70 ? '😓' : '🙂'} ${esc(floorEmp.name.split(' ')[0])} (Skill ${floorEmp.skill})</span>
                             </button>`
                           : ''
@@ -1886,7 +1939,7 @@ function renderPrivateLifeView(g, m) {
             <div class="white-panel">
               <h3>💰 Private Monatsbilanz &amp; Erspartes</h3>
               <div class="stat-line"><span>🏦 Privates Bankguthaben (Erspartes)</span><strong style="font-size:1.1rem;color:var(--brand-indigo);">${formatEUR(life.savings)}</strong></div>
-              ${priv.depotTotal > 0 ? `<div class="stat-line"><span>📈 NeoDepot (ETF, Aktien &amp; Tagesgeld)</span><strong style="color:#4f46e5;">${formatEUR(priv.depotTotal)}</strong></div>` : ''}
+              ${priv.depotTotal > 0 ? `<div class="stat-line"><span>📈 NeoDepot (ETF, Aktien &amp; Tagesgeld)</span><strong style="color:#b4532f;">${formatEUR(priv.depotTotal)}</strong></div>` : ''}
               <div class="stat-line"><span>🏡 Privates Gesamtvermögen (inkl. Depot &amp; Haus)</span><strong>${formatEUR(priv.privateNetWorth)}</strong></div>
               ${priv.netEarnedIncome > 0 || !isLc ? `<div class="stat-line"><span>Netto-Erwerbseinkommen (Steuersatz ${(priv.personalTaxAndSocialRate * 100).toFixed(0)}%)</span><strong style="color:var(--emerald);">+${formatEUR(priv.netEarnedIncome)}</strong></div>` : ''}
               ${priv.onlinePassiveIncome > 0 ? `<div class="stat-line"><span>📱 Online-Einkommen (ClipStrom &amp; Shop)</span><strong style="color:var(--emerald);">+${formatEUR(priv.onlinePassiveIncome)}</strong></div>` : ''}
@@ -1943,7 +1996,7 @@ function renderPrivateLifeView(g, m) {
                       </button>`
                     : ''
                 }
-                <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="rel-act" data-type="have-child" ${life.relationshipStage < 2 || (isLc && ageYears < 20) ? 'disabled' : ''}>
+                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="rel-act" data-type="have-child" ${life.relationshipStage < 2 || (isLc && ageYears < 20) ? 'disabled' : ''}>
                   👶 Familienzuwachs planen ${isLc && ageYears < 20 ? '(ab 20)' : ''}
                 </button>
               </div>
@@ -1961,7 +2014,7 @@ function renderPrivateLifeView(g, m) {
                   const lockedAge = isLc && ageYears < 18 && h.id !== 'parents-home';
                   const rentShown = h.id === 'parents-home' ? (ageYears < 18 ? 0 : 180) : h.monthlyRent;
                   return `
-                    <div style="padding:10px 13px;border-radius:14px;border:2px solid ${isCurr ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isCurr ? '#f5f3ff' : 'var(--surface-soft)'};opacity:${lockedAge ? '0.62' : '1'};">
+                    <div style="padding:10px 13px;border-radius:14px;border:2px solid ${isCurr ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isCurr ? '#f8ece3' : 'var(--surface-soft)'};opacity:${lockedAge ? '0.62' : '1'};">
                       <div style="display:flex;justify-content:space-between;">
                         <strong>${h.emoji} ${esc(h.name)}</strong>
                         <span style="font-size:0.75rem;color:var(--text-muted);">bis ${h.maxFamilySize} Pers.</span>
@@ -1973,7 +2026,7 @@ function renderPrivateLifeView(g, m) {
                         </button>
                         ${
                           h.purchasePrice
-                            ? `<button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="priv-home" data-id="${h.id}" data-buy="true" ${(isCurr && life.homeOwned) || life.savings < ekNeed || lockedAge ? 'disabled' : ''}>
+                            ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="priv-home" data-id="${h.id}" data-buy="true" ${(isCurr && life.homeOwned) || life.savings < ekNeed || lockedAge ? 'disabled' : ''}>
                                 ${isCurr && life.homeOwned ? '🔑 Dein Eigenheim' : `Kaufen (ab ${formatCompactEUR(ekNeed)} Privat-EK)`}
                               </button>`
                             : ''
@@ -2018,11 +2071,11 @@ function renderPrivateHomeExtras(g) {
     <div class="white-panel">
       <h3 style="margin-top:0;">🧾 Private Haushaltskasse &amp; Lebensstil</h3>
       <div style="font-size:0.82rem;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <span>Einnahmen (Partner/Kindergeld/PV): <strong style="color:#059669;">+${formatEUR(bud.income)}/M.</strong></span>
-        <span>Ausgaben (Lebensstil/Kinder/Tiere/ETF): <strong style="color:#dc2626;">-${formatEUR(bud.expenses)}/M.</strong></span>
+        <span>Einnahmen (Partner/Kindergeld/PV): <strong style="color:#2e7d57;">+${formatEUR(bud.income)}/M.</strong></span>
+        <span>Ausgaben (Lebensstil/Kinder/Tiere/ETF): <strong style="color:#b23a2a;">-${formatEUR(bud.expenses)}/M.</strong></span>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-        ${LIFESTYLES.map((ls) => `<button type="button" class="btn-soft" style="text-align:left;${d.lifestyle === ls.id ? 'border-color:#4f46e5;background:#eef2ff;color:#312e81;' : ''}" data-action="priv-deep" data-op="set-lifestyle" data-arg="${ls.id}">
+        ${LIFESTYLES.map((ls) => `<button type="button" class="btn-soft" style="text-align:left;${d.lifestyle === ls.id ? 'border-color:#b4532f;background:#f6e1d5;color:#3a2a21;' : ''}" data-action="priv-deep" data-op="set-lifestyle" data-arg="${ls.id}">
           <strong>${ls.icon} ${esc(ls.name)} (${ls.cost} €/M.)</strong><div style="font-size:0.72rem;opacity:0.8;">${esc(ls.desc)}</div>
         </button>`).join('')}
       </div>
@@ -2032,7 +2085,7 @@ function renderPrivateHomeExtras(g) {
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
         ${HOME_UPGRADES.map((u) => {
           const has = d.homeUpgrades.includes(u.id);
-          return `<button type="button" class="btn-soft" style="text-align:left;${has ? 'border-color:#10b981;background:#ecfdf5;color:#065f46;' : ''}" data-action="priv-deep" data-op="buy-home-upgrade" data-arg="${u.id}" ${has ? 'disabled' : ''}>
+          return `<button type="button" class="btn-soft" style="text-align:left;${has ? 'border-color:#3f9a6e;background:#e6f0e8;color:#24654a;' : ''}" data-action="priv-deep" data-op="buy-home-upgrade" data-arg="${u.id}" ${has ? 'disabled' : ''}>
             <strong>${u.icon} ${esc(u.name)} ${has ? '✅' : `(-${formatCompactEUR(u.cost)})`}</strong><div style="font-size:0.72rem;opacity:0.85;">${esc(u.desc)}</div>
           </button>`;
         }).join('')}
@@ -2062,7 +2115,7 @@ function renderPrivateDeepSubTab(g, tab) {
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" data-action="priv-deep" data-op="quality-time" ${d.lastQualityMonth === g.month ? 'disabled' : ''}>❤️ Date-Night (0 €)</button>
               <button type="button" class="btn-soft" data-action="family-act" data-op="talk-partner">💬 Gespräch (+8 Nähe)</button>
-              <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="family-act" data-op="edu-partner">🎓 Weiterbildung Partner:in (-1.500 € · +600 €/M.)</button>
+              <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="family-act" data-op="edu-partner">🎓 Weiterbildung Partner:in (-1.500 € · +600 €/M.)</button>
               <button type="button" class="btn-soft" data-action="priv-deep" data-op="toggle-prenup">📑 ${d.prenup ? 'Auf Zugewinn' : 'Ehevertrag'}</button>
             </div>`
           : `<p style="font-size:0.84rem;color:var(--text-muted);">Starte im Tab „Zuhause &amp; Haushalt“ eine Beziehung, dann zieht dein:e Partner:in mit eigenem Beruf und Persönlichkeit ein!</p>`}
@@ -2070,7 +2123,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <h3 style="margin:16px 0 8px;">👶 Kinder-Erziehung (prägt deine Generation 2!)</h3>
         <div style="font-size:0.8rem;margin-bottom:8px;">Anlagen deiner Kinder: 🧠 Kopf <strong>${d.childStats.head}</strong> · 💛 Herz <strong>${d.childStats.heart}</strong> · 🚀 Macher <strong>${d.childStats.maker}</strong></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-          ${PARENTING_STYLES.map((ps) => `<button type="button" class="btn-soft" style="${d.parentingStyle === ps.id ? 'border-color:#4f46e5;background:#eef2ff;color:#312e81;' : ''}" data-action="priv-deep" data-op="set-parenting" data-arg="${ps.id}" title="${esc(ps.bonus)}">${ps.icon} ${esc(ps.name)}</button>`).join('')}
+          ${PARENTING_STYLES.map((ps) => `<button type="button" class="btn-soft" style="${d.parentingStyle === ps.id ? 'border-color:#b4532f;background:#f6e1d5;color:#3a2a21;' : ''}" data-action="priv-deep" data-op="set-parenting" data-arg="${ps.id}" title="${esc(ps.bonus)}">${ps.icon} ${esc(ps.name)}</button>`).join('')}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="sport_club" ${life.children < 1 ? 'disabled' : ''}>⚽ Sportverein (-120 €)</button>
@@ -2078,7 +2131,7 @@ function renderPrivateDeepSubTab(g, tab) {
           <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="coding_camp" ${life.children < 1 ? 'disabled' : ''}>💻 Coding-Camp (-280 €)</button>
           <button type="button" class="btn-soft" data-action="priv-deep" data-op="foster-child" data-arg="exchange_year" ${life.children < 1 ? 'disabled' : ''}>🌍 Auslandsjahr (-1.200 €)</button>
           <button type="button" class="btn-soft" data-action="family-act" data-op="play-child" ${life.children < 1 ? 'disabled' : ''}>🧸 Spielen &amp; Vorlesen (0 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#4f46e5;color:#3730a3;" data-action="family-act" data-op="edu-child" ${life.children < 1 ? 'disabled' : ''}>🎓 Kinder-Weiterbildung (-800 €)</button>
+          <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="family-act" data-op="edu-child" ${life.children < 1 ? 'disabled' : ''}>🎓 Kinder-Weiterbildung (-800 €)</button>
         </div>
         ${(() => {
           const roster = ensureChildrenRoster(g);
@@ -2090,7 +2143,7 @@ function renderPrivateDeepSubTab(g, tab) {
               const canPlay = yrs >= 14;
               return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border-light);font-size:0.78rem;">
                 <div><strong>${esc(ch.name)}</strong> · ${yrs} Jahre alt</div>
-                <button type="button" class="btn-soft" style="${canPlay ? 'border-color:#059669;background:#ecfdf5;color:#065f46;font-weight:800;' : ''}" data-action="play-as-child" data-child="${esc(ch.id)}" ${canPlay ? '' : 'disabled'}>${canPlay ? `🔄 Als ${esc(ch.name)} weiterspielen` : `Ab 14 J. (${14 - yrs} J.)`}</button>
+                <button type="button" class="btn-soft" style="${canPlay ? 'border-color:#2e7d57;background:#e6f0e8;color:#24654a;font-weight:800;' : ''}" data-action="play-as-child" data-child="${esc(ch.id)}" ${canPlay ? '' : 'disabled'}>${canPlay ? `🔄 Als ${esc(ch.name)} weiterspielen` : `Ab 14 J. (${14 - yrs} J.)`}</button>
               </div>`;
             }).join('')}
           </div>`;
@@ -2107,7 +2160,7 @@ function renderPrivateDeepSubTab(g, tab) {
               <div>• ${esc(p1.name)}: <strong>${p1.alive ? `Lebend (${p1.ageYears} J. · Gesundh. ${p1.health}%)` : '🕯️ Verstorben'}</strong></div>
               ${p2 ? `<div>• ${esc(p2.name)}: <strong>${p2.alive ? `Lebend (${p2.ageYears} J. · Gesundh. ${p2.health}%)` : '🕯️ Verstorben'}</strong></div>` : ''}
               <div style="margin-top:4px;">${pl.estateTransferred
-                ? `<strong style="color:#047857;">✅ Erbe vollständig übertragen (+${formatCompactEUR(pl.transferredNet || 0)} netto)!</strong>`
+                ? `<strong style="color:#24654a;">✅ Erbe vollständig übertragen (+${formatCompactEUR(pl.transferredNet || 0)} netto)!</strong>`
                 : `Gebundenes Vermögen: <strong>${formatCompactEUR(pl.estateGross || 0)}</strong> — geht erst nach dem Tod <strong>beider</strong> Eltern über!`}</div>
             </div>
             ${!pl.estateTransferred && (p1.alive || p2?.alive) ? `<button type="button" class="btn-soft" style="margin-top:7px;font-size:0.75rem;" data-action="request-parent-allowance">💶 Eltern um Starthilfe bitten (1×/Jahr)</button>` : ''}
@@ -2117,7 +2170,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <h3 style="margin:16px 0 8px;">✈️ Familienurlaub, eigene Weiterbildung &amp; Vorherige Generation</h3>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
           <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="family-act" data-op="family-vacation">✈️ Familienurlaub (-1.400 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#7c3aed;color:#5b21b6;" data-action="family-act" data-op="edu-self">🎓 Eigene Weiterbildung (-1.200 € · +4 Wissen)</button>
+          <button type="button" class="btn-soft" style="border-color:#9c4626;color:#9c4626;" data-action="family-act" data-op="edu-self">🎓 Eigene Weiterbildung (-1.200 € · +4 Wissen)</button>
         </div>
         ${(() => {
           const prevGen = ui.dynasty?.familyTree?.length ? ui.dynasty.familyTree[ui.dynasty.familyTree.length - 1] : null;
@@ -2140,7 +2193,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${PETS.map((pet) => {
             const has = d.pets.includes(pet.id);
-            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${has ? '#ecfdf5' : 'var(--surface-soft)'};border:1px solid ${has ? '#6ee7b7' : 'var(--border-light)'};">
+            return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};">
               <div><strong>${pet.icon} ${esc(pet.name)}</strong> <span style="font-size:0.74rem;color:var(--text-muted);">(${pet.monthlyCost} €/M. · ${pet.stress} Stress)</span><div style="font-size:0.75rem;color:var(--text-muted);">${esc(pet.desc)}</div></div>
               ${has ? '<span class="perk-owned-badge">✅ Bei dir</span>' : `<button type="button" class="btn-soft" data-action="priv-deep" data-op="adopt-pet" data-arg="${pet.id}">Adoptieren (-${formatEUR(pet.buyCost)})</button>`}
             </div>`;
@@ -2157,7 +2210,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px;">
           ${ROUTINES.map((r) => {
             const on = d.routines.includes(r.id);
-            return `<button type="button" class="btn-soft" style="text-align:left;${on ? 'border-color:#10b981;background:#ecfdf5;color:#065f46;' : ''}" data-action="priv-deep" data-op="toggle-routine" data-arg="${r.id}">
+            return `<button type="button" class="btn-soft" style="text-align:left;${on ? 'border-color:#3f9a6e;background:#e6f0e8;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-routine" data-arg="${r.id}">
               <strong>${r.icon} ${esc(r.name)} ${on ? '✅' : ''}</strong><div style="font-size:0.72rem;opacity:0.85;">${r.cost ? `-${r.cost} €/M.` : 'Gratis'} · ${r.stress} Stress · +${r.health} Gesund.</div>
             </button>`;
           }).join('')}
@@ -2190,7 +2243,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;">
           ${BUCKET_LIST.map((bl) => {
             const done = d.bucketDone.includes(bl.id);
-            return `<div style="padding:6px 8px;border-radius:9px;font-size:0.76rem;background:${done ? '#ecfdf5' : 'var(--surface-soft)'};border:1px solid ${done ? '#6ee7b7' : 'var(--border-light)'};">${done ? '✅' : bl.icon} ${esc(bl.name)}</div>`;
+            return `<div style="padding:6px 8px;border-radius:9px;font-size:0.76rem;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${done ? '#9cc9ae' : 'var(--border-light)'};">${done ? '✅' : bl.icon} ${esc(bl.name)}</div>`;
           }).join('')}
         </div>
       </div>
@@ -2216,7 +2269,7 @@ function renderPrivateDeepSubTab(g, tab) {
           <div style="padding:7px;border-radius:10px;background:var(--surface-soft);">✨ Ruf<br/><strong>${Math.round(g.hype || 0)}</strong></div>
         </div>
 
-        ${bl.pendingLawsuit ? `<div style="padding:10px 12px;border-radius:12px;background:#fef2f2;border:1.5px solid #ef4444;color:#991b1b;margin-bottom:10px;">
+        ${bl.pendingLawsuit ? `<div style="padding:10px 12px;border-radius:12px;background:#f7e3de;border:1.5px solid #b23a2a;color:#8e2d20;margin-bottom:10px;">
           <strong>⚖️ Offener Gerichtsprozess: ${esc(bl.pendingLawsuit.title)}</strong> (Strafe: ${formatEUR(bl.pendingLawsuit.penalty || 18000)})
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
             <button type="button" class="btn-soft" data-action="bitlife-act" data-op="resolve-lawsuit" data-arg="settle">🤝 Vergleich (-${formatCompactEUR(Math.round((bl.pendingLawsuit.penalty || 18000) * 0.4))})</button>
@@ -2229,8 +2282,8 @@ function renderPrivateDeepSubTab(g, tab) {
           <button type="button" class="btn-soft" data-action="bitlife-act" data-op="doctor-check">🩺 Arzt-Checkup (-140 €)</button>
           <button type="button" class="btn-soft" data-action="bitlife-act" data-op="doctor-reha">🏥 Reha-Kur (-950 €)</button>
           <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="bitlife-act" data-op="fame-book">📖 Buch schreiben (+650 €/M.)</button>
-          <button type="button" class="btn-soft" style="border-color:#7c3aed;color:#5b21b6;" data-action="bitlife-act" data-op="fame-tv">📺 TV-Talkshow (+1.800 €)</button>
-          <button type="button" class="btn-soft" style="border-color:#dc2626;color:#b91c1c;" data-action="bitlife-act" data-op="gray-deal">🕶️ Grauzonen-Deal (+14k € · Risiko!)</button>
+          <button type="button" class="btn-soft" style="border-color:#9c4626;color:#9c4626;" data-action="bitlife-act" data-op="fame-tv">📺 TV-Talkshow (+1.800 €)</button>
+          <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="bitlife-act" data-op="gray-deal">🕶️ Grauzonen-Deal (+14k € · Risiko!)</button>
         </div>
 
         ${(() => {
@@ -2246,33 +2299,33 @@ function renderPrivateDeepSubTab(g, tab) {
             <h3 style="margin:0 0 6px;">🌍 Auswandern, Steuern &amp; Familienrat</h3>
             <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px;">
               Wohnsitz: <strong>${resC.emoji} ${esc(resC.name)}</strong> · Firmensitz (Steuer): <strong>${taxC.emoji} ${esc(taxC.name)}</strong> (${Math.round((m?.effectiveTaxRate || 0.3) * 100)} % eff.)
-              ${em.exitTaxDebt > 0 ? ` · <span style="color:#b91c1c;font-weight:700;">Wegzugssteuer-Rest: ${formatCompactEUR(em.exitTaxDebt)} (${formatCompactEUR(em.exitTaxMonthly || 0)}/M.)</span>` : ''}
+              ${em.exitTaxDebt > 0 ? ` · <span style="color:#8e2d20;font-weight:700;">Wegzugssteuer-Rest: ${formatCompactEUR(em.exitTaxDebt)} (${formatCompactEUR(em.exitTaxMonthly || 0)}/M.)</span>` : ''}
             </div>
             <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;">
-              ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 7px;font-size:0.72rem;${c.id === bl.residenceCountry ? 'background:#059669;color:#fff;' : c.id === targetId ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="emigrate-select-country" data-country="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
+              ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 7px;font-size:0.72rem;${c.id === bl.residenceCountry ? 'background:#2e7d57;color:#fff;' : c.id === targetId ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="emigrate-select-country" data-country="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
             </div>
             <div style="padding:8px 10px;border-radius:10px;background:var(--surface-card);border:1px solid var(--border-light);font-size:0.76rem;margin-bottom:8px;">
               <div style="font-weight:800;margin-bottom:4px;">${tC.emoji} ${esc(tC.name)} · Firmensteuer ~${Math.round((tProf.corpTaxRate || 0.25) * 100)} % · Lebenshaltung ${Math.round((tProf.costOfLivingMult || 1) * 100)} %</div>
-              <div style="color:#047857;">✅ Vorteile: ${(tProf.pros || []).map((p) => esc(p)).join(' · ')}</div>
-              <div style="color:#b91c1c;margin-top:2px;">⚠️ Nachteile: ${(tProf.cons || []).map((p) => esc(p)).join(' · ')}</div>
+              <div style="color:#24654a;">✅ Vorteile: ${(tProf.pros || []).map((p) => esc(p)).join(' · ')}</div>
+              <div style="color:#8e2d20;margin-top:2px;">⚠️ Nachteile: ${(tProf.cons || []).map((p) => esc(p)).join(' · ')}</div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
-                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'move' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="move">🏢 Firma mitnehmen (${previewExitTax > 0 ? `12 % Wegzugssteuer: ${formatCompactEUR(previewExitTax)}` : '0 € Wegzugssteuer'})</button>
-                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'stay_de' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="stay_de">🇩🇪 Firma in DE belassen (0 € Wegzugssteuer)</button>
+                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'move' ? 'background:#b4532f;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="move">🏢 Firma mitnehmen (${previewExitTax > 0 ? `12 % Wegzugssteuer: ${formatCompactEUR(previewExitTax)}` : '0 € Wegzugssteuer'})</button>
+                <button type="button" class="btn-soft" style="font-size:0.72rem;padding:4px 8px;${ui.emigrateCompanyMode === 'stay_de' ? 'background:#b4532f;color:#fff;' : ''}" data-action="emigrate-company-mode" data-mode="stay_de">🇩🇪 Firma in DE belassen (0 € Wegzugssteuer)</button>
               </div>
             </div>
             ${!plan
               ? `<button type="button" class="btn-primary" style="font-size:0.78rem;" data-action="emigrate-council" data-country="${tC.id}">🗳️ Familienrat befragen &amp; Umzug nach ${esc(tC.name)} planen (-3.500 €)</button>`
-              : `<div style="padding:9px 11px;border-radius:10px;background:${plan.familyApproved ? '#ecfdf5' : '#fffbeb'};border:1.5px solid ${plan.familyApproved ? '#10b981' : '#f59e0b'};font-size:0.76rem;">
+              : `<div style="padding:9px 11px;border-radius:10px;background:${plan.familyApproved ? '#e6f0e8' : '#fffbeb'};border:1.5px solid ${plan.familyApproved ? '#3f9a6e' : '#f59e0b'};font-size:0.76rem;">
                   <div style="font-weight:800;margin-bottom:5px;">🗳️ Ergebnis Familienrat (${esc((WORLD_COUNTRIES.find((x) => x.id === plan.countryId) || tC).name)}): ${plan.familyApproved ? '✅ Zustimmung!' : '⚠️ Bedenken / Widerspruch!'}</div>
                   ${planVotes.length === 0
                     ? `<div>Du bist ungebunden — freie Entscheidung!</div>`
                     : planVotes.map((v) => `<div>${v.yes ? '✅' : '❌'} <strong>${esc(v.who)}:</strong> ${esc(v.reason)}</div>`).join('')}
-                  ${plan.exitTaxAmount > 0 ? `<div style="margin-top:4px;color:#991b1b;font-weight:700;">🏛️ Deutsche Wegzugsbesteuerung (§ 6 AStG): ${formatCompactEUR(plan.exitTaxAmount)} (Einmalig oder 7-Jahres-Raten)</div>` : ''}
+                  ${plan.exitTaxAmount > 0 ? `<div style="margin-top:4px;color:#8e2d20;font-weight:700;">🏛️ Deutsche Wegzugsbesteuerung (§ 6 AStG): ${formatCompactEUR(plan.exitTaxAmount)} (Einmalig oder 7-Jahres-Raten)</div>` : ''}
                   <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
                     ${!plan.familyApproved ? `
                       <button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-convince" data-kind="vacation">🏖️ Schnupper-Urlaub (-1.800 €)</button>
                       <button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-convince" data-kind="lifestyle">🏫 Privatschule &amp; Komfort (-3.200 €)</button>
-                      <button type="button" class="btn-soft" style="font-size:0.72rem;border-color:#dc2626;color:#b91c1c;" data-action="emigrate-exec" data-pay="installment" data-force="1">⚠️ Gegen Willen umziehen (Trennungsrisiko!)</button>
+                      <button type="button" class="btn-soft" style="font-size:0.72rem;border-color:#b23a2a;color:#8e2d20;" data-action="emigrate-exec" data-pay="installment" data-force="1">⚠️ Gegen Willen umziehen (Trennungsrisiko!)</button>
                     ` : `
                       <button type="button" class="btn-primary" style="font-size:0.74rem;" data-action="emigrate-exec" data-pay="installment" data-force="0">✈️ Jetzt auswandern${plan.exitTaxAmount > 0 ? ' (7-Jahres-Raten)' : ''}</button>
                       ${plan.exitTaxAmount > 0 ? `<button type="button" class="btn-soft" style="font-size:0.72rem;" data-action="emigrate-exec" data-pay="lump" data-force="0">💶 Sofort zahlen (-${formatCompactEUR(plan.exitTaxAmount)})</button>` : ''}
@@ -2287,7 +2340,7 @@ function renderPrivateDeepSubTab(g, tab) {
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${LICENSES_CATALOG.map((lic) => {
             const has = blLicenses.includes(lic.id);
-            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:${has ? '#ecfdf5' : 'var(--surface-soft)'};border:1px solid ${has ? '#6ee7b7' : 'var(--border-light)'};font-size:0.78rem;">
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};font-size:0.78rem;">
               <div><strong>${lic.icon} ${esc(lic.name)}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${esc(lic.desc)}</div></div>
               ${has ? '<span class="perk-owned-badge">✅ Bestanden</span>' : `<button type="button" class="btn-soft" data-action="bitlife-act" data-op="buy-license" data-arg="${lic.id}">-${formatCompactEUR(lic.cost)}</button>`}
             </div>`;
@@ -2302,7 +2355,7 @@ function renderPrivateDeepSubTab(g, tab) {
           <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
             ${RETRAINING_CATALOG.map((c) => {
               const has = quals.includes(c.id);
-              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#ecfdf5' : 'var(--surface-soft)'};border:1px solid ${has ? '#6ee7b7' : 'var(--border-light)'};font-size:0.77rem;">
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${has ? '#9cc9ae' : 'var(--border-light)'};font-size:0.77rem;">
                 <div><strong>${c.icon} ${esc(c.name)}</strong><div style="font-size:0.71rem;color:var(--text-muted);">${esc(c.desc)}</div></div>
                 ${has ? '<span class="perk-owned-badge">✅ Qualifiziert</span>' : `<button type="button" class="btn-soft" data-action="retrain-course" data-course="${c.id}">-${formatCompactEUR(c.cost)}</button>`}
               </div>`;
@@ -2312,7 +2365,7 @@ function renderPrivateDeepSubTab(g, tab) {
           <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
             ${FORTBILDUNG_CATALOG.map((f) => {
               const has = fbs.includes(f.id);
-              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#eef2ff' : 'var(--surface-soft)'};border:1px solid ${has ? '#818cf8' : 'var(--border-light)'};font-size:0.77rem;">
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:${has ? '#f6e1d5' : 'var(--surface-soft)'};border:1px solid ${has ? '#d98e6b' : 'var(--border-light)'};font-size:0.77rem;">
                 <div><strong>${f.icon} ${esc(f.name)}</strong><div style="font-size:0.71rem;color:var(--text-muted);">${esc(f.desc)}</div></div>
                 ${has ? '<span class="perk-owned-badge">✅ Erledigt</span>' : `<button type="button" class="btn-soft" data-action="take-fortbildung" data-fb="${f.id}">-${formatCompactEUR(f.cost)}</button>`}
               </div>`;
@@ -2324,7 +2377,7 @@ function renderPrivateDeepSubTab(g, tab) {
               const qInfo = getQualificationInfo(idea.id);
               const qCheck = checkSectorQualification(g, idea.id);
               const cur = g.ideaId === idea.id;
-              return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${cur ? 'background:#059669;color:#fff;' : !qCheck.allowed ? 'opacity:0.6;' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(qInfo.label)}" ${cur ? 'disabled' : ''}>${idea.emoji} ${esc(idea.name.slice(0, 18))} ${qCheck.allowed ? '' : '🔒'}</button>`;
+              return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${cur ? 'background:#2e7d57;color:#fff;' : !qCheck.allowed ? 'opacity:0.6;' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(qInfo.label)}" ${cur ? 'disabled' : ''}>${idea.emoji} ${esc(idea.name.slice(0, 18))} ${qCheck.allowed ? '' : '🔒'}</button>`;
             }).join('')}
           </div>` : ''}`;
         })()}
@@ -2355,23 +2408,23 @@ function renderPrivateDeepSubTab(g, tab) {
     <div class="white-panel">
       <h3 style="margin-top:0;">📈 Privater ETF-Sparplan (sicher getrennt von der Firma!)</h3>
       <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);margin-bottom:10px;">
-        <div>Geschütztes Privat-ETF-Depot: <strong style="font-size:1.1rem;color:#059669;">${formatEUR(d.etfBalance || 0)}</strong></div>
+        <div>Geschütztes Privat-ETF-Depot: <strong style="font-size:1.1rem;color:#2e7d57;">${formatEUR(d.etfBalance || 0)}</strong></div>
         <div style="font-size:0.78rem;color:var(--text-muted);">Laufender Sparplan: <strong>${formatEUR(d.etfMonthly || 0)}/Mon.</strong> (~7 % Jahresrendite durch Zinseszins)</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-        ${[0, 100, 300, 1000, 2500].map((amt) => `<button type="button" class="btn-soft" style="${(d.etfMonthly || 0) === amt ? 'background:#4f46e5;color:#fff;' : ''}" data-action="priv-deep" data-op="set-etf" data-arg="${amt}">${amt === 0 ? 'Aus' : `${amt} €/M.`}</button>`).join('')}
+        ${[0, 100, 300, 1000, 2500].map((amt) => `<button type="button" class="btn-soft" style="${(d.etfMonthly || 0) === amt ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-etf" data-arg="${amt}">${amt === 0 ? 'Aus' : `${amt} €/M.`}</button>`).join('')}
       </div>
 
       <h3 style="margin:10px 0 6px;">🛡️ Private Absicherung &amp; Testament</h3>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-        <button type="button" class="btn-soft" style="${d.buInsurance ? 'border-color:#059669;color:#047857;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="bu">🛡️ BU-Versicherung ${d.buInsurance ? '(Aktiv ✅)' : '(-85 €/M.)'}</button>
-        <button type="button" class="btn-soft" style="${d.healthPlus ? 'border-color:#059669;color:#047857;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="health">🏥 Privat-Zusatz ${d.healthPlus ? '(Aktiv ✅)' : '(-65 €/M.)'}</button>
+        <button type="button" class="btn-soft" style="${d.buInsurance ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="bu">🛡️ BU-Versicherung ${d.buInsurance ? '(Aktiv ✅)' : '(-85 €/M.)'}</button>
+        <button type="button" class="btn-soft" style="${d.healthPlus ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="priv-deep" data-op="toggle-ins" data-arg="health">🏥 Privat-Zusatz ${d.healthPlus ? '(Aktiv ✅)' : '(-65 €/M.)'}</button>
       </div>
       <div style="font-size:0.78rem;font-weight:700;margin-bottom:5px;">📜 Testament für die nächste Generation:</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn-soft" style="${d.willMode === 'kids' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="kids">👶 100 % an Kinder</button>
-        <button type="button" class="btn-soft" style="${d.willMode === 'split' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="split">⚖️ 50/50 Kinder &amp; Stiftung</button>
-        <button type="button" class="btn-soft" style="${d.willMode === 'foundation' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="foundation">🌿 Gemeinnützige Stiftung</button>
+        <button type="button" class="btn-soft" style="${d.willMode === 'kids' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="kids">👶 100 % an Kinder</button>
+        <button type="button" class="btn-soft" style="${d.willMode === 'split' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="split">⚖️ 50/50 Kinder &amp; Stiftung</button>
+        <button type="button" class="btn-soft" style="${d.willMode === 'foundation' ? 'background:#b4532f;color:#fff;' : ''}" data-action="priv-deep" data-op="set-will" data-arg="foundation">🌿 Gemeinnützige Stiftung</button>
       </div>
     </div>
 
@@ -2380,7 +2433,7 @@ function renderPrivateDeepSubTab(g, tab) {
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${LUXURY_ASSETS.map((item) => {
           const owned = d.assets.find((a) => a.id === item.id);
-          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${owned ? '#ecfdf5' : 'var(--surface-soft)'};border:1px solid ${owned ? '#6ee7b7' : 'var(--border-light)'};">
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;background:${owned ? '#e6f0e8' : 'var(--surface-soft)'};border:1px solid ${owned ? '#9cc9ae' : 'var(--border-light)'};">
             <div><strong>${item.icon} ${esc(item.name)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">${owned ? `Aktueller Wert: ${formatEUR(owned.value)}` : `+${item.monthlyGrowth} €/M. Wertzuwachs`}</div></div>
             ${owned ? '<span class="perk-owned-badge">✅ Im Besitz</span>' : `<button type="button" class="btn-soft" data-action="priv-deep" data-op="buy-luxury" data-arg="${item.id}">Kaufen (-${formatCompactEUR(item.cost)})</button>`}
           </div>`;
@@ -2425,7 +2478,7 @@ function renderJobView(g, m) {
             <div style="margin-top:14px;display:flex;flex-direction:column;gap:9px;">
               ${
                 !job.bossNotified
-                  ? `<button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="boss-notify" data-honest="true">
+                  ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="boss-notify" data-honest="true">
                       ✅ Nebentätigkeit offiziell bei Vorgesetzter anzeigen (empfohlen!)
                     </button>`
                   : ''
@@ -2463,7 +2516,7 @@ function renderJobView(g, m) {
               <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="negotiate-severance" ${job.jobPerformance < 65 ? 'disabled' : ''}>
                 🤝 Aufhebungsvertrag mit Abfindung verhandeln (ab 65 Job-Leistung)
               </button>
-              <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#059669,#10b981);" data-action="open-quit-modal">
+              <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="open-quit-modal">
                 🚀 Job kündigen – 100 % Vollzeit gründen (inkl. Gründungszuschuss-Prüfung)
               </button>
             </div>
@@ -2481,7 +2534,7 @@ function renderPenthouseView(g, m) {
       ${renderTopGameBar(g, m)}
 
       <div class="room-detail-wrap">
-        <div class="white-panel" style="margin-bottom:16px;background:linear-gradient(135deg,#fffbeb,#f3f0ff);border:2px solid #fde68a;">
+        <div class="white-panel" style="margin-bottom:16px;background:linear-gradient(135deg,#fffbeb,#f8ece3);border:2px solid #fde68a;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
               <span style="font-size:0.78rem;font-weight:800;color:#92400e;text-transform:uppercase;">🏙️ GründerWerk Imperiums-Penthouse</span>
@@ -2491,10 +2544,10 @@ function renderPenthouseView(g, m) {
           </div>
 
           <div class="report-kpi-grid" style="margin-top:12px;margin-bottom:0;">
-            <div class="report-kpi-box" style="background:#fff;"><div style="font-size:0.73rem;color:var(--text-muted);">Privat-Erspartes</div><strong style="font-size:1.12rem;color:var(--emerald);">${formatEUR(g.privateLife.savings)}</strong></div>
-            <div class="report-kpi-box" style="background:#fff;"><div style="font-size:0.73rem;color:var(--text-muted);">Gesamtvermögen</div><strong style="font-size:1.12rem;">${formatCompactEUR(m.totalFounderWealth)}</strong></div>
-            <div class="report-kpi-box" style="background:#fff;"><div style="font-size:0.73rem;color:var(--text-muted);">Gemeinwohl-Faktor</div><strong style="font-size:1.12rem;color:#059669;">${m.impactMultiplier.toFixed(2)}x</strong></div>
-            <div class="report-kpi-box" style="background:#fff;"><div style="font-size:0.73rem;color:var(--text-muted);">GründerWerk-Index</div><strong style="font-size:1.18rem;color:var(--brand-indigo);">${formatNumber(m.gruenderWerkIndex)}</strong></div>
+            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Privat-Erspartes</div><strong style="font-size:1.12rem;color:var(--emerald);">${formatEUR(g.privateLife.savings)}</strong></div>
+            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Gesamtvermögen</div><strong style="font-size:1.12rem;">${formatCompactEUR(m.totalFounderWealth)}</strong></div>
+            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">Gemeinwohl-Faktor</div><strong style="font-size:1.12rem;color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</strong></div>
+            <div class="report-kpi-box" style="background:var(--gw-surface);"><div style="font-size:0.73rem;color:var(--text-muted);">GründerWerk-Index</div><strong style="font-size:1.18rem;color:var(--brand-indigo);">${formatNumber(m.gruenderWerkIndex)}</strong></div>
           </div>
         </div>
 
@@ -2507,7 +2560,7 @@ function renderPenthouseView(g, m) {
                 <button type="button" class="btn-cta" style="margin-top:6px;" data-action="execute-ipo" ${g.isPublicIpo || m.valuation < 5_000_000 ? 'disabled' : ''}>
                   🔔 ${g.isPublicIpo ? 'Börsennotiert ✅' : 'Börsengang (ab 5 Mio. €)'}
                 </button>
-                <button type="button" class="btn-soft" style="width:100%;margin-top:7px;border-color:#059669;color:#047857;" data-action="trigger-exit">
+                <button type="button" class="btn-soft" style="width:100%;margin-top:7px;border-color:#2e7d57;color:#24654a;" data-action="trigger-exit">
                   🥂 Firma verkaufen &amp; Urkunde
                 </button>
                 <button type="button" class="btn-soft" style="width:100%;margin-top:7px;color:var(--coral);" data-action="abandon-serial">
@@ -2558,7 +2611,7 @@ function renderPenthouseView(g, m) {
               <div style="display:flex;flex-direction:column;gap:8px;">
                 ${LEGACY_PROJECTS.map((lp) => {
                   const done = g.career.legacyProjects.some((p) => p.id === lp.id);
-                  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:var(--surface-soft);border-radius:13px;"><div><strong>${esc(lp.name)}</strong> <span style="color:#059669;font-weight:700;">(+${lp.impactBonus}x)</span><div style="font-size:0.75rem;color:var(--text-body);">${esc(lp.desc)}</div></div><button type="button" class="btn-soft" data-action="fund-legacy" data-id="${lp.id}" ${done ? 'disabled' : ''}>${done ? '✅ Gestiftet' : `${formatCompactEUR(lp.minDonation)} stiften`}</button></div>`;
+                  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:var(--surface-soft);border-radius:13px;"><div><strong>${esc(lp.name)}</strong> <span style="color:#2e7d57;font-weight:700;">(+${lp.impactBonus}x)</span><div style="font-size:0.75rem;color:var(--text-body);">${esc(lp.desc)}</div></div><button type="button" class="btn-soft" data-action="fund-legacy" data-id="${lp.id}" ${done ? 'disabled' : ''}>${done ? '✅ Gestiftet' : `${formatCompactEUR(lp.minDonation)} stiften`}</button></div>`;
                 }).join('')}
               </div>
             </div>
@@ -2571,7 +2624,7 @@ function renderPenthouseView(g, m) {
                 <button type="button" class="btn-soft" style="white-space:nowrap;padding:4px 10px;font-size:0.78rem;" data-action="toggle-edit-profile">${ui.editingProfile ? 'Fertig' : '✏️ Bearbeiten'}</button>
               </div>
               <div style="display:flex;align-items:center;gap:12px;margin-top:12px;">
-                <div style="width:60px;height:60px;border-radius:16px;overflow:hidden;flex-shrink:0;">${renderCharacterAvatar(g.archetypeId, '🚀', '#dcd7fe')}</div>
+                <div style="width:60px;height:60px;border-radius:16px;overflow:hidden;flex-shrink:0;">${renderCharacterAvatar(g.archetypeId, '🚀', '#efdcc8')}</div>
                 <div style="flex:1;">
                   ${
                     ui.editingProfile
@@ -2588,7 +2641,7 @@ function renderPenthouseView(g, m) {
               <div style="display:flex;flex-direction:column;gap:7px;">
                 ${ACHIEVEMENTS.map((ach) => {
                   const unlocked = g.career.achievements.includes(ach.id);
-                  return `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:11px;background:${unlocked ? '#ecfdf5' : 'var(--surface-soft)'};opacity:${unlocked ? '1' : '0.55'};"><span>${unlocked ? ach.icon : '🔒'}</span><div><strong style="font-size:0.82rem;display:block;">${esc(ach.title)}</strong><span style="font-size:0.72rem;color:var(--text-body);">${esc(ach.desc)}</span></div></div>`;
+                  return `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:11px;background:${unlocked ? '#e6f0e8' : 'var(--surface-soft)'};opacity:${unlocked ? '1' : '0.55'};"><span>${unlocked ? ach.icon : '🔒'}</span><div><strong style="font-size:0.82rem;display:block;">${esc(ach.title)}</strong><span style="font-size:0.72rem;color:var(--text-body);">${esc(ach.desc)}</span></div></div>`;
                 }).join('')}
               </div>
             </div>
@@ -2693,7 +2746,7 @@ function renderImmoCompanyHubContent(g, m) {
                   <span style="font-size:0.76rem;color:var(--text-muted);">📍 ${esc(d.location)} · ${d.units} WE · ${d.areaSqm} m²</span>
                 </div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
-                  ${d.offMarket ? `<span class="rank-badge" style="background:#dcfce7;color:#065f46;">🤫 Off-Market (0 % Makler)</span>` : ''}
+                  ${d.offMarket ? `<span class="rank-badge" style="background:#e6f0e8;color:#24654a;">🤫 Off-Market (0 % Makler)</span>` : ''}
                   ${renderEnergyBadge(d.energyClass)}
                 </div>
               </div>
@@ -2720,7 +2773,7 @@ function renderImmoCompanyHubContent(g, m) {
 
               ${
                 d.inspected
-                  ? `<div style="padding:8px 10px;border-radius:10px;font-size:0.76rem;background:${d.hasHiddenDefect ? '#fffbeb' : '#ecfdf5'};border:1px solid ${d.hasHiddenDefect ? '#fbbf24' : '#86efac'};">
+                  ? `<div style="padding:8px 10px;border-radius:10px;font-size:0.76rem;background:${d.hasHiddenDefect ? '#fffbeb' : '#e6f0e8'};border:1px solid ${d.hasHiddenDefect ? '#fbbf24' : '#9cc9ae'};">
                       ${d.hasHiddenDefect ? `⚠️ <strong>Baugutachten:</strong> ${esc(d.possibleDefect.text)} (jetzt Preis stark nachverhandeln!)` : '✅ <strong>Baugutachten:</strong> Trockene Substanz, kein versteckter Sanierungsstau!'}
                     </div>`
                   : ''
@@ -2761,7 +2814,7 @@ function renderImmoCompanyHubContent(g, m) {
                 : '<span style="color:var(--text-muted);"> (Tipp: Im Steuer-Cockpit auf vvGmbH oder Holding upgraden!)</span>'
           }
         </div>
-        <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="refinance-re" ${m.pf.buildingCount === 0 && !g.realEstate.hqOwned ? 'disabled' : ''}>
+        <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="refinance-re" ${m.pf.buildingCount === 0 && !g.realEstate.hqOwned ? 'disabled' : ''}>
           🏦 Wertzuwachs steuerfrei nachbeleihen (72 % LTV)
         </button>
       </div>
@@ -2824,7 +2877,7 @@ function renderImmoCompanyHubContent(g, m) {
                       <button type="button" class="btn-soft" data-action="immo-manage" data-id="${b.id}" data-act="fill-vacancy" ${b.vacancyPct <= 0.02 || g.cash < 1600 ? 'disabled' : ''}>
                         ${b.vacancyPct <= 0.02 ? '✅ Vollvermietet' : '🔑 Neu vermieten (-1,6k €)'}
                       </button>
-                      <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="immo-manage" data-id="${b.id}" data-act="geg-renovate" ${b.renovatedGeg || g.cash < netReno ? 'disabled' : ''}>
+                      <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="immo-manage" data-id="${b.id}" data-act="geg-renovate" ${b.renovatedGeg || g.cash < netReno ? 'disabled' : ''}>
                         ${b.renovatedGeg ? '☀️ GEG saniert ✅' : `☀️ GEG/KfW (-${formatCompactEUR(netReno)})`}
                       </button>
                       <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="immo-manage" data-id="${b.id}" data-act="build-attic" ${b.atticBuilt || !b.canAddAtticUnits || g.cash < b.atticCost ? 'disabled' : ''}>
@@ -2902,11 +2955,11 @@ function renderImmoCompanyHubContent(g, m) {
                               <button type="button" class="btn-cta" style="margin:0;max-width:270px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="gu" ${p.presalePct < 30 ? 'disabled' : ''}>
                                 🛡️ Baustart: GU-Festpreis (ab 30%)
                               </button>
-                              <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="einzel" ${p.presalePct < 30 ? 'disabled' : ''}>
+                              <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="einzel" ${p.presalePct < 30 ? 'disabled' : ''}>
                                 ⚙️ Baustart: Einzelvergabe (-9% Baukosten)
                               </button>`
                             : p.phase === 4
-                              ? `<div style="padding:8px 14px;background:#eef2ff;border-radius:12px;font-weight:700;color:var(--brand-indigo);">
+                              ? `<div style="padding:8px 14px;background:#f6e1d5;border-radius:12px;font-weight:700;color:var(--brand-indigo);">
                                   🏗️ Rohbau &amp; Innenausbau laufen (${p.contractingMode === 'einzel' ? 'Einzelvergabe' : 'GU-Festpreis'}) — noch <strong>${p.buildMonthsLeft} Monat(e)</strong> bis zur Abnahme!
                                 </div>`
                               : `<button type="button" class="btn-cta" style="margin:0;max-width:270px;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="weg-single">
@@ -2915,7 +2968,7 @@ function renderImmoCompanyHubContent(g, m) {
                                 <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="global-exit">
                                   🏛️ Global-Exit (~${formatCompactEUR(Math.round(p.targetSaleVolume * 0.91))}${g.legalForm === 'holding' ? ' · §8b steuerfrei!' : ''})
                                 </button>
-                                <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="hold-portfolio">
+                                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="step-bautraeger" data-uid="${p.uid}" data-choice="hold-portfolio">
                                   🔑 Eigenbestand (${p.units} WE · 5% §7b Neubau-AfA!)
                                 </button>`
                     }
@@ -2940,7 +2993,7 @@ function renderImmoCompanyHubContent(g, m) {
                   <strong style="font-size:0.98rem;display:block;">${tpl.emoji} ${esc(tpl.title)}</strong>
                   <span style="font-size:0.75rem;color:var(--text-muted);">📍 ${esc(tpl.location)} · ${tpl.units} WE · ${tpl.livingSqm} m² Wohnfläche</span>
                 </div>
-                <span class="rank-badge" style="background:#dcfce7;color:#065f46;">KfW +${formatCompactEUR(tpl.kfwQngSubsidy)}</span>
+                <span class="rank-badge" style="background:#e6f0e8;color:#24654a;">KfW +${formatCompactEUR(tpl.kfwQngSubsidy)}</span>
               </div>
               <p style="font-size:0.78rem;color:var(--text-body);margin:2px 0;">${esc(tpl.desc)}</p>
               <div class="stat-line"><span>Grundstück / Baukosten (85% Bankfinanziert)</span><strong>${formatCompactEUR(tpl.landPrice)} / ${formatCompactEUR(tpl.constructionBudget)}</strong></div>
@@ -3021,13 +3074,13 @@ function renderEmployeeIdeasPanel(g) {
                         ? `<button type="button" class="btn-cta" style="margin:0;padding:7px 12px;max-width:330px;font-size:0.82rem;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-launch" ${g.cash < idObj.spinoffSeedCost ? 'disabled' : ''}>
                             🚀 Tochterfirma ausgründen (-${formatEUR(idObj.spinoffSeedCost)} · 45% Anteil · +${formatEUR(idObj.monthlyProfitShare)}/M.)
                           </button>
-                          <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-internal" ${g.cash < idObj.internalCost ? 'disabled' : ''}>
+                          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="spinoff-internal" ${g.cash < idObj.internalCost ? 'disabled' : ''}>
                             🏢 Intern als Sparte (-${formatEUR(idObj.internalCost)})
                           </button>`
                         : `<button type="button" class="btn-cta" style="margin:0;padding:7px 12px;max-width:310px;font-size:0.82rem;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-license" ${g.cash < idObj.licenseCost ? 'disabled' : ''}>
                             📜 Lizenzmodell starten (-${formatEUR(idObj.licenseCost)} → +${formatEUR(idObj.monthlyLicenseIncome)}/M.)
                           </button>
-                          <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-sell">
+                          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="resolve-emp-idea" data-id="${idObj.id}" data-dec="venture-sell">
                             💰 Konzept verkaufen (+${formatEUR(idObj.instantSaleBonus)} sofort!)
                           </button>`
                   }
@@ -3045,10 +3098,10 @@ function renderEmployeeIdeasPanel(g) {
               ${spinoffs
                 .map(
                   (sp) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;background:#ecfdf5;border-radius:12px;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;background:#e6f0e8;border-radius:12px;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
                   <div style="font-size:0.82rem;">
                     <strong>🚀 ${esc(sp.name)}</strong> (${sp.equityPct}% Anteil · GF ${esc(sp.founderName)})<br/>
-                    <span style="color:#065f46;">Gewinnabführung: <strong>+${formatEUR(sp.monthlyProfitShare)}/Mon.</strong> · Firmenwert: ${formatEUR(sp.valuation)}</span>
+                    <span style="color:#24654a;">Gewinnabführung: <strong>+${formatEUR(sp.monthlyProfitShare)}/Mon.</strong> · Firmenwert: ${formatEUR(sp.valuation)}</span>
                   </div>
                   <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="sell-spinoff" data-id="${sp.id}">
                     🥂 Anteil verkaufen (~+${formatCompactEUR(Math.round(sp.valuation * (sp.equityPct / 100)))})
@@ -3082,7 +3135,7 @@ function renderApAndCostRdPanel(g, m) {
 
       ${
         nextApTier
-          ? `<div style="padding:11px 13px;background:#eef2ff;border:1.5px solid #a5b4fc;border-radius:14px;margin:10px 0;">
+          ? `<div style="padding:11px 13px;background:#f6e1d5;border:1.5px solid #e7a384;border-radius:14px;margin:10px 0;">
               <div style="display:flex;justify-content:space-between;gap:8px;">
                 <strong>${esc(nextApTier.name)}</strong>
                 <span class="rank-badge">ab Stufe ${nextApTier.minProductLevel}</span>
@@ -3092,12 +3145,12 @@ function renderApAndCostRdPanel(g, m) {
                 ⚡ Dauerhaft +1 AP/Monat entwickeln (-${formatEUR(effApCost)} · 1 AP)
               </button>
             </div>`
-          : `<div style="padding:9px 12px;background:#ecfdf5;border-radius:12px;color:#065f46;font-weight:700;font-size:0.82rem;margin:10px 0;">
+          : `<div style="padding:9px 12px;background:#e6f0e8;border-radius:12px;color:#24654a;font-weight:700;font-size:0.82rem;margin:10px 0;">
               👑 Maximale F&amp;E-Automatisierung erreicht (+3 dauerhafte Zusatz-AP jeden Monat aktiv)!
             </div>`
       }
 
-      <button type="button" class="btn-soft" style="width:100%;border-color:#059669;color:#047857;" data-action="dev-ap-sprint" ${!sprintReady || g.cash < sprintCost ? 'disabled' : ''}>
+      <button type="button" class="btn-soft" style="width:100%;border-color:#2e7d57;color:#24654a;" data-action="dev-ap-sprint" ${!sprintReady || g.cash < sprintCost ? 'disabled' : ''}>
         ${sprintReady ? `🚀 Entwicklungs- & Automatisierungs-Sprint starten (-${formatEUR(sprintCost)} · 0 AP → sofort +1 AP!)` : `⏳ Automatisierungs-Sprint in ${sprintWait} Mon. wieder bereit`}
       </button>
 
@@ -3160,13 +3213,13 @@ function renderCostsView(g, m) {
             </span>
           </div>
           <div class="cost-bar-track" aria-hidden="true">
-            <div class="cost-bar-seg" style="width:${pct(cb.totalPersonnelCost)}%;background:#6366f1;" title="Personal"></div>
+            <div class="cost-bar-seg" style="width:${pct(cb.totalPersonnelCost)}%;background:#b4532f;" title="Personal"></div>
             <div class="cost-bar-seg" style="width:${pct(cb.fixedOverhead)}%;background:#f59e0b;" title="Basis-Fixkosten"></div>
-            <div class="cost-bar-seg" style="width:${pct(cb.variableCosts)}%;background:#ec4899;" title="Variable Stück-/Objektkosten"></div>
-            <div class="cost-bar-seg" style="width:${pct(officeTotal)}%;background:#0ea5e9;" title="Büro & Betrieb"></div>
-            <div class="cost-bar-seg" style="width:${pct(mktTotal)}%;background:#8b5cf6;" title="Marketing"></div>
-            <div class="cost-bar-seg" style="width:${pct(debtTotal)}%;background:#ef4444;" title="Zins & Tilgung"></div>
-            <div class="cost-bar-seg" style="width:${pct(esgTotal + taxTotal)}%;background:#10b981;" title="Steuern & ESG"></div>
+            <div class="cost-bar-seg" style="width:${pct(cb.variableCosts)}%;background:#8e7fc4;" title="Variable Stück-/Objektkosten"></div>
+            <div class="cost-bar-seg" style="width:${pct(officeTotal)}%;background:#3f6b9a;" title="Büro & Betrieb"></div>
+            <div class="cost-bar-seg" style="width:${pct(mktTotal)}%;background:#b4532f;" title="Marketing"></div>
+            <div class="cost-bar-seg" style="width:${pct(debtTotal)}%;background:#b23a2a;" title="Zins & Tilgung"></div>
+            <div class="cost-bar-seg" style="width:${pct(esgTotal + taxTotal)}%;background:#3f9a6e;" title="Steuern & ESG"></div>
           </div>
         </div>
 
@@ -3193,7 +3246,7 @@ function renderCostsView(g, m) {
                             const empFullCost = Math.round(emp.salary * ((emp.hoursPct || 100) / 100) * 1.2);
                             const sev = Math.round(emp.salary * 0.5);
                             return `
-                            <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:6px 9px;border-radius:10px;font-size:0.77rem;gap:6px;flex-wrap:wrap;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--gw-surface);padding:6px 9px;border-radius:10px;font-size:0.77rem;gap:6px;flex-wrap:wrap;">
                               <span><strong>${esc(emp.name)}</strong> (${emp.hoursPct || 100}%) · inkl. AG-Anteil <strong>-${formatEUR(empFullCost)}/M.</strong></span>
                               <div style="display:flex;gap:4px;">
                                 ${[100, 80, 60]
@@ -3201,7 +3254,7 @@ function renderCostsView(g, m) {
                                     (h) => `<button type="button" class="btn-soft" style="padding:2px 7px;font-size:0.71rem;${(emp.hoursPct || 100) === h ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="cost-emp-hours" data-emp="${emp.id}" data-hours="${h}">${h}%</button>`
                                   )
                                   .join('')}
-                                <button type="button" class="btn-soft" style="padding:2px 8px;font-size:0.71rem;color:var(--coral);border-color:#fecaca;" data-action="emp-dismiss" data-emp="${emp.id}" ${g.cash < sev ? 'disabled' : ''}>🚪 Entlassen (Abf. ${formatEUR(sev)})</button>
+                                <button type="button" class="btn-soft" style="padding:2px 8px;font-size:0.71rem;color:var(--coral);border-color:#e9b4a9;" data-action="emp-dismiss" data-emp="${emp.id}" ${g.cash < sev ? 'disabled' : ''}>🚪 Entlassen (Abf. ${formatEUR(sev)})</button>
                               </div>
                             </div>`;
                           })
@@ -3253,7 +3306,7 @@ function renderCostsView(g, m) {
                 <div class="cost-row-actions">
                   ${
                     m.freeDesks > 0
-                      ? `<button type="button" class="btn-soft" style="${g.realEstate.subleaseFreeDesks ? 'background:#ecfdf5;border-color:#059669;color:#065f46;' : ''}" data-action="toggle-sublease">
+                      ? `<button type="button" class="btn-soft" style="${g.realEstate.subleaseFreeDesks ? 'background:#e6f0e8;border-color:#2e7d57;color:#24654a;' : ''}" data-action="toggle-sublease">
                           🔑 ${g.realEstate.subleaseFreeDesks ? `Untervermietung aktiv (+${m.freeDesks * 180} €)` : `${m.freeDesks} freie Plätze untervermieten (+${m.freeDesks * 180} €/M.)`}
                         </button>`
                       : ''
@@ -3266,7 +3319,7 @@ function renderCostsView(g, m) {
                   ${BUILDING_UPGRADES.filter((u) => u.opSaving > 0 && !g.realEstate.upgrades.includes(u.id))
                     .map(
                       (up) => `
-                    <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="buy-upgrade" data-id="${up.id}" ${!g.realEstate.hqOwned || g.cash < up.cost ? 'disabled' : ''}>
+                    <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="buy-upgrade" data-id="${up.id}" ${!g.realEstate.hqOwned || g.cash < up.cost ? 'disabled' : ''}>
                       ${esc(up.name)} (-${up.opSaving} €/M. sparen · ${g.realEstate.hqOwned ? formatCompactEUR(up.cost) : 'Eigentums-HQ nötig'})
                     </button>`
                     )
@@ -3350,7 +3403,7 @@ function renderRoomDetailView(g, m) {
           ${room.hotspots.map((hs) => `<button type="button" class="hotspot-btn" style="left:${hs.x}%;top:${hs.y}%;" data-action="hotspot-tip" data-tip="${esc(hs.tip)}">${hs.emoji}</button>`).join('')}
           <div class="room-character-overlay">
             <div class="room-char-portrait" data-action="show-bubble" style="cursor:pointer;">${renderCharacterAvatar(room.leadKey, room.leadEmoji, room.leadBg)}</div>
-            ${!ui.hideBubble ? `<div class="room-speech-bubble"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><strong style="font-size:0.88rem;">${esc(room.leadName)} · <span style="color:var(--text-muted);">${esc(room.leadRole)}</span></strong><button type="button" style="border:none;background:#f1f5f9;border-radius:50%;width:22px;height:22px;font-size:0.75rem;" data-action="hide-bubble">✕</button></div><p style="margin:5px 0 0;font-size:0.92rem;">${esc(bubbleText)}</p></div>` : ''}
+            ${!ui.hideBubble ? `<div class="room-speech-bubble"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><strong style="font-size:0.88rem;">${esc(room.leadName)} · <span style="color:var(--text-muted);">${esc(room.leadRole)}</span></strong><button type="button" style="border:none;background:#efe6d6;border-radius:50%;width:22px;height:22px;font-size:0.75rem;" data-action="hide-bubble">✕</button></div><p style="margin:5px 0 0;font-size:0.92rem;">${esc(bubbleText)}</p></div>` : ''}
           </div>
         </section>
 
@@ -3397,7 +3450,7 @@ function renderBankAndTaxAndRealtySection(g, m) {
           <div style="margin-top:12px;padding:11px 13px;background:var(--surface-soft);border-radius:14px;">
             <strong style="font-size:0.84rem;display:block;margin-bottom:6px;">🏛️ Gesellschaftsstruktur steuerlich umwandeln:</strong>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="upgrade-legal" data-form="vvgmbh" ${g.legalForm === 'vvgmbh' || g.legalForm === 'holding' || g.cash < 1800 ? 'disabled' : ''}>
+              <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="upgrade-legal" data-form="vvgmbh" ${g.legalForm === 'vvgmbh' || g.legalForm === 'holding' || g.cash < 1800 ? 'disabled' : ''}>
                 🏘️ ${lex('vvgmbh', 'vvGmbH (§ 9 Nr. 1: 0% GewSt)')} · -1.800 €
               </button>
               <button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="upgrade-legal" data-form="holding" ${g.legalForm === 'holding' || g.cash < 3200 ? 'disabled' : ''}>
@@ -3415,7 +3468,7 @@ function renderBankAndTaxAndRealtySection(g, m) {
           </button>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="claim-rnd" ${m.rndRefundAvailable < 250 ? 'disabled' : ''}>
+            <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="claim-rnd" ${m.rndRefundAvailable < 250 ? 'disabled' : ''}>
               🧪 ${formatEUR(m.rndRefundAvailable)} Forschungs-/Planungszulage abrufen
             </button>
             <button type="button" class="btn-soft" data-action="form-iab" ${g.taxes.iabReserve >= 60000 ? 'disabled' : ''}>
@@ -3449,7 +3502,7 @@ function renderBankAndTaxAndRealtySection(g, m) {
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
             ${g.realEstate.hqOwned ? `<button type="button" class="btn-soft" data-action="repay-mortgage" ${g.cash < 5000 || g.realEstate.mortgageDebt <= 0 ? 'disabled' : ''}>🏦 15.000 € Sondertilgung</button>` : ''}
-            ${g.realEstate.hqOwned || m.pf.buildingCount > 0 ? `<button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="refinance-re">💶 Wertzuwachs nachbeleihen</button>` : ''}
+            ${g.realEstate.hqOwned || m.pf.buildingCount > 0 ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="refinance-re">💶 Wertzuwachs nachbeleihen</button>` : ''}
           </div>
 
           <h4 style="margin:14px 0 7px;">☀️ Energetischer &amp; sozialer Gebäude-Ausbau:</h4>
@@ -3467,7 +3520,7 @@ function renderBankAndTaxAndRealtySection(g, m) {
             ${HQ_PROPERTIES.map((p) => {
               const isCurr = g.realEstate.hqId === p.id;
               const downNeed = p.purchasePrice ? Math.round(p.purchasePrice * 0.25) : 0;
-              return `<div style="padding:10px 13px;border-radius:14px;border:2px solid ${isCurr ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isCurr ? '#f5f3ff' : 'var(--surface-soft)'};"><div style="display:flex;justify-content:space-between;"><strong>${p.emoji} ${esc(p.name)} (${p.maxDesks} Pl.)</strong><span class="rank-badge">Hebesatz ${p.gewerbesteuerHebesatz}%</span></div><div style="font-size:0.76rem;color:var(--text-body);margin:3px 0 7px;">${esc(p.desc)}</div><div style="display:flex;gap:7px;flex-wrap:wrap;"><button type="button" class="btn-soft" data-action="rent-hq" data-id="${p.id}" ${isCurr && !g.realEstate.hqOwned ? 'disabled' : ''}>${isCurr && !g.realEstate.hqOwned ? '📍 Gemietet' : `Mieten (${formatEUR(p.monthlyRent)}/M.)`}</button>${p.purchasePrice ? `<button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="buy-hq" data-id="${p.id}" ${(isCurr && g.realEstate.hqOwned) || g.cash < downNeed ? 'disabled' : ''}>${isCurr && g.realEstate.hqOwned ? '🔑 Eigentum' : `Kaufen (ab ${formatCompactEUR(downNeed)})`}</button>` : ''}</div></div>`;
+              return `<div style="padding:10px 13px;border-radius:14px;border:2px solid ${isCurr ? 'var(--brand-indigo)' : 'var(--border-light)'};background:${isCurr ? '#f8ece3' : 'var(--surface-soft)'};"><div style="display:flex;justify-content:space-between;"><strong>${p.emoji} ${esc(p.name)} (${p.maxDesks} Pl.)</strong><span class="rank-badge">Hebesatz ${p.gewerbesteuerHebesatz}%</span></div><div style="font-size:0.76rem;color:var(--text-body);margin:3px 0 7px;">${esc(p.desc)}</div><div style="display:flex;gap:7px;flex-wrap:wrap;"><button type="button" class="btn-soft" data-action="rent-hq" data-id="${p.id}" ${isCurr && !g.realEstate.hqOwned ? 'disabled' : ''}>${isCurr && !g.realEstate.hqOwned ? '📍 Gemietet' : `Mieten (${formatEUR(p.monthlyRent)}/M.)`}</button>${p.purchasePrice ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="buy-hq" data-id="${p.id}" ${(isCurr && g.realEstate.hqOwned) || g.cash < downNeed ? 'disabled' : ''}>${isCurr && g.realEstate.hqOwned ? '🔑 Eigentum' : `Kaufen (ab ${formatCompactEUR(downNeed)})`}</button>` : ''}</div></div>`;
             }).join('')}
           </div>
 
@@ -3488,7 +3541,7 @@ function renderBankAndTaxAndRealtySection(g, m) {
   const nextInboundEarliest = Math.max(12, (g.investorState?.lastInboundOfferMonth || 0) + 12);
   return `
     ${subTabsHtml}
-    <div class="white-panel" style="margin-bottom:14px;background:#f8fafc;border:1.5px solid #cbd5e1;">
+    <div class="white-panel" style="margin-bottom:14px;background:#f8f2e8;border:1.5px solid #d9cbb5;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div style="font-size:0.83rem;">
           📬 <strong>Ruhiger Investoren-Rhythmus:</strong> Unaufgeforderte Anfragen von Investoren treffen <strong>maximal 1× im Jahr</strong> ein (frühestens ab Monat ${nextInboundEarliest} &amp; 200.000 € Bewertung). Du kannst hier aber jederzeit <strong>aktiv gezielt nach Investoren suchen</strong>:
@@ -3518,16 +3571,16 @@ function renderBankAndTaxAndRealtySection(g, m) {
 
         <h3>🍰 Gesellschafter-Struktur (${lex('captable', 'Cap Table')})</h3>
         ${renderCapTablePieSVG(g.capTable)}
-        <button type="button" class="btn-soft" style="width:100%;margin-top:10px;border-color:#059669;color:#047857;padding:10px;" data-action="trigger-exit">🥂 Unternehmen verkaufen (${formatCompactEUR(m.founderStakeValue)})</button>
+        <button type="button" class="btn-soft" style="width:100%;margin-top:10px;border-color:#2e7d57;color:#24654a;padding:10px;" data-action="trigger-exit">🥂 Unternehmen verkaufen (${formatCompactEUR(m.founderStakeValue)})</button>
       </div>
       <div class="white-panel">
         <h3>📊 Bewertung (inkl. Immobilien &amp; Spin-offs) &amp; Kreditlinie</h3>
         <div class="stat-line"><span>${lex('bewertung', 'Unternehmensbewertung')}</span><strong style="font-size:1.1rem;">${formatCompactEUR(m.valuation)}</strong></div>
-        <div class="stat-line"><span>🏘️ Davon Netto-Immobilienvermögen</span><strong style="color:#059669;">${formatEUR(m.netRealEstateEquity)}</strong></div>
+        <div class="stat-line"><span>🏘️ Davon Netto-Immobilienvermögen</span><strong style="color:#2e7d57;">${formatEUR(m.netRealEstateEquity)}</strong></div>
         ${m.spinoffEquityValue > 0 ? `<div class="stat-line"><span>🚀 Davon Tochter-Spin-offs (45%)</span><strong style="color:var(--brand-indigo);">${formatEUR(m.spinoffEquityValue)}</strong></div>` : ''}
         <div class="stat-line"><span>💰 Dein Anteilswert</span><strong style="color:var(--brand-indigo);">${formatEUR(m.founderStakeValue)}</strong></div>
         <div class="stat-line"><span>🎯 GründerWerk-Index</span><strong style="color:#d97706;">${formatNumber(m.gruenderWerkIndex)} Pkt.</strong></div>
-        <div style="margin-top:10px;padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;font-size:0.75rem;color:var(--text-body);">
+        <div style="margin-top:10px;padding:10px 12px;background:#f8ece3;border:1px solid #e8c9b8;border-radius:12px;font-size:0.75rem;color:var(--text-body);">
           <strong style="color:var(--brand-indigo);display:block;margin-bottom:3px;">📐 Transparente Bewertungs-Formel:</strong>
           Operativ (${formatCompactEUR(m.revenue * 12)}/J. × ${m.industryMultiple}x Multiple × ${m.growthMult}x Wachstum × ${m.hypeMult}x Strahlkraft) + Kasse (${formatCompactEUR(Math.max(0, g.cash))}) + Immo-Netto (${formatCompactEUR(m.netRealEstateEquity)})${m.spinoffEquityValue > 0 ? ` + Spin-offs (${formatCompactEUR(m.spinoffEquityValue)})` : ''} = <strong>${formatCompactEUR(m.valuation)}</strong>
         </div>
@@ -3585,7 +3638,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
               </button>`
               )
               .join('')}
-            <button type="button" class="btn-soft" style="font-size:0.76rem;${mk.abTestingActive ? 'background:#059669;color:#fff;' : ''}" data-action="toggle-ab-test">
+            <button type="button" class="btn-soft" style="font-size:0.76rem;${mk.abTestingActive ? 'background:#2e7d57;color:#fff;' : ''}" data-action="toggle-ab-test">
               🧪 ${g.isRealEstateStartup ? '3D-Staging' : 'A/B-Tests'} (${mk.abTestingActive ? (mk.abConversionBonus > 0 ? `+${Math.round(mk.abConversionBonus * 100)}% Konv.` : 'aktiv · +2,5%/M.') : '450 €/M.'})
             </button>
           </div>
@@ -3598,7 +3651,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
         ${
           mk.lastMonthReport
             ? `
-          <div style="font-size:0.78rem;background:#f0fdf4;border:1px solid #86efac;padding:10px 12px;border-radius:12px;">
+          <div style="font-size:0.78rem;background:#e6f0e8;border:1px solid #9cc9ae;padding:10px 12px;border-radius:12px;">
             <strong>📊 Letzte Monats-Auswertung (ROAS ${mk.lastMonthReport.roas}x):</strong><br/>
             +${mk.lastMonthReport.directCust} Direktabschlüsse · +${mk.lastMonthReport.funnelLeads} Interessenten
           </div>`
@@ -3624,7 +3677,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
     const devTarget = Math.max(1, Math.ceil(g.productLevel / 8));
     const roleLabel = (rId) => labels.roles?.[rId] || STAFF_ROLES.find((x) => x.id === rId) || STAFF_ROLES[0];
     const satInfo = m.satisfactionInfo || { sat: 78, trend: 0, label: 'Stabil' };
-    const satColor = satInfo.sat >= 80 ? '#10b981' : satInfo.sat >= 55 ? '#f59e0b' : '#ef4444';
+    const satColor = satInfo.sat >= 80 ? '#3f9a6e' : satInfo.sat >= 55 ? '#f59e0b' : '#b23a2a';
     return `
       <div class="white-panel">
         <h3>👥 Dein Team (${g.employees.length} Mitarbeitende · Plätze ${m.usedDesks}/${m.hq.maxDesks})</h3>
@@ -3641,7 +3694,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
                   const baseRole = STAFF_ROLES.find((r) => r.id === emp.role) || STAFF_ROLES[0];
                   const rTitle = emp.customTitle || roleLabel(emp.role).name;
                   const senObj = SENIORITY_LEVELS[emp.seniority] || SENIORITY_LEVELS[0];
-                  return `<div class="emp-card"><div class="emp-avatar">${renderCharacterAvatar(emp.avatarSeed, baseRole.emoji, emp.isTemp ? '#fef3c7' : '#e0e7ff')}</div><div class="emp-body"><div><strong>${esc(emp.name)}</strong> ${emp.isTemp ? `<span class="rank-badge" style="background:#fef3c7;color:#92400e;">⏱️ Zeitarbeit · ${formatCompactEUR(emp.salary)}/M.</span>` : `<span class="rank-badge">${esc(senObj.title)}</span>`} <span style="font-size:0.72rem;color:var(--text-muted);">${esc(rTitle)} (${emp.hoursPct || 100}%)</span></div><div style="font-size:0.75rem;">Skill <strong>${emp.skill}</strong> · Laune <strong>${emp.morale}%</strong> · Stress <strong>${emp.stress}%</strong> · Kraft <strong>${getEmployeePower(emp)}x</strong></div><div style="font-size:0.71rem;color:${emp.wishFulfilled ? '#059669' : 'var(--text-muted)'};">${emp.wishFulfilled ? '💚 Wunsch erfüllt!' : `💭 ${esc(emp.wishText || '')}`}</div></div><div style="display:flex;gap:4px;">${emp.isTemp ? `<button type="button" class="btn-soft" style="border-color:#dc2626;color:#b91c1c;" data-action="end-temp" data-emp="${emp.id}">✖ Beenden</button>` : ''}<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="open-emp-dossier" data-emp="${emp.id}">✏️ Akte</button></div></div>`;
+                  return `<div class="emp-card"><div class="emp-avatar">${renderCharacterAvatar(emp.avatarSeed, baseRole.emoji, emp.isTemp ? '#fef3c7' : '#f3dccf')}</div><div class="emp-body"><div><strong>${esc(emp.name)}</strong> ${emp.isTemp ? `<span class="rank-badge" style="background:#fef3c7;color:#92400e;">⏱️ Zeitarbeit · ${formatCompactEUR(emp.salary)}/M.</span>` : `<span class="rank-badge">${esc(senObj.title)}</span>`} <span style="font-size:0.72rem;color:var(--text-muted);">${esc(rTitle)} (${emp.hoursPct || 100}%)</span></div><div style="font-size:0.75rem;">Skill <strong>${emp.skill}</strong> · Laune <strong>${emp.morale}%</strong> · Stress <strong>${emp.stress}%</strong> · Kraft <strong>${getEmployeePower(emp)}x</strong></div><div style="font-size:0.71rem;color:${emp.wishFulfilled ? '#2e7d57' : 'var(--text-muted)'};">${emp.wishFulfilled ? '💚 Wunsch erfüllt!' : `💭 ${esc(emp.wishText || '')}`}</div></div><div style="display:flex;gap:4px;">${emp.isTemp ? `<button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="end-temp" data-emp="${emp.id}">✖ Beenden</button>` : ''}<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="open-emp-dossier" data-emp="${emp.id}">✏️ Akte</button></div></div>`;
                 })
                 .join('')}</div>`
         }
@@ -3664,7 +3717,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
                 .slice(0, 5)
                 .map((app) => {
                   const baseRole = STAFF_ROLES.find((r) => r.id === app.role) || STAFF_ROLES[0];
-                  return `<div class="emp-card"><div class="emp-avatar">${renderCharacterAvatar(app.avatarSeed, baseRole.emoji, '#fae8ff')}</div><div class="emp-body"><strong>${esc(app.name)}</strong> <span class="rank-badge">${esc(SENIORITY_LEVELS[app.seniority].title)}</span><div style="font-size:0.76rem;">${baseRole.emoji} ${esc(roleLabel(app.role).name)} · Skill <strong>${app.skill}</strong></div><div style="font-size:0.72rem;color:var(--brand-indigo);font-weight:700;">✨ ${esc(app.trait)} · ${formatEUR(app.salary)}/M.</div></div><button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="hire-applicant" data-id="${app.id}" ${noAp || g.cash < 900 ? 'disabled' : ''}>+ Einstellen</button></div>`;
+                  return `<div class="emp-card"><div class="emp-avatar">${renderCharacterAvatar(app.avatarSeed, baseRole.emoji, '#fae8ff')}</div><div class="emp-body"><strong>${esc(app.name)}</strong> <span class="rank-badge">${esc(SENIORITY_LEVELS[app.seniority].title)}</span><div style="font-size:0.76rem;">${baseRole.emoji} ${esc(roleLabel(app.role).name)} · Skill <strong>${app.skill}</strong></div><div style="font-size:0.72rem;color:var(--brand-indigo);font-weight:700;">✨ ${esc(app.trait)} · ${formatEUR(app.salary)}/M.</div></div><button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="hire-applicant" data-id="${app.id}" ${noAp || g.cash < 900 ? 'disabled' : ''}>+ Einstellen</button></div>`;
                 })
                 .join('')}
         </div>
@@ -3696,19 +3749,19 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
                 </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" class="btn-soft" data-action="open-view" data-view="job">📋 Hauptberuf verwalten</button>
-                  <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="open-quit-modal">🚀 Job kündigen – Vollzeit gründen</button>
+                  <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="open-quit-modal">🚀 Job kündigen – Vollzeit gründen</button>
                 </div>
               </div>`
             : ''
         }
         ${
           g.isRealEstateStartup
-            ? `<div class="white-panel" style="border:2px solid #10b981;background:#f0fdf4;">
+            ? `<div class="white-panel" style="border:2px solid #3f9a6e;background:#e6f0e8;">
                 <h3>🏘️ Direkter Objekt-Mietspiegel &amp; Hausbestand</h3>
                 <p style="font-size:0.83rem;color:var(--text-body);margin-top:0;">
                   Eigene Nettokaltmieten: <strong>+${formatEUR(m.pf.monthlyColdRent)}/Mon.</strong> aus <strong>${m.pf.totalUnits} Wohneinheiten</strong> (DSCR ${m.pf.dscr}x). Passe Mieten pro Haus im Portfolio-Zentrum an!
                 </p>
-                <button type="button" class="btn-cta" style="margin:0;max-width:300px;background:#059669;" data-action="open-immo-hub">
+                <button type="button" class="btn-cta" style="margin:0;max-width:300px;background:#2e7d57;" data-action="open-immo-hub">
                   🏘️ Hausbestand &amp; Mieten je Objekt steuern →
                 </button>
               </div>`
@@ -3754,7 +3807,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
         <div class="white-panel">
           <h3>📊 ${esc(labels.productNoun)} &amp; F&amp;E</h3>
           <div class="stat-line"><span>⭐ Aktuelle Reife</span><strong style="color:var(--emerald);">${getProductStageName(g.productLevel, g.ideaId)} · Stufe ${g.productLevel}</strong></div>
-          <div class="mini-progress" style="height:8px;margin:8px 0;"><span style="width:${Math.min(100, (g.productLevel % 10) * 10 || 10)}%;background:linear-gradient(90deg,#ec4899,#6366f1);"></span></div>
+          <div class="mini-progress" style="height:8px;margin:8px 0;"><span style="width:${Math.min(100, (g.productLevel % 10) * 10 || 10)}%;background:linear-gradient(90deg,#8e7fc4,#b4532f);"></span></div>
           <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px;">${getNextStageInfo(g.productLevel, g.ideaId)}</div>
           <div class="stat-line"><span>Abwanderungsrate (${lex('churn', 'Churn')})</span><strong>${Math.round(m.churnRate * 100)} % / Mon.</strong></div>
           <div class="stat-line"><span>Team-Effizienzrabatt</span><strong style="color:var(--brand-indigo);">-${Math.round(m.devDiscount * 100)} %</strong></div>
@@ -3793,7 +3846,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
     return `
       <div class="white-panel">
         <h3>🌿 Gemeinwohl &amp; Klimabilanz</h3>
-        <div class="stat-line"><span>Gemeinwohl-Faktor</span><strong style="color:#059669;font-size:1.1rem;">${m.impactMultiplier.toFixed(2)}x</strong></div>
+        <div class="stat-line"><span>Gemeinwohl-Faktor</span><strong style="color:#2e7d57;font-size:1.1rem;">${m.impactMultiplier.toFixed(2)}x</strong></div>
         <div class="stat-line"><span>CO₂-Ausstoß / Abgabe</span><strong>${m.netCo2Tons} t (-${formatEUR(m.co2Tax)}/M.)</strong></div>
         <button type="button" class="btn-cta" style="margin-top:12px;" data-action="room-act" data-room="impact" data-id="impact-day" ${noAp || g.cash < 1500 ? 'disabled' : ''}>🌻 ${g.isRealEstateStartup ? 'Nachbarschafts- & Mieterstrom-Tag (-1.500 € · 1 AP)' : 'Gemeinwohl-Initiative (-1.500 € · 1 AP)'}</button>
       </div>
@@ -3814,12 +3867,12 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
         <div class="stat-line"><span>${esc(labels.capacityNoun)}</span><strong>${g.customers} / ${m.maxCapacity}</strong></div>
         ${
           g.isRealEstateStartup
-            ? `<div style="margin-top:12px;padding:12px;background:#ecfdf5;border:1.5px solid #10b981;border-radius:14px;">
-                <strong style="color:#065f46;display:block;margin-bottom:6px;">🏘️ Ankaufs-Exposés, Hausbestand &amp; 5-Phasen-Bauträger:</strong>
+            ? `<div style="margin-top:12px;padding:12px;background:#e6f0e8;border:1.5px solid #3f9a6e;border-radius:14px;">
+                <strong style="color:#24654a;display:block;margin-bottom:6px;">🏘️ Ankaufs-Exposés, Hausbestand &amp; 5-Phasen-Bauträger:</strong>
                 <div style="font-size:0.8rem;color:var(--text-body);margin-bottom:9px;">
                   Aktuell ${g.realEstate.marketDeals.length} Exposés am Markt · ${m.pf.buildingCount} eigene Häuser (${m.pf.totalUnits} WE) · ${g.realEstate.devProjects.length} Bauträger-Projekte.
                 </div>
-                <button type="button" class="btn-cta" style="margin:0;background:#059669;" data-action="open-immo-hub">
+                <button type="button" class="btn-cta" style="margin:0;background:#2e7d57;" data-action="open-immo-hub">
                   🏗️ Immobilien-Leitstand öffnen (0 AP) →
                 </button>
               </div>`
@@ -3847,14 +3900,14 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
               ${HARDWARE_TIERS.map((t) => {
                 const owned = (g.hardwareTier || 0) >= t.id;
                 const diffCost = Math.max(0, t.cost - Math.round((hw.cost || 0) * 0.4));
-                return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${owned ? 'background:#ecfdf5;border-color:#10b981;color:#065f46;' : ''}" data-action="upgrade-hw" data-tier="${t.id}" ${owned || g.cash < diffCost ? 'disabled' : ''}>${t.icon} ${esc(t.name)} ${owned ? '✅' : `(-${formatCompactEUR(diffCost)})`}</button>`;
+                return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${owned ? 'background:#e6f0e8;border-color:#3f9a6e;color:#24654a;' : ''}" data-action="upgrade-hw" data-tier="${t.id}" ${owned || g.cash < diffCost ? 'disabled' : ''}>${t.icon} ${esc(t.name)} ${owned ? '✅' : `(-${formatCompactEUR(diffCost)})`}</button>`;
               }).join('')}
             </div>
             <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">Aktuelle Software: <strong>${sw.icon} ${esc(sw.name)}</strong> (${sw.monthlyCost > 0 ? `${formatEUR(sw.monthlyCost)}/M. · ` : ''}${esc(sw.desc)})</div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${SOFTWARE_TIERS.map((t) => {
                 const owned = (g.softwareTier || 0) >= t.id;
-                return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${owned ? 'background:#eef2ff;border-color:#6366f1;color:#312e81;' : ''}" data-action="upgrade-sw" data-tier="${t.id}" ${owned || g.cash < t.setupCost ? 'disabled' : ''}>${t.icon} ${esc(t.name)} ${owned ? '✅' : `(-${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.)`}</button>`;
+                return `<button type="button" class="btn-soft" style="font-size:0.71rem;padding:4px 8px;${owned ? 'background:#f6e1d5;border-color:#b4532f;color:#3a2a21;' : ''}" data-action="upgrade-sw" data-tier="${t.id}" ${owned || g.cash < t.setupCost ? 'disabled' : ''}>${t.icon} ${esc(t.name)} ${owned ? '✅' : `(-${formatCompactEUR(t.setupCost)} + ${t.monthlyCost} €/M.)`}</button>`;
               }).join('')}
             </div>
           </div>`;
@@ -3889,14 +3942,14 @@ function renderGameOverScreen() {
     <main class="wizard-wrap">
       <div class="wizard-card">
         <div style="text-align:center;">
-          <span style="background:#ede9fe;color:var(--brand-indigo);padding:6px 16px;border-radius:999px;font-weight:800;">${dip.emoji} ${isLc ? 'Lebens-Biografie-Urkunde' : 'GründerWerk-Urkunde'} · ${esc(dip.grade)}</span>
+          <span style="background:#f6e1d5;color:var(--brand-indigo);padding:6px 16px;border-radius:999px;font-weight:800;">${dip.emoji} ${isLc ? 'Lebens-Biografie-Urkunde' : 'GründerWerk-Urkunde'} · ${esc(dip.grade)}</span>
           <h1 style="font-size:2.1rem;margin:12px 0 8px;">${esc(dip.rankTitle)}</h1>
           <p style="color:var(--text-body);max-width:680px;margin:0 auto 20px;">${esc(dip.summary)}</p>
         </div>
-        <div style="background:linear-gradient(135deg,#f3f0ff,#ecfdf5);border:2px solid #c4b5fd;border-radius:20px;padding:18px;display:grid;grid-template-columns:1fr auto 1fr auto 1.2fr;align-items:center;text-align:center;gap:10px;margin-bottom:20px;">
+        <div style="background:linear-gradient(135deg,#f8ece3,#e6f0e8);border:2px solid #e8c9b8;border-radius:20px;padding:18px;display:grid;grid-template-columns:1fr auto 1fr auto 1.2fr;align-items:center;text-align:center;gap:10px;margin-bottom:20px;">
           <div><div style="font-size:1.3rem;font-weight:900;">${formatEUR(m.totalFounderWealth)}</div><div style="font-size:0.75rem;color:var(--text-muted);">Gesamtvermögen</div></div>
           <div style="font-size:1.3rem;font-weight:900;">×</div>
-          <div><div style="font-size:1.3rem;font-weight:900;color:#059669;">${m.impactMultiplier.toFixed(2)}x</div><div style="font-size:0.75rem;color:var(--text-muted);">Gemeinwohl</div></div>
+          <div><div style="font-size:1.3rem;font-weight:900;color:#2e7d57;">${m.impactMultiplier.toFixed(2)}x</div><div style="font-size:0.75rem;color:var(--text-muted);">Gemeinwohl</div></div>
           <div style="font-size:1.3rem;font-weight:900;">=</div>
           <div><div style="font-size:1.55rem;font-weight:900;color:var(--brand-indigo);">${formatNumber(m.gruenderWerkIndex)}</div><div style="font-size:0.75rem;color:var(--text-muted);">GründerWerk-Index</div></div>
         </div>
@@ -3910,11 +3963,11 @@ function renderGameOverScreen() {
                      ${g.lifecycle.biographyLog
                        .slice(0, 14)
                        .map(
-                         (ev) => `<div style="padding:7px 10px;border-radius:10px;background:#fff;border-left:3px solid var(--brand-indigo);font-size:0.78rem;"><strong>${ev.emoji} ${esc(ev.age)}: ${esc(ev.title)}</strong><div style="color:var(--text-muted);">${esc(ev.detail)}</div></div>`
+                         (ev) => `<div style="padding:7px 10px;border-radius:10px;background:var(--gw-surface);border-left:3px solid var(--brand-indigo);font-size:0.78rem;"><strong>${ev.emoji} ${esc(ev.age)}: ${esc(ev.title)}</strong><div style="color:var(--text-muted);">${esc(ev.detail)}</div></div>`
                        )
                        .join('')}
                    </div>`
-                : `<h3>📈 Wertentwicklung</h3>${renderHistoryChartSVG(g.history, [{ key: 'valuation', color: '#5546f2' }, { key: 'realEstateEquity', color: '#059669' }])}`
+                : `<h3>📈 Wertentwicklung</h3>${renderHistoryChartSVG(g.history, [{ key: 'valuation', color: '#b4532f' }, { key: 'realEstateEquity', color: '#2e7d57' }])}`
             }
           </div>
         </div>
@@ -3933,10 +3986,10 @@ function renderGameOverScreen() {
           if (!hasChild && !isLc) {
             return `<div style="margin-top:14px;display:flex;justify-content:center;"><button type="button" class="btn-cta" style="max-width:300px;margin:0;" data-action="restart-fresh">🚀 Komplett neues Spiel starten</button></div>`;
           }
-          return `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:#ecfdf5;border:2px solid #10b981;text-align:center;">
-            <div style="font-weight:800;font-size:0.95rem;color:#065f46;margin-bottom:8px;">🌳 Wie möchtest du weitermachen?</div>
+          return `<div style="margin-top:16px;padding:14px 16px;border-radius:16px;background:#e6f0e8;border:2px solid #3f9a6e;text-align:center;">
+            <div style="font-weight:800;font-size:0.95rem;color:#24654a;margin-bottom:8px;">🌳 Wie möchtest du weitermachen?</div>
             <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-              <button type="button" class="btn-cta" style="max-width:340px;margin:0;background:linear-gradient(135deg,#059669,#10b981);" data-action="play-as-child-gameover">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
+              <button type="button" class="btn-cta" style="max-width:340px;margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="play-as-child-gameover">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
               <button type="button" class="btn-cta" style="max-width:280px;margin:0;" data-action="restart-fresh">🆕 Komplett neues Spiel starten</button>
             </div>
           </div>`;
@@ -3959,14 +4012,14 @@ function renderOverlays() {
       <div class="overlay-backdrop" role="dialog" aria-modal="true">
         <div class="modal-box" style="max-width:560px;text-align:center;">
           <div style="font-size:2.4rem;">🏥</div>
-          <h2 style="margin:6px 0 8px;color:#b91c1c;">${esc(ill.title)}</h2>
+          <h2 style="margin:6px 0 8px;color:#8e2d20;">${esc(ill.title)}</h2>
           <p style="font-size:0.9rem;color:var(--text-body);margin-bottom:16px;">
             Dein Gesundheitszustand ist kritisch (<strong>${ill.health}%</strong>). Da du ein Kind (<strong>${esc(childName)}</strong>) hast, kannst du jetzt frei entscheiden:
           </p>
           <div style="display:flex;flex-direction:column;gap:9px;">
             <button type="button" class="btn-primary" data-action="illness-treat">🩺 Intensiv-Therapie &amp; weiterkämpfen (+30 % Gesundheit · -1.200 €)</button>
-            <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#059669,#10b981);" data-action="illness-play-child">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
-            <button type="button" class="btn-soft" style="border-color:#dc2626;color:#b91c1c;" data-action="restart-fresh">🆕 Komplett neues Spiel starten</button>
+            <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="illness-play-child">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
+            <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="restart-fresh">🆕 Komplett neues Spiel starten</button>
           </div>
         </div>
       </div>
@@ -3984,8 +4037,8 @@ function renderOverlays() {
         <div class="modal-box" style="max-width:740px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div style="display:flex;align-items:center;gap:14px;">
-              <div style="width:68px;height:68px;border-radius:18px;overflow:hidden;border:3px solid #c7d2fe;">
-                ${renderCharacterAvatar('nova-ai-chief', '🤖', '#ddd6fe')}
+              <div style="width:68px;height:68px;border-radius:18px;overflow:hidden;border:3px solid #ebcdbd;">
+                ${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}
               </div>
               <div>
                 <span class="rank-badge">Stabschefin &amp; KI-Assistentin · Stufe ${g.assistant.level}/4</span>
@@ -3996,7 +4049,7 @@ function renderOverlays() {
           </div>
 
           <!-- Proaktive Lage-Analyse -->
-          <div style="margin:14px 0;background:#f5f3ff;border:1.5px solid #c4b5fd;border-radius:15px;padding:12px 14px;">
+          <div style="margin:14px 0;background:#f8ece3;border:1.5px solid #e8c9b8;border-radius:15px;padding:12px 14px;">
             <strong style="font-size:0.84rem;color:var(--brand-indigo);display:block;margin-bottom:6px;">🧭 Noras aktuelle Lage-Empfehlungen:</strong>
             ${tips
               .map(
@@ -4093,13 +4146,13 @@ function renderOverlays() {
           <div class="modal-box" style="max-width:780px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
               <div style="display:flex;gap:14px;align-items:center;">
-                <div style="width:72px;height:72px;border-radius:18px;overflow:hidden;border:3px solid #e0e7ff;flex-shrink:0;">
-                  ${renderCharacterAvatar(emp.avatarSeed, roleObj.emoji, '#e0e7ff')}
+                <div style="width:72px;height:72px;border-radius:18px;overflow:hidden;border:3px solid #f3dccf;flex-shrink:0;">
+                  ${renderCharacterAvatar(emp.avatarSeed, roleObj.emoji, '#f3dccf')}
                 </div>
                 <div>
                   <span class="rank-badge">${esc(senObj.title)} · Wirkkraft ${pwr}x</span>
                   <h2 style="margin:3px 0 2px;">${esc(emp.name)}</h2>
-                  <div style="font-size:0.8rem;color:${emp.wishFulfilled ? '#059669' : 'var(--brand-indigo)'};font-weight:700;">
+                  <div style="font-size:0.8rem;color:${emp.wishFulfilled ? '#2e7d57' : 'var(--brand-indigo)'};font-weight:700;">
                     ${emp.wishFulfilled ? '💚 Persönlicher Wunsch erfüllt (+Loyalitäts-Bonus aktiv!)' : `💭 Persönlicher Wunsch: ${esc(emp.wishText || 'Gute Zusammenarbeit')}`}
                   </div>
                 </div>
@@ -4148,7 +4201,7 @@ function renderOverlays() {
                 </div>
               </div>
 
-              <div style="background:#f5f3ff;padding:11px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div style="background:#f8ece3;padding:11px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;">
                 <div>
                   <strong style="font-size:0.84rem;display:block;margin-bottom:5px;">🎖️ Karriereleiter (bis C-Level):</strong>
                   ${
@@ -4171,8 +4224,8 @@ function renderOverlays() {
   if (ui.screen === 'play' && g && !g.legalForm) {
     const mNotar = computeMetrics(g);
     const noraAdvice = getNoraLegalFormAdvice(g, mNotar);
-    const noraBox = `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#eef2ff,#ecfdf5);border:1.5px solid #6366f1;margin:10px 0 12px;text-align:left;">
-      <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #818cf8;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#ddd6fe')}</div>
+    const noraBox = `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;margin:10px 0 12px;text-align:left;">
+      <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #d98e6b;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}</div>
       <div style="font-size:0.78rem;line-height:1.45;">
         <div style="font-weight:800;color:var(--brand-indigo);">🤖 ${esc(noraAdvice.title)}</div>
         <div style="color:var(--text-body);margin-top:2px;">${esc(noraAdvice.reason)}</div>
@@ -4183,13 +4236,13 @@ function renderOverlays() {
       return `
         <div class="overlay-backdrop" role="dialog" aria-modal="true">
           <div class="modal-box" style="max-width:720px;">
-            <span style="font-size:0.8rem;font-weight:800;color:#059669;text-transform:uppercase;">⚖️ Notariat &amp; Handelsregister · Immobilien-Struktur</span>
+            <span style="font-size:0.8rem;font-weight:800;color:#2e7d57;text-transform:uppercase;">⚖️ Notariat &amp; Handelsregister · Immobilien-Struktur</span>
             <h2 style="margin:6px 0 6px;">Gesellschafts- &amp; Steuerstruktur für ${esc(g.companyName)} wählen</h2>
             ${noraBox}
             <div class="method-grid-2">
-              <button type="button" class="mode-choice active-ceo" style="border-color:#059669;background:#f0fdf4;" data-action="incorporate" data-form="vvgmbh" ${g.cash < 13000 ? 'disabled' : ''}>
+              <button type="button" class="mode-choice active-ceo" style="border-color:#2e7d57;background:#e6f0e8;" data-action="incorporate" data-form="vvgmbh" ${g.cash < 13000 ? 'disabled' : ''}>
                 <strong>🏘️ Vermögensverwaltende GmbH (vvGmbH) ${noraAdvice.recommendedId === 'vvgmbh' ? '⭐' : ''}</strong>
-                <div style="color:#059669;font-weight:800;">-1.400 € Notar · 0 % Gewerbesteuer (§ 9 Nr. 1)</div>
+                <div style="color:#2e7d57;font-weight:800;">-1.400 € Notar · 0 % Gewerbesteuer (§ 9 Nr. 1)</div>
                 <span style="font-size:0.76rem;color:var(--text-body);">Mietgewinne nur mit ~15,8 % Körperschaftsteuer versteuern! (Vorsicht ab &gt;3 Objektverkäufen).</span>
               </button>
               <button type="button" class="mode-choice active-ceo" data-action="incorporate" data-form="holding" ${g.cash < 16000 ? 'disabled' : ''}>
@@ -4258,7 +4311,7 @@ function renderOverlays() {
               <div><strong style="font-size:1.2rem;">BETEILIGUNGSVERTRAG (TERM SHEET)</strong><div style="font-size:0.76rem;color:var(--text-muted);">${esc(inv.investorRole)} · ${esc(g.companyName)}</div></div>
               <span class="contract-stamp">ENTWURF</span>
             </div>
-            <div style="padding:11px 13px;border-radius:12px;margin-bottom:12px;background:${isClean ? '#ecfdf5' : '#fffbeb'};border:1.5px solid ${isClean ? '#10b981' : '#f59e0b'};font-size:0.83rem;">
+            <div style="padding:11px 13px;border-radius:12px;margin-bottom:12px;background:${isClean ? '#e6f0e8' : '#fffbeb'};border:1.5px solid ${isClean ? '#3f9a6e' : '#f59e0b'};font-size:0.83rem;">
               <strong>${isClean ? '✅ Gründerfreundlich' : '⚠️ Vorzugsklausel beachten!'}</strong><br/>${esc(deal.note)}
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;font-size:0.85rem;">
@@ -4281,19 +4334,19 @@ function renderOverlays() {
           <span class="rank-badge">${inv.emoji} ${esc(inv.investorRole)} ${inv.inbound ? '· 📬 Jahres-Anfrage (max. 1×/Jahr)' : '· 🔍 Aktive Suche'}</span>
           <h2 style="margin:8px 0 12px;">${esc(inv.investorName)} legt zwei Konditionen vor</h2>
           <div class="mode-duo">
-            <div class="white-panel" style="background:#f0fdf4;border:2px solid #10b981;">
+            <div class="white-panel" style="background:#e6f0e8;border:2px solid #3f9a6e;">
               <strong>🌱 ${esc(inv.cleanDeal.title)}</strong>
-              <div class="stat-line"><span>Investment</span><strong style="color:#059669;">+${formatEUR(inv.cleanDeal.investment)}</strong></div>
+              <div class="stat-line"><span>Investment</span><strong style="color:#2e7d57;">+${formatEUR(inv.cleanDeal.investment)}</strong></div>
               <div class="stat-line"><span>${inv.isSilent ? 'Stimmrechts-/Anteilsabgabe' : 'Anteilsabgabe'}</span><strong>${inv.isSilent ? `0 % (-${formatEUR(inv.cleanDeal.monthlySilentFee)}/M.)` : `${inv.cleanDeal.equityPct} % (0x Vorzug)`}</strong></div>
               <button type="button" class="btn-soft" style="width:100%;margin-top:8px;" data-action="inspect-contract" data-deal="clean">📜 Vertrag (§1–§5) lesen</button>
-              <button type="button" class="btn-cta" style="background:#059669;margin-top:7px;" data-action="pick-investor" data-deal="clean">✅ Annehmen</button>
+              <button type="button" class="btn-cta" style="background:#2e7d57;margin-top:7px;" data-action="pick-investor" data-deal="clean">✅ Annehmen</button>
             </div>
             <div class="white-panel" style="background:#fffbeb;border:2px solid #f59e0b;">
               <strong>🚀 ${esc(inv.turboDeal.title)}</strong>
               <div class="stat-line"><span>Investment</span><strong style="color:#d97706;">+${formatEUR(inv.turboDeal.investment)}</strong></div>
               <div class="stat-line"><span>${inv.isSilent ? 'Stimmrechts-/Anteilsabgabe' : 'Anteilsabgabe'}</span><strong>${inv.isSilent ? `0 % (-${formatEUR(inv.turboDeal.monthlySilentFee)}/M.)` : `${inv.turboDeal.equityPct} % (${inv.turboDeal.liqPrefMultiple}x Vorzug!)`}</strong></div>
               <button type="button" class="btn-soft" style="width:100%;margin-top:8px;" data-action="inspect-contract" data-deal="turbo">📜 Vertrag (§1–§5) lesen</button>
-              <button type="button" class="btn-cta" style="background:#f59e0b;color:#1e1b4b;margin-top:7px;" data-action="pick-investor" data-deal="turbo">🔥 Große Tranche wählen</button>
+              <button type="button" class="btn-cta" style="background:#f59e0b;color:#2b2420;margin-top:7px;" data-action="pick-investor" data-deal="turbo">🔥 Große Tranche wählen</button>
             </div>
           </div>
           <div style="margin-top:10px;text-align:right;"><button type="button" class="btn-soft" data-action="pick-investor" data-deal="decline">🙅 Ablehnen</button></div>
@@ -4322,7 +4375,7 @@ function renderOverlays() {
   // 6) Lexikon / News / Races / Milestones / Leaderboard
   if (ui.modal === 'glossary') {
     const item = GLOSSARY[ui.glossaryKey] || GLOSSARY.startup;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:650px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">📖 GründerWerk-Wissenskompass</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="background:#f3f0ff;border:2px solid var(--brand-indigo);border-radius:16px;padding:15px;margin:14px 0;"><strong style="color:var(--brand-indigo);">💡 ${esc(item.term)}</strong><p style="margin:6px 0 0;">${esc(item.text)}</p></div><div style="display:flex;flex-wrap:wrap;gap:6px;">${Object.entries(GLOSSARY).map(([k, v]) => `<button type="button" class="btn-soft" style="${k === ui.glossaryKey ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="open-lex" data-key="${k}">${esc(v.term.split(' ')[0])}</button>`).join('')}</div></div></div>`;
+    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:650px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">📖 GründerWerk-Wissenskompass</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="background:#f8ece3;border:2px solid var(--brand-indigo);border-radius:16px;padding:15px;margin:14px 0;"><strong style="color:var(--brand-indigo);">💡 ${esc(item.term)}</strong><p style="margin:6px 0 0;">${esc(item.text)}</p></div><div style="display:flex;flex-wrap:wrap;gap:6px;">${Object.entries(GLOSSARY).map(([k, v]) => `<button type="button" class="btn-soft" style="${k === ui.glossaryKey ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="open-lex" data-key="${k}">${esc(v.term.split(' ')[0])}</button>`).join('')}</div></div></div>`;
   }
   if (ui.modal === 'news' && g) {
     g.unreadNews = 0;
@@ -4347,8 +4400,8 @@ function renderOverlays() {
         <button type="button" class="btn-soft" data-action="close-modal">✕</button>
       </div>
 
-      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-radius:14px;background:linear-gradient(135deg,#eef2ff,#ecfdf5);border:1.5px solid #6366f1;margin:12px 0 10px;">
-        <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #818cf8;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#ddd6fe')}</div>
+      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-radius:14px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;margin:12px 0 10px;">
+        <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #d98e6b;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}</div>
         <div style="font-size:0.79rem;line-height:1.45;">
           <div style="font-weight:800;color:var(--brand-indigo);">🤖 ${esc(noraAdvice.title)}</div>
           <div style="color:var(--text-body);margin-top:2px;">${esc(noraAdvice.reason)}</div>
@@ -4356,14 +4409,14 @@ function renderOverlays() {
         </div>
       </div>
 
-      <div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#fffbeb,#eff6ff);border:1.5px solid #f59e0b;color:#0f172a;">
+      <div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#fffbeb,#eef2f7);border:1.5px solid #f59e0b;color:#2b2420;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
           <strong>🧾 Finanzamt &amp; Betriebsprüfungen</strong>
-          <span style="font-size:0.82rem;">Compliance: <strong style="color:${to.compliance >= 75 ? '#047857' : to.compliance >= 50 ? '#b45309' : '#dc2626'};">${to.compliance}%</strong>${shieldLeft > 0 ? ` · 🛡️ Rechtssicherheit: ${shieldLeft} Mon.` : ''}</span>
+          <span style="font-size:0.82rem;">Compliance: <strong style="color:${to.compliance >= 75 ? '#24654a' : to.compliance >= 50 ? '#b45309' : '#b23a2a'};">${to.compliance}%</strong>${shieldLeft > 0 ? ` · 🛡️ Rechtssicherheit: ${shieldLeft} Mon.` : ''}</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn-soft" data-action="tax-office-act" data-op="self-audit">📋 Beleg- &amp; Vorab-Steuercheck (-600 € · +18 % Compliance)</button>
-          <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="tax-office-act" data-op="binding-ruling">⚖️ Verbindliche Auskunft (-1.500 € · 12 M. Schutz)</button>
+          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="tax-office-act" data-op="binding-ruling">⚖️ Verbindliche Auskunft (-1.500 € · 12 M. Schutz)</button>
           <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="tax-office-act" data-op="trigger-voluntary-audit">🧾 Finanzamt-Prüfung jetzt anstoßen</button>
           <button type="button" class="btn-soft" data-action="quick-bank-tab" data-tab="taxes">📊 Steuer-Cockpit (AfA/IAB)</button>
         </div>
@@ -4374,20 +4427,20 @@ function renderOverlays() {
         ${LEGAL_FORMS_CATALOG.map((lf) => {
           const isCur = g.legalForm === lf.id;
           const isRec = noraAdvice.recommendedId === lf.id;
-          return `<div class="legal-card ${isCur ? 'current' : ''}" style="${isRec && !isCur ? 'border:2px solid #6366f1;background:#f5f3ff;' : ''}">
+          return `<div class="legal-card ${isCur ? 'current' : ''}" style="${isRec && !isCur ? 'border:2px solid #b4532f;background:#f8ece3;' : ''}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-              <strong>${lf.emoji} ${esc(lf.name)} ${isRec ? '<span class="rank-badge" style="background:#4f46e5;color:#fff;">⭐ NORAS TIPP</span>' : ''}</strong>
-              ${isCur ? '<span class="focus-badge" style="background:#d1fae5;color:#065f46;">AKTIV</span>' : `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.74rem;" data-action="switch-legal-form" data-form="${lf.id}">Wechseln (-${formatCompactEUR(lf.setupFee)})</button>`}
+              <strong>${lf.emoji} ${esc(lf.name)} ${isRec ? '<span class="rank-badge" style="background:#b4532f;color:#fff;">⭐ NORAS TIPP</span>' : ''}</strong>
+              ${isCur ? '<span class="focus-badge" style="background:#d6e9dc;color:#24654a;">AKTIV</span>' : `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.74rem;" data-action="switch-legal-form" data-form="${lf.id}">Wechseln (-${formatCompactEUR(lf.setupFee)})</button>`}
             </div>
             <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px;">
               Mindestkapital: <strong>${formatCompactEUR(lf.minCash)}</strong> · Gebühren: <strong>${formatCompactEUR(lf.setupFee)}</strong> · Haftung: <strong>${esc(lf.liability)}</strong>
             </div>
             <div style="font-size:0.74rem;margin-bottom:4px;">
-              <strong style="color:#047857;">✅ Vorteile:</strong>
+              <strong style="color:#24654a;">✅ Vorteile:</strong>
               <ul style="margin:2px 0 4px;padding-left:16px;">${lf.pros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
             </div>
             <div style="font-size:0.74rem;">
-              <strong style="color:#b91c1c;">⚠️ Nachteile:</strong>
+              <strong style="color:#8e2d20;">⚠️ Nachteile:</strong>
               <ul style="margin:2px 0 0;padding-left:16px;">${lf.cons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
             </div>
           </div>`;
@@ -4424,7 +4477,7 @@ function renderOverlays() {
         </div>
 
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 6px;">
-          ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.76rem;${c.id === selCountry.id ? 'background:#4f46e5;color:#fff;border-color:#4f46e5;' : ''}" data-action="world-region" data-region="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
+          ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.76rem;${c.id === selCountry.id ? 'background:#b4532f;color:#fff;border-color:#b4532f;' : ''}" data-action="world-region" data-region="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
         </div>
 
         <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);margin-bottom:10px;">
@@ -4435,7 +4488,7 @@ function renderOverlays() {
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-            ${selCountry.cities.map((ct) => `<button type="button" class="btn-soft" style="padding:5px 11px;font-size:0.8rem;${ct.id === selCity.id ? 'background:#059669;color:#fff;border-color:#059669;' : ''}" data-action="world-city" data-city="${ct.id}">📍 ${esc(ct.name)}</button>`).join('')}
+            ${selCountry.cities.map((ct) => `<button type="button" class="btn-soft" style="padding:5px 11px;font-size:0.8rem;${ct.id === selCity.id ? 'background:#2e7d57;color:#fff;border-color:#2e7d57;' : ''}" data-action="world-city" data-city="${ct.id}">📍 ${esc(ct.name)}</button>`).join('')}
           </div>
           <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;">
             <strong>📍 ${esc(selCity.name)}:</strong> ${esc(selCity.hint)} · Preis-Niveau <strong>${selCity.priceMult}x</strong> · Miet-Niveau <strong>${selCity.rentMult}x</strong>
@@ -4446,20 +4499,20 @@ function renderOverlays() {
               const pr = Math.round(t.basePrice * selCity.priceMult);
               const rt = Math.round(t.baseRent * selCity.rentMult);
               const yieldPct = pr > 0 && rt > 0 ? ((rt * 12 / pr) * 100).toFixed(1) : '0.0';
-              const statusColor = t.initialStatus === 'rented' ? '#047857' : t.initialStatus === 'vacant' ? '#b45309' : '#0369a1';
-              const statusBg = t.initialStatus === 'rented' ? '#ecfdf5' : t.initialStatus === 'vacant' ? '#fffbeb' : '#eff6ff';
+              const statusColor = t.initialStatus === 'rented' ? '#24654a' : t.initialStatus === 'vacant' ? '#b45309' : '#0369a1';
+              const statusBg = t.initialStatus === 'rented' ? '#e6f0e8' : t.initialStatus === 'vacant' ? '#fffbeb' : '#eef2f7';
               return `<div class="world-prop-card">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                   <strong>${t.emoji} ${esc(t.name)}</strong>
-                  <strong style="color:#4f46e5;">${formatCompactEUR(pr)}</strong>
+                  <strong style="color:#b4532f;">${formatCompactEUR(pr)}</strong>
                 </div>
                 <div style="margin:5px 0;padding:3px 8px;border-radius:8px;font-size:0.72rem;font-weight:700;background:${statusBg};color:${statusColor};">${esc(t.statusLabel)}</div>
                 <div style="font-size:0.75rem;margin-bottom:4px;">
                   ${rt > 0 ? `💶 Miete: <strong>+${formatCompactEUR(rt)}/M.</strong> · 📊 Rendite: <strong>${yieldPct} % p.a.</strong>` : '🏗️ Nach Neubau: bis +15 % höhere Miete als Bestand!'}
                 </div>
-                <div style="font-size:0.72rem;color:#475569;margin-bottom:6px;"><strong>Mehrwert:</strong> ${esc(t.benefit)}</div>
+                <div style="font-size:0.72rem;color:#5c4f46;margin-bottom:6px;"><strong>Mehrwert:</strong> ${esc(t.benefit)}</div>
                 <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px;">
-                  ${(t.options || []).map((opt) => `<span style="font-size:0.67rem;padding:2px 6px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">${esc(opt)}</span>`).join('')}
+                  ${(t.options || []).map((opt) => `<span style="font-size:0.67rem;padding:2px 6px;border-radius:999px;background:#efe6d6;color:#4a3f37;border:1px solid #d9cbb5;">${esc(opt)}</span>`).join('')}
                 </div>
                 <div style="display:flex;gap:5px;margin-top:auto;">
                   <button type="button" class="btn-soft" style="flex:1;padding:5px 6px;font-size:0.74rem;" data-action="world-buy" data-region="${selCountry.id}" data-city="${selCity.id}" data-type="${t.id}" data-owner="company">🏢 Firma kaufen</button>
@@ -4475,7 +4528,7 @@ function renderOverlays() {
           ? `<p style="font-size:0.82rem;color:var(--text-muted);">Wähle oben ein Land und eine Stadt, um dein erstes Grundstück oder Gebäude zu kaufen!</p>`
           : `<div style="display:flex;flex-direction:column;gap:8px;">${ge.worldProps.map((p) => `<div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                <strong>${p.regionEmoji} ${p.emoji} ${esc(p.name)} <span class="focus-badge">${p.owner === 'private' ? '🏡 Privat' : '🏢 Firma'}</span> <span class="focus-badge" style="background:${p.typeId === 'plot' ? '#eff6ff' : p.rented ? '#ecfdf5' : '#fffbeb'};color:${p.typeId === 'plot' ? '#0369a1' : p.rented ? '#047857' : '#b45309'};">${p.typeId === 'plot' ? '🌿 Unbebaut' : p.rented ? '🔑 Vermietet' : '🚪 Leerstand'}</span> ${p.renovated ? '<span class="focus-badge">A+</span>' : ''}</strong>
+                <strong>${p.regionEmoji} ${p.emoji} ${esc(p.name)} <span class="focus-badge">${p.owner === 'private' ? '🏡 Privat' : '🏢 Firma'}</span> <span class="focus-badge" style="background:${p.typeId === 'plot' ? '#eef2f7' : p.rented ? '#e6f0e8' : '#fffbeb'};color:${p.typeId === 'plot' ? '#0369a1' : p.rented ? '#24654a' : '#b45309'};">${p.typeId === 'plot' ? '🌿 Unbebaut' : p.rented ? '🔑 Vermietet' : '🚪 Leerstand'}</span> ${p.renovated ? '<span class="focus-badge">A+</span>' : ''}</strong>
                 <span style="font-size:0.8rem;">Wert: <strong>${formatCompactEUR(p.value)}</strong> · Miete: <strong>${p.rented ? `+${formatCompactEUR(p.monthlyRent)}/M.` : '0 €/M.'}</strong></span>
               </div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -4485,9 +4538,9 @@ function renderOverlays() {
                      <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="datacenter">⚡ Neubau Rechenzentrum</button>`
                   : `<button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="toggle-rent">${p.rented ? '🚪 Leerstand setzen' : '🔑 Jetzt vermieten'}</button>
                      <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="renovate" ${p.renovated ? 'disabled' : ''}>🔧 Sanieren</button>
-                     <button type="button" class="btn-soft" style="border-color:#dc2626;color:#b91c1c;" data-action="world-manage" data-uid="${p.uid}" data-op="demolish">💥 Abreißen</button>`}
+                     <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="world-manage" data-uid="${p.uid}" data-op="demolish">💥 Abreißen</button>`}
                 <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="transfer">${p.owner === 'private' ? '🏢 In Firma übertragen' : '🏡 Ins Private übertragen'}</button>
-                <button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="world-manage" data-uid="${p.uid}" data-op="sell">💶 Verkaufen (${formatCompactEUR(Math.round(p.value * 0.96))})</button>
+                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="world-manage" data-uid="${p.uid}" data-op="sell">💶 Verkaufen (${formatCompactEUR(Math.round(p.value * 0.96))})</button>
               </div>
             </div>`).join('')}</div>`}
       ` : wTab === 'ma' ? `
@@ -4495,7 +4548,7 @@ function renderOverlays() {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${TARGET_COMPANIES.map((tc) => {
             const rec = ge.investments[tc.id] || { stakePct: 0, merged: false };
-            return `<div style="padding:11px 13px;border-radius:12px;background:${rec.merged ? '#ecfdf5' : 'var(--surface-soft)'};border:1.5px solid ${rec.merged ? '#10b981' : 'var(--border-light)'};">
+            return `<div style="padding:11px 13px;border-radius:12px;background:${rec.merged ? '#e6f0e8' : 'var(--surface-soft)'};border:1.5px solid ${rec.merged ? '#3f9a6e' : 'var(--border-light)'};">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
                 <strong>${tc.emoji} ${esc(tc.name)} <span style="font-size:0.75rem;color:var(--text-muted);">(${esc(tc.sector)})</span></strong>
                 <span style="font-size:0.8rem;">Wert: <strong>${formatCompactEUR(tc.baseVal)}</strong> · Gewinn: <strong>+${formatCompactEUR(tc.baseProfit)}/M.</strong> · Dein Anteil: <strong>${rec.stakePct}%</strong></span>
@@ -4505,7 +4558,7 @@ function renderOverlays() {
                   ? '<span class="perk-owned-badge">⚡ Erfolgreich mit deinem Konzern fusioniert (+0,45x Multiplikator)</span>'
                   : `${rec.stakePct < 100 ? `<button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="10">📈 +10 % (${formatCompactEUR(Math.round(tc.baseVal * 0.1))})</button>
                      <button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="25">📈 +25 % (${formatCompactEUR(Math.round(tc.baseVal * 0.25))})</button>
-                     <button type="button" class="btn-soft" style="border-color:#4f46e5;color:#3730a3;" data-action="ma-invest" data-id="${tc.id}" data-pct="100">🏛️ Komplett aufkaufen (${formatCompactEUR(Math.round(tc.baseVal * ((100 - rec.stakePct) / 100)))})</button>` : `<button type="button" class="btn-primary" data-action="ma-merge" data-id="${tc.id}">⚡ Jetzt mit Konzern fusionieren (+0,45x Multiplikator!)</button>`}`}
+                     <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="ma-invest" data-id="${tc.id}" data-pct="100">🏛️ Komplett aufkaufen (${formatCompactEUR(Math.round(tc.baseVal * ((100 - rec.stakePct) / 100)))})</button>` : `<button type="button" class="btn-primary" data-action="ma-merge" data-id="${tc.id}">⚡ Jetzt mit Konzern fusionieren (+0,45x Multiplikator!)</button>`}`}
               </div>
             </div>`;
           }).join('')}
@@ -4515,11 +4568,11 @@ function renderOverlays() {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${MEGA_PROJECTS.map((mp) => {
             const done = ge.megaProjects.includes(mp.id);
-            return `<div style="padding:11px 13px;border-radius:12px;background:${done ? '#ecfdf5' : 'var(--surface-soft)'};border:1.5px solid ${done ? '#10b981' : '#a5b4fc'};display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            return `<div style="padding:11px 13px;border-radius:12px;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};border:1.5px solid ${done ? '#3f9a6e' : '#e7a384'};display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <div>
                 <strong>${mp.emoji} ${esc(mp.name)}</strong>
                 <div style="font-size:0.78rem;color:var(--text-muted);">${esc(mp.desc)}</div>
-                <div style="font-size:0.78rem;margin-top:3px;">Ertrag: <strong style="color:#059669;">+${formatCompactEUR(mp.monthlyIncome)}/M.</strong> · Multiplikator: <strong>+${mp.multAdd}x</strong></div>
+                <div style="font-size:0.78rem;margin-top:3px;">Ertrag: <strong style="color:#2e7d57;">+${formatCompactEUR(mp.monthlyIncome)}/M.</strong> · Multiplikator: <strong>+${mp.multAdd}x</strong></div>
               </div>
               ${done ? '<span class="perk-owned-badge">✅ Aktiv im Betrieb</span>' : `<button type="button" class="btn-primary" data-action="mega-fund" data-id="${mp.id}">🚀 Bauen (${formatCompactEUR(mp.cost)})</button>`}
             </div>`;
@@ -4535,9 +4588,9 @@ function renderOverlays() {
         <button type="button" class="btn-soft" data-action="close-modal">✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
-        ${RELEASE_NOTES.map((rn, idx) => `<div style="padding:12px 14px;border-radius:14px;background:${idx === 0 ? 'linear-gradient(135deg,#eef2ff,#ecfdf5)' : 'var(--surface-soft)'};border:1.5px solid ${idx === 0 ? '#6366f1' : 'var(--border-light)'};">
+        ${RELEASE_NOTES.map((rn, idx) => `<div style="padding:12px 14px;border-radius:14px;background:${idx === 0 ? 'linear-gradient(135deg,#f6e1d5,#e6f0e8)' : 'var(--surface-soft)'};border:1.5px solid ${idx === 0 ? '#b4532f' : 'var(--border-light)'};">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:0.95rem;color:#312e81;">v${esc(rn.version)} — ${esc(rn.title)}</strong>
+            <strong style="font-size:0.95rem;color:#3a2a21;">v${esc(rn.version)} — ${esc(rn.title)}</strong>
             ${idx === 0 ? '<span class="focus-badge">AKTUELL</span>' : ''}
           </div>
           <ul style="margin:0;padding-left:18px;font-size:0.84rem;display:flex;flex-direction:column;gap:4px;">
@@ -4565,10 +4618,10 @@ function renderOverlays() {
         </div>
         <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 10px;">Mit einem Nutzerkonto kannst du gemeinsame Koop-Unternehmen gründen, im GründerPhone chatten und deinen Namen in der Bestenliste sichern.</p>
         <div style="display:flex;gap:6px;margin-bottom:12px;">
-          <button type="button" class="btn-soft" style="${!isReg ? 'background:#4f46e5;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="login">🔑 Einloggen</button>
-          <button type="button" class="btn-soft" style="${isReg ? 'background:#4f46e5;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="register">✨ Neu registrieren</button>
+          <button type="button" class="btn-soft" style="${!isReg ? 'background:#b4532f;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="login">🔑 Einloggen</button>
+          <button type="button" class="btn-soft" style="${isReg ? 'background:#b4532f;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="register">✨ Neu registrieren</button>
         </div>
-        ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:0.82rem;margin-bottom:10px;">⚠️ ${esc(mp.error)}</div>` : ''}
+        ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#f7e3de;color:#8e2d20;font-size:0.82rem;margin-bottom:10px;">⚠️ ${esc(mp.error)}</div>` : ''}
         <div style="display:flex;flex-direction:column;gap:8px;">
           <input id="mp-auth-user" class="clean-input" placeholder="Benutzername (mind. 3 Zeichen)" maxlength="22" />
           <input id="mp-auth-pw" class="clean-input" type="password" placeholder="Passwort (mind. 4 Zeichen)" maxlength="40" />
@@ -4586,7 +4639,7 @@ function renderOverlays() {
           <button type="button" class="btn-soft" data-action="close-modal">✕</button>
         </div>
       </div>
-      ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#fef2f2;color:#b91c1c;font-size:0.82rem;margin-top:8px;">⚠️ ${esc(mp.error)}</div>` : ''}
+      ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#f7e3de;color:#8e2d20;font-size:0.82rem;margin-top:8px;">⚠️ ${esc(mp.error)}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px;">
         <div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border-light);">
           <strong style="display:block;margin-bottom:6px;">🤝 Gemeinsames Unternehmen gründen</strong>
@@ -4600,14 +4653,14 @@ function renderOverlays() {
           <strong style="display:block;margin-bottom:6px;">🔑 Bestehender Firma beitreten</strong>
           <p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 8px;">Gib den Beitritts-Code deiner Mitgründer ein (z. B. COOP-4821):</p>
           <input id="mp-coop-code" class="clean-input" placeholder="COOP-1234" maxlength="16" style="margin-bottom:8px;text-transform:uppercase;" />
-          <button type="button" class="btn-soft" style="width:100%;border-color:#4f46e5;color:#3730a3;" data-action="mp-join-coop">🤝 Als Co-Founder beitreten</button>
+          <button type="button" class="btn-soft" style="width:100%;border-color:#b4532f;color:#9c4626;" data-action="mp-join-coop">🤝 Als Co-Founder beitreten</button>
         </div>
       </div>
 
       <h3 style="margin:14px 0 6px;font-size:0.95rem;">🏢 Deine gemeinsamen Unternehmen (${mp.coops.length})</h3>
       ${mp.coops.length === 0
         ? `<p style="font-size:0.83rem;color:var(--text-muted);">Noch keine Koop-Firma — gründe oben eine oder tritt per Code bei!</p>`
-        : `<div style="display:flex;flex-direction:column;gap:10px;">${mp.coops.map((c) => `<div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1.5px solid #a5b4fc;">
+        : `<div style="display:flex;flex-direction:column;gap:10px;">${mp.coops.map((c) => `<div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1.5px solid #e7a384;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
               <strong>🏢 ${esc(c.name)} <span class="focus-badge">CODE: ${esc(c.joinCode)}</span></strong>
               <span style="font-size:0.82rem;font-weight:700;">💶 Kasse ${formatEUR(c.cash)} · 📈 Wert ${formatEUR(c.valuation)} · 🤝 ${c.customers} Kunden</span>
@@ -4617,7 +4670,7 @@ function renderOverlays() {
               <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="deposit">💶 +5.000 € einzahlen</button>
               <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="campaign">📣 Koop-Kampagne (-8k €)</button>
               <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="upgrade">🚀 Ausbau Stufe ${c.level + 1} (-15k €)</button>
-              <button type="button" class="btn-soft" style="border-color:#4f46e5;color:#3730a3;" data-action="mp-open-coop-chat" data-coop="${c.id}">💬 Firmen-Chat im Handy</button>
+              <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="mp-open-coop-chat" data-coop="${c.id}">💬 Firmen-Chat im Handy</button>
             </div>
             <div style="font-size:0.74rem;color:var(--text-muted);">${(c.log || []).slice(0, 3).map((l) => `<div>• ${esc(l.text)}</div>`).join('')}</div>
           </div>`).join('')}</div>`}
@@ -4722,9 +4775,9 @@ function renderOverlays() {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <button type="button" class="btn-soft" data-action="mp45-act" data-act="weekly">🏅 Wochen-Mission (${mp45.weeklyTier}/3)</button>
             <button type="button" class="btn-soft" data-action="mp45-act" data-act="risk-deal" ${mp45.riskDealMonth === g.month ? 'disabled' : ''}>🎲 Monats-Risiko-Deal</button>
-            <button type="button" class="btn-soft" style="${mp45.insurance ? 'border-color:#059669;color:#047857;' : ''}" data-action="mp45-act" data-act="insurance">🛡️ Schutzbrief ${mp45.insurance ? '(Aktiv)' : '(-450 €/M.)'}</button>
+            <button type="button" class="btn-soft" style="${mp45.insurance ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="mp45-act" data-act="insurance">🛡️ Schutzbrief ${mp45.insurance ? '(Aktiv)' : '(-450 €/M.)'}</button>
             <button type="button" class="btn-soft" data-action="mp45-act" data-act="esop" ${mp45.esopActive ? 'disabled' : ''}>🤝 ${mp45.esopActive ? 'ESOP aktiv ✅' : 'Mitarbeiter-ESOP'}</button>
-            <button type="button" class="btn-soft" style="${mp45.autopilot ? 'border-color:#4f46e5;color:#3730a3;' : ''}" data-action="mp45-act" data-act="autopilot">🤖 Auto-Pilot ${mp45.autopilot ? '(An)' : '(Aus)'}</button>
+            <button type="button" class="btn-soft" style="${mp45.autopilot ? 'border-color:#b4532f;color:#9c4626;' : ''}" data-action="mp45-act" data-act="autopilot">🤖 Auto-Pilot ${mp45.autopilot ? '(An)' : '(Aus)'}</button>
             ${g.rival?.active ? `<button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="mp45-act" data-act="takeover">🏛️ M&amp;A: ${esc(g.rival.name)} übernehmen</button>` : ''}
             <button type="button" class="btn-soft" data-action="copy-seed">🎲 Seed kopieren</button>
           </div>
@@ -4765,7 +4818,7 @@ function renderOverlays() {
     </div></div>`;
   }
   if (ui.modal === 'milestones' && g) {
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:640px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🎯 Deine Aufbau-Etappen</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">${MILESTONES.map((ms) => { const done = g.completedMilestones.includes(ms.id); return `<div style="padding:9px 13px;border-radius:12px;background:${done ? '#ecfdf5' : 'var(--surface-soft)'};"><strong>${done ? '✅' : '🎯'} ${esc(ms.title)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">Prämie: ${esc(ms.rewardText)}</div></div>`; }).join('')}</div></div></div>`;
+    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:640px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🎯 Deine Aufbau-Etappen</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">${MILESTONES.map((ms) => { const done = g.completedMilestones.includes(ms.id); return `<div style="padding:9px 13px;border-radius:12px;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};"><strong>${done ? '✅' : '🎯'} ${esc(ms.title)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">Prämie: ${esc(ms.rewardText)}</div></div>`; }).join('')}</div></div></div>`;
   }
   if (ui.modal === 'tutorial' && g) {
     const v22 = ensureV22State(g);
@@ -4783,7 +4836,7 @@ function renderOverlays() {
         <p style="font-size:0.94rem;line-height:1.55;color:var(--text-body);margin:0;">${esc(step.text)}</p>
       </div>
       <div style="display:flex;gap:5px;justify-content:center;margin:12px 0 16px;">
-        ${TUTORIAL_STEPS.map((_, idx) => `<span style="width:28px;height:6px;border-radius:99px;background:${idx <= stepIdx ? '#4f46e5' : 'var(--border-light)'};"></span>`).join('')}
+        ${TUTORIAL_STEPS.map((_, idx) => `<span style="width:28px;height:6px;border-radius:99px;background:${idx <= stepIdx ? '#b4532f' : 'var(--border-light)'};"></span>`).join('')}
       </div>
       <div style="display:flex;justify-content:space-between;gap:8px;">
         <button type="button" class="btn-soft" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>← Zurück</button>
@@ -4827,7 +4880,7 @@ function renderOverlays() {
       <h3 style="margin:6px 0 8px;font-size:0.9rem;">📚 12 Begriffe in einem Satz erklärt</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px;">
         ${FINANCE_GLOSSARY.map((item) => `<div style="padding:9px 11px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-size:0.82rem;font-weight:800;">${esc(item.term)} <span style="color:#4f46e5;">= ${esc(item.plain)}</span></div>
+          <div style="font-size:0.82rem;font-weight:800;">${esc(item.term)} <span style="color:#b4532f;">= ${esc(item.plain)}</span></div>
           <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;line-height:1.4;">${esc(item.desc)}</div>
         </div>`).join('')}
       </div>
@@ -4885,10 +4938,10 @@ function renderOverlays() {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px;">
         ${GUILD_CATALOG.map((guild) => {
           const isMine = v22.guild.id === guild.id;
-          return `<div style="padding:10px;border-radius:12px;background:${isMine ? 'linear-gradient(135deg,#eef2ff,#ecfdf5)' : 'var(--surface-soft)'};border:1.5px solid ${isMine ? '#4f46e5' : 'var(--border-light)'};">
+          return `<div style="padding:10px;border-radius:12px;background:${isMine ? 'linear-gradient(135deg,#f6e1d5,#e6f0e8)' : 'var(--surface-soft)'};border:1.5px solid ${isMine ? '#b4532f' : 'var(--border-light)'};">
             <div style="font-weight:800;font-size:0.84rem;">${guild.icon} ${esc(guild.name)} ${isMine ? `· Lv.${gb.level}` : ''}</div>
             <div style="font-size:0.73rem;color:var(--text-muted);margin:2px 0 5px;">${esc(guild.tagline)}</div>
-            <div style="font-size:0.74rem;font-weight:700;color:#4338ca;margin-bottom:8px;">${esc(guild.perkLabel)}</div>
+            <div style="font-size:0.74rem;font-weight:700;color:#9c4626;margin-bottom:8px;">${esc(guild.perkLabel)}</div>
             ${isMine
               ? `<button type="button" class="btn-primary" style="width:100%;font-size:0.75rem;padding:5px 8px;background:#16a34a;" data-action="guild-contribute">🏗️ Gilden-Projekt fördern (${guildCost.toLocaleString('de-DE')} € · XP ${v22.guild.xp || 0}/${(v22.guild.level || 1) * 100})</button>`
               : `<button type="button" class="btn-soft" style="width:100%;font-size:0.75rem;" data-action="guild-join" data-guild="${guild.id}">Beitreten (kostenlos)</button>`}
@@ -4916,13 +4969,13 @@ function renderOverlays() {
         </div>
         <button type="button" class="btn-soft" data-action="close-modal">✕</button>
       </div>
-      <div style="margin:10px 0 12px;padding:10px 13px;border-radius:12px;background:linear-gradient(135deg,#eef2ff,#ecfdf5);border:1.5px solid #818cf8;font-size:0.82rem;color:var(--text-body);">
+      <div style="margin:10px 0 12px;padding:10px 13px;border-radius:12px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #d98e6b;font-size:0.82rem;color:var(--text-body);">
         🚀 <strong>Deine Ideen bauen GründerWerk weiter!</strong> Welche neue Branche, Spielmechanik, Erweiterung oder Verbesserung wünschst du dir als Nächstes? Wir freuen uns über jede Anregung und jeden Erweiterungs-Vorschlag!
       </div>
 
       <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">1. Worum geht es?</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-        ${FEEDBACK_CATEGORIES.map((c) => `<button type="button" class="btn-soft" style="font-size:0.76rem;${draft.category === c.id ? 'background:#4f46e5;color:#fff;border-color:#4f46e5;' : ''}" data-action="fb-cat" data-cat="${c.id}" title="${esc(c.hint)}">${c.icon} ${esc(c.label)}</button>`).join('')}
+        ${FEEDBACK_CATEGORIES.map((c) => `<button type="button" class="btn-soft" style="font-size:0.76rem;${draft.category === c.id ? 'background:#b4532f;color:#fff;border-color:#b4532f;' : ''}" data-action="fb-cat" data-cat="${c.id}" title="${esc(c.hint)}">${c.icon} ${esc(c.label)}</button>`).join('')}
       </div>
 
       <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">2. Wie gefällt dir GründerWerk aktuell?</div>
@@ -4963,25 +5016,25 @@ function renderOverlays() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <h2 style="margin:0;">🏆 Globale Bestenliste (Alle Spieler)</h2>
         <div style="display:flex;gap:6px;">
-          ${g ? `<button type="button" class="btn-soft" style="border-color:#059669;color:#047857;" data-action="submit-live-score">📤 Stand speichern</button>` : ''}
+          ${g ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="submit-live-score">📤 Stand speichern</button>` : ''}
           <button type="button" class="btn-soft" data-action="close-modal">✕</button>
         </div>
       </div>
-      ${liveLb.myEntry ? `<div style="margin:10px 0;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#eef2ff,#ecfdf5);border:1.5px solid #6366f1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      ${liveLb.myEntry ? `<div style="margin:10px 0;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div><strong>📍 Dein aktueller Platz: #${liveLb.myRank} von ${liveLb.totalPlayers}</strong> · Spieler: <strong>${esc(liveLb.myEntry.username)}</strong></div>
         <div style="font-weight:800;color:var(--brand-indigo);">${formatNumber(liveLb.myEntry.finalScore)} Pkt. (${formatCompactEUR(liveLb.myEntry.founderWealth)})</div>
       </div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;">
-        <button type="button" class="btn-soft" style="${ui.lbFilter === 'global' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="lb-filter" data-filter="global">🌍 Global (${liveLb.totalPlayers})</button>
-        <button type="button" class="btn-soft" style="${ui.lbFilter === 'weekly' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="lb-filter" data-filter="weekly">📅 Woche (${esc(wcCode)})</button>
-        ${myGroup ? `<button type="button" class="btn-soft" style="${ui.lbFilter === 'group' ? 'background:#4f46e5;color:#fff;' : ''}" data-action="lb-filter" data-filter="group">👥 Gruppe (${esc(myGroup)})</button>` : ''}
+        <button type="button" class="btn-soft" style="${ui.lbFilter === 'global' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="global">🌍 Global (${liveLb.totalPlayers})</button>
+        <button type="button" class="btn-soft" style="${ui.lbFilter === 'weekly' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="weekly">📅 Woche (${esc(wcCode)})</button>
+        ${myGroup ? `<button type="button" class="btn-soft" style="${ui.lbFilter === 'group' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="group">👥 Gruppe (${esc(myGroup)})</button>` : ''}
       </div>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:7px;">
         ${liveLb.entries.slice(0, 30).map((e, idx) => {
           const isMe = Boolean(e.isCurrentPlayer);
           const league = e.league || getPrestigeLeague(e.finalScore).label;
-          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:${isMe ? '#eef2ff' : 'var(--surface-soft)'};border:${isMe ? '2px solid #6366f1' : '1px solid transparent'};border-radius:12px;">
-            <div><strong>#${idx + 1} ${esc(e.username || e.founderName)}</strong> ${isMe ? '<span class="rank-badge" style="background:#4f46e5;color:#fff;">👤 DU</span>' : ''} <span style="font-size:0.78rem;color:var(--text-muted);">· ${esc(e.companyName)} (${esc(league)})</span></div>
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:${isMe ? '#f6e1d5' : 'var(--surface-soft)'};border:${isMe ? '2px solid #b4532f' : '1px solid transparent'};border-radius:12px;">
+            <div><strong>#${idx + 1} ${esc(e.username || e.founderName)}</strong> ${isMe ? '<span class="rank-badge" style="background:#b4532f;color:#fff;">👤 DU</span>' : ''} <span style="font-size:0.78rem;color:var(--text-muted);">· ${esc(e.companyName)} (${esc(league)})</span></div>
             <div style="text-align:right;"><strong style="color:var(--brand-indigo);">${formatNumber(e.finalScore)} Pkt.</strong><div style="font-size:0.72rem;color:var(--text-muted);">${formatCompactEUR(e.founderWealth || 0)}</div></div>
           </div>`;
         }).join('')}
@@ -5013,13 +5066,13 @@ function renderOverlays() {
           <div style="margin-top:14px;padding:13px 15px;border-radius:15px;background:var(--surface-soft);border:1.5px solid var(--border-light);">
             <div class="stat-line"><span>Installationsart</span><strong>${esc(modeLabel)}</strong></div>
             <div class="stat-line"><span>Installierte Version</span><strong>v${esc(u.currentVersion)}${u.localSha ? ` (${esc(u.localSha)})` : ''}</strong></div>
-            <div class="stat-line"><span>Neueste Version auf GitHub</span><strong style="color:${u.updateAvailable ? '#059669' : 'var(--brand-indigo)'};">v${esc(u.latestVersion)}${u.latestSha ? ` (${esc(u.latestSha)})` : ''}</strong></div>
+            <div class="stat-line"><span>Neueste Version auf GitHub</span><strong style="color:${u.updateAvailable ? '#2e7d57' : 'var(--brand-indigo)'};">v${esc(u.latestVersion)}${u.latestSha ? ` (${esc(u.latestSha)})` : ''}</strong></div>
             ${u.latestCommitMsg ? `<div style="font-size:0.77rem;color:var(--text-muted);margin-top:6px;">📝 Letzte Änderung: <strong>${esc(u.latestCommitMsg)}</strong></div>` : ''}
           </div>
 
           ${
             u.statusMessage
-              ? `<div style="margin-top:12px;padding:10px 13px;border-radius:13px;background:${u.updateAvailable ? '#ecfdf5' : '#f5f3ff'};border:1.5px solid ${u.updateAvailable ? '#10b981' : '#c4b5fd'};font-size:0.83rem;font-weight:700;color:#1e293b;">
+              ? `<div style="margin-top:12px;padding:10px 13px;border-radius:13px;background:${u.updateAvailable ? '#e6f0e8' : '#f8ece3'};border:1.5px solid ${u.updateAvailable ? '#3f9a6e' : '#e8c9b8'};font-size:0.83rem;font-weight:700;color:#3a302a;">
                   ${esc(u.statusMessage)}
                 </div>`
               : ''
@@ -5029,7 +5082,7 @@ function renderOverlays() {
             <button type="button" class="btn-soft" data-action="check-update" ${u.checking || u.applying ? 'disabled' : ''}>
               ${u.checking ? '⏳ Prüfe...' : '🔍 Jetzt nach Updates suchen'}
             </button>
-            <button type="button" class="btn-cta" style="margin:0;width:auto;padding:10px 18px;background:linear-gradient(135deg,#059669,#10b981);" data-action="apply-update" ${u.applying ? 'disabled' : ''}>
+            <button type="button" class="btn-cta" style="margin:0;width:auto;padding:10px 18px;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="apply-update" ${u.applying ? 'disabled' : ''}>
               ${u.applying ? '⏳ Installiere Update...' : u.serverSupported ? '⬆️ Update jetzt installieren & neu laden' : '⬆️ Cache leeren & neueste Version laden'}
             </button>
           </div>
@@ -5037,7 +5090,7 @@ function renderOverlays() {
           <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-light);">
             <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:6px;">💻 Alternativ jederzeit im Terminal / PowerShell updaten (dein Spielstand bleibt erhalten!):</div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <code style="flex:1;padding:8px 11px;border-radius:10px;background:#0f172a;color:#e2e8f0;font-size:0.78rem;overflow-x:auto;">${esc(u.updateCommand)}</code>
+              <code style="flex:1;padding:8px 11px;border-radius:10px;background:#2b2420;color:#e0d3bd;font-size:0.78rem;overflow-x:auto;">${esc(u.updateCommand)}</code>
               <button type="button" class="btn-soft" style="padding:7px 11px;font-size:0.78rem;" data-action="copy-update-cmd">📋 Kopieren</button>
             </div>
           </div>
@@ -5064,10 +5117,10 @@ function render() {
       stack: err?.stack || ''
     });
     ui.lastCrash = rep;
-    root.innerHTML = `<div style="max-width:620px;margin:48px auto;padding:22px;border-radius:18px;background:#fff;border:2px solid #ef4444;color:#0f172a;font-family:system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.12);">
-      <h2 style="margin:0 0 8px;color:#b91c1c;">🛡️ GründerWerk hat einen Absturz abgefangen</h2>
-      <p style="font-size:0.9rem;color:#334155;">Dein Spielstand ist sicher. Der Fehler wurde automatisch im Server-Log (<code>data/crash-reports.log</code>) protokolliert:</p>
-      <pre style="background:#fef2f2;padding:10px;border-radius:10px;font-size:0.78rem;overflow:auto;color:#991b1b;">${esc(rep.message)}</pre>
+    root.innerHTML = `<div style="max-width:620px;margin:48px auto;padding:22px;border-radius:18px;background:var(--gw-surface);border:2px solid #b23a2a;color:#2b2420;font-family:system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.12);">
+      <h2 style="margin:0 0 8px;color:#8e2d20;">🛡️ GründerWerk hat einen Absturz abgefangen</h2>
+      <p style="font-size:0.9rem;color:#4a3f37;">Dein Spielstand ist sicher. Der Fehler wurde automatisch im Server-Log (<code>data/crash-reports.log</code>) protokolliert:</p>
+      <pre style="background:#f7e3de;padding:10px;border-radius:10px;font-size:0.78rem;overflow:auto;color:#8e2d20;">${esc(rep.message)}</pre>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
         <button type="button" class="btn-primary" data-action="recover-safe">🔄 Sicher wiederherstellen</button>
         <button type="button" class="btn-soft" data-action="copy-crash-report">📋 Fehlerbericht kopieren</button>
@@ -5255,6 +5308,11 @@ document.addEventListener('click', async (e) => {
     case 'toggle-group-box':
       playTone('click');
       ui.showGroupBox = !ui.showGroupBox;
+      render();
+      break;
+    case 'toggle-more-options': // UX-Demo: Zustand im ui-Objekt, weil render() das DOM komplett neu aufbaut
+      playTone('click');
+      ui.showMoreOptions = !ui.showMoreOptions;
       render();
       break;
     case 'random-group':

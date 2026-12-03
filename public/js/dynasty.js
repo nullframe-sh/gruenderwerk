@@ -425,9 +425,9 @@ export function renderCareerCardDataUrl(state, diploma) {
 
   // Hintergrund-Verlauf
   const grad = ctx.createLinearGradient(0, 0, 820, 440);
-  grad.addColorStop(0, '#1e1b4b');
-  grad.addColorStop(0.55, '#312e81');
-  grad.addColorStop(1, '#065f46');
+  grad.addColorStop(0, '#2b2420');
+  grad.addColorStop(0.55, '#3a2a21');
+  grad.addColorStop(1, '#24654a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 820, 440);
 
@@ -444,7 +444,7 @@ export function renderCareerCardDataUrl(state, diploma) {
   ctx.font = 'bold 34px system-ui, sans-serif';
   ctx.fillText(`${diploma?.emoji || '🏆'} ${diploma?.rankTitle || 'Gründer:in'}`, 44, 112);
 
-  ctx.fillStyle = '#c7d2fe';
+  ctx.fillStyle = '#ebcdbd';
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText(`${state.founderName} · ${state.companyName} · Note ${diploma?.grade || 'A'}`, 44, 148);
 
@@ -458,7 +458,7 @@ export function renderCareerCardDataUrl(state, diploma) {
     const x = 44 + i * 250;
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(x, 182, 232, 92);
-    ctx.fillStyle = '#a5b4fc';
+    ctx.fillStyle = '#e7a384';
     ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.fillText(lbl, x + 14, 210);
     ctx.fillStyle = '#ffffff';
@@ -470,7 +470,7 @@ export function renderCareerCardDataUrl(state, diploma) {
   ctx.fillStyle = '#fef3c7';
   ctx.font = 'bold 16px system-ui, sans-serif';
   ctx.fillText(`⚡ Synergien (${syns.length}): ${syns.length ? syns.map((s) => s.name).join(' · ') : 'Klassischer Aufbau'}`, 44, 322);
-  ctx.fillStyle = '#d1fae5';
+  ctx.fillStyle = '#d6e9dc';
   ctx.font = '16px system-ui, sans-serif';
   ctx.fillText(`🏆 Ruhm: ${state.engagement?.fame || 0} · 🔥 Beste Serie: ${state.engagement?.bestStreak || 0} Mon.${state.groupCode ? ` · 🎲 Seed: ${state.groupCode}` : ''}`, 44, 356);
 

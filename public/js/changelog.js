@@ -159,6 +159,15 @@ export function shouldShowChangelogModal() {
   }
 }
 
+// UX-Demo: true, wenn auf diesem Gerät schon einmal eine Version gesehen wurde.
+export function isReturningVisitor() {
+  try {
+    return localStorage.getItem(SEEN_VERSION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function markChangelogSeen() {
   try {
     localStorage.setItem(SEEN_VERSION_KEY, CURRENT_APP_VERSION);

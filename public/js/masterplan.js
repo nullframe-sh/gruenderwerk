@@ -22,11 +22,11 @@ export function computeCreditRating(state) {
   if ((m.netCashflow || 0) > 0) pts += 12;
   else pts -= 12;
 
-  if (pts >= 90) return { grade: 'AAA', color: '#059669', discountPct: 1.5, label: 'AAA · Top-Bonität (-1,5 % Zins)' };
-  if (pts >= 75) return { grade: 'AA', color: '#10b981', discountPct: 1.0, label: 'AA · Sehr stark (-1,0 % Zins)' };
+  if (pts >= 90) return { grade: 'AAA', color: '#2e7d57', discountPct: 1.5, label: 'AAA · Top-Bonität (-1,5 % Zins)' };
+  if (pts >= 75) return { grade: 'AA', color: '#3f9a6e', discountPct: 1.0, label: 'AA · Sehr stark (-1,0 % Zins)' };
   if (pts >= 60) return { grade: 'A', color: '#0284c7', discountPct: 0.5, label: 'A · Solide (-0,5 % Zins)' };
   if (pts >= 45) return { grade: 'BBB', color: '#d97706', discountPct: 0, label: 'BBB · Standard' };
-  return { grade: 'B', color: '#dc2626', discountPct: 0, label: 'B · Angespannt' };
+  return { grade: 'B', color: '#b23a2a', discountPct: 0, label: 'B · Angespannt' };
 }
 
 // ==================== 2. MASTERPLAN-STATE INITIALISIEREN ====================
