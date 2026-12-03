@@ -104,7 +104,7 @@ import {
   computePhonePassiveIncome,
   computeDepotTotal
 } from './smartphone.js';
-import { createRng, clamp } from './prng.js';
+import { createRng, clamp, nextRandom } from './prng.js';
 
 export function ensureV6State(state) {
   if (!state.investorState) {
@@ -170,11 +170,7 @@ export function getNextStageInfo(lvl, ideaId = '') {
   return '🌟 Höchste Reifestufe erreicht';
 }
 
-export function nextRandom(state) {
-  const rng = createRng(`${state.seedBase}#${state.rngCalls}`);
-  state.rngCalls += 1;
-  return rng();
-}
+export { nextRandom };
 
 export function generateSingleApplicant(state, roleId, boostSkill = 0) {
   const role = STAFF_ROLES.find((r) => r.id === roleId) || STAFF_ROLES[0];
@@ -327,7 +323,7 @@ export function createNewGame(config) {
     job: createInitialJobState(isSideHustle),
     privateLife,
     assistant: createInitialAssistantState(),
-    lifecycle: createInitialLifecycleState(isUltimateLife, config),
+    lifecycle: createInitialLifecycleState(isUltimateLife, { ...config, seedBase }),
     smartphone: createInitialSmartphoneState(isUltimateLife, 1),
 
     taxes: {

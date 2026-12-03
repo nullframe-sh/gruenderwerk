@@ -1,5 +1,6 @@
 // v22.0: Einsteiger-/Fokus-Modus, Klartext ohne Finanzchinesisch, Roter Faden (10 Kapitel),
 // Optionales interaktives Tutorial, Nora-Steuer-Autopilot & ⚔️ Rivalen (Attack & Defend) + Gilden-Allianz
+import { nextRandom } from './prng.js';
 
 export const FINANCE_GLOSSARY = [
   {
@@ -453,7 +454,7 @@ export function runRivalAttack(g, rivalId, attackId) {
   const myStrength = 25 + (g.employees?.length || 0) * 6 + (g.reputation || 0) * 0.45 + (g.hype || 0) * 0.3;
   const diff = (myStrength - rival.power) / 140;
   const chance = Math.max(0.2, Math.min(0.94, atk.baseChance + diff + gb.attackBonus));
-  const roll = Math.random();
+  const roll = nextRandom(g);
   const won = roll <= chance;
 
   let msg = '';
@@ -562,11 +563,11 @@ export function processV22Monthly(g, m) {
   for (const r of v.rivals.list) {
     if (r.power < r.maxPower) r.power = Math.min(r.maxPower, r.power + 2);
   }
-  if ((g.month || 1) >= 4 && Math.random() < 0.18) {
-    const attacker = v.rivals.list[Math.floor(Math.random() * v.rivals.list.length)];
+  if ((g.month || 1) >= 4 && nextRandom(g) < 0.18) {
+    const attacker = v.rivals.list[Math.floor(nextRandom(g) * v.rivals.list.length)];
     const totalDefense = (v.rivals.defenseMonths > 0 ? v.rivals.defenseShield : 0) + gb.defenseBonus;
     const blockChance = Math.min(0.95, 0.25 + totalDefense / 115);
-    if (Math.random() <= blockChance) {
+    if (nextRandom(g) <= blockChance) {
       g.reputation = Math.min(100, Math.round((g.reputation || 0) + 2));
       const counterCash = 1200 + attacker.power * 20;
       g.cash = Math.round((g.cash || 0) + counterCash);

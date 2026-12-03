@@ -20,6 +20,13 @@ export function createRng(seedInput) {
   };
 }
 
+// Jeder Spielzufall läuft über den Seed des Spielstands, damit Gruppen-Challenges, Tests und die Balancing-Simulation reproduzierbar bleiben.
+export function nextRandom(state) {
+  const rng = createRng(`${state.seedBase}#${state.rngCalls || 0}`);
+  state.rngCalls = (state.rngCalls || 0) + 1;
+  return rng();
+}
+
 export function formatCompactEUR(value) {
   const num = Number(value) || 0;
   const abs = Math.abs(num);

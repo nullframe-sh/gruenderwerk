@@ -3,7 +3,7 @@
 // Vorlieben, 13 moderne Berufe, Ausbildung/Studium, Gesundheit, mitwachsende Kinder,
 // Rente, Unternehmens-Nachfolge, Biografie-Chronik & Naechste Generation.
 
-import { clamp } from './prng.js';
+import { clamp, createRng } from './prng.js';
 
 export const LIFECYCLE_DIFFICULTIES = [
   {
@@ -634,7 +634,7 @@ export function createInitialLifecycleState(enabled = false, config = {}) {
     careerContributionMonths: 0,
     pensionMonthly: 0,
     successionChoice: null, // 'family' | 'mbo' | 'foundation'
-    naturalEndAge: 84 + Math.floor(Math.random() * 8), // 84..91
+    naturalEndAge: 84 + Math.floor(createRng(`${config.seedBase || 'STARTUP'}#naturalEndAge`)() * 8), // 84..91
 
     parents: {
       livingWithParents: Boolean(enabled),

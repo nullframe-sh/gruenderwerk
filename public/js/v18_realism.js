@@ -6,6 +6,7 @@
 // 5) Flexibler, 5-stufig upgradebarer Soft- & Hardware-Start
 
 import { WORLD_COUNTRIES } from './global_empire.js';
+import { nextRandom } from './prng.js';
 import { ensurePrivateDeep } from './privatelife_deep.js';
 import { ensureBitlife, addTimelineEntry, evaluateLifeRibbons } from './bitlife_pack.js';
 
@@ -326,7 +327,7 @@ export function advanceChildrenAndParentsMonth(state, rngFn) {
   if (!pl) return { inherited: false };
 
   const alerts = [];
-  const roll = () => (typeof rngFn === 'function' ? rngFn(state) : Math.random());
+  const roll = () => (typeof rngFn === 'function' ? rngFn(state) : nextRandom(state));
 
   const ageParent = (p) => {
     if (!p || !p.alive) return;
