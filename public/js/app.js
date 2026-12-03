@@ -1537,7 +1537,7 @@ function renderTopGameBar(g, m) {
                     <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="multiplayer">
                       <span class="hud-menu-item__left">${icon('usersGlobe', 15)}<span>Mehrspieler &amp; Koop</span></span>
                     </button>
-                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="glossary">
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="open-lex">
                       <span class="hud-menu-item__left">${icon('book', 15)}<span>Finanz-Lexikon (Klartext)</span></span>
                     </button>
                   </div>
@@ -4526,8 +4526,39 @@ function renderOverlays() {
 
   // 6) Lexikon / News / Races / Milestones / Leaderboard
   if (ui.modal === 'glossary') {
-    const item = GLOSSARY[ui.glossaryKey] || GLOSSARY.startup;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:650px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">📖 GründerWerk-Wissenskompass</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="background:#f8ece3;border:2px solid var(--brand-indigo);border-radius:16px;padding:15px;margin:14px 0;"><strong style="color:var(--brand-indigo);">💡 ${esc(item.term)}</strong><p style="margin:6px 0 0;">${esc(item.text)}</p></div><div style="display:flex;flex-wrap:wrap;gap:6px;">${Object.entries(GLOSSARY).map(([k, v]) => `<button type="button" class="btn-soft" style="${k === ui.glossaryKey ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="open-lex" data-key="${k}">${esc(v.term.split(' ')[0])}</button>`).join('')}</div></div></div>`;
+    // Term links (lex) also appear on the setup screens, so this dialog must work without a game.
+    const item = ui.glossaryKey ? GLOSSARY[ui.glossaryKey] : null;
+    const v22 = g ? ensureV22State(g) : null;
+    return `<div class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="lexicon-title"><div class="modal-box modal-box--md modal-box--scroll">
+      <div class="modal-head">
+        <h2 id="lexicon-title">Finanz-Lexikon</h2>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Lexikon schließen">${icon('close', 16)}</button>
+      </div>
+      ${item ? `<div class="gw-callout gw-callout--accent"><strong>${esc(item.term)}</strong><p class="u-mt-1 u-mb-0">${esc(item.text)}</p></div>` : ''}
+      ${
+        v22
+          ? `<h3 class="modal-section-lbl">Einstellungen</h3>
+      <div class="u-grid-auto">
+        <button type="button" class="switch" role="switch" aria-checked="${Boolean(v22.plainLanguage)}" data-action="toggle-plain-mode">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text">Klartext-Sprache<small>Ersetzt BWL-Begriffe im Spiel, z. B. Cashflow durch Monats-Plus.</small></span>
+        </button>
+        <button type="button" class="switch" role="switch" aria-checked="${Boolean(v22.noraTaxAutopilot)}" data-action="toggle-nora-autopilot">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text">Steuer-Autopilot von Nora<small>Nora erledigt Steuer-Kleinigkeiten automatisch (+3 % Spar-Bonus).</small></span>
+        </button>
+      </div>`
+          : ''
+      }
+      <h3 class="modal-section-lbl">Grundbegriffe in Klartext</h3>
+      <div class="term-list">
+        ${FINANCE_GLOSSARY.map((t) => `<div class="term"><div class="term__name">${esc(t.term)} <span class="term__plain">= ${esc(t.plain)}</span></div><p class="term__desc">${esc(t.desc)}</p></div>`).join('')}
+      </div>
+      <h3 class="modal-section-lbl">Fachbegriffe nachschlagen</h3>
+      <div class="chip-row">
+        ${Object.entries(GLOSSARY).map(([k, v]) => `<button type="button" class="chip" aria-pressed="${k === ui.glossaryKey}" data-action="open-lex" data-key="${k}">${esc(v.term)}</button>`).join('')}
+      </div>
+    </div></div>`;
   }
   if (ui.modal === 'news' && g) {
     g.unreadNews = 0;
@@ -4998,46 +5029,6 @@ function renderOverlays() {
       </div>
     </div></div>`;
   }
-  if (ui.modal === 'glossary' && g) {
-    const v22 = ensureV22State(g);
-    const beginner = isBeginnerMode(g);
-    const plain = isPlainMode(g);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:720px;max-height:88vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div>
-          <span class="rank-badge">📖 Ohne Finanzchinesisch</span>
-          <h2 style="margin:4px 0 0;">Klartext-Hilfe, Fokus-Modus &amp; Nora-Autopilot</h2>
-        </div>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:12px 0 14px;">
-        <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-weight:800;font-size:0.82rem;">${beginner ? '🌱 Einsteiger-Modus' : '⚡ Profi-Modus'}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted);margin:3px 0 8px;">${beginner ? 'Aufgeräumte Oberfläche gegen Reizüberflutung.' : 'Alle Experten-Menüs (Börse, Weltkarte, Steuern) aktiv.'}</div>
-          <button type="button" class="btn-soft" style="font-size:0.76rem;width:100%;" data-action="toggle-ui-mode">${beginner ? 'Auf ⚡ Profi umschalten' : 'Auf 🌱 Einsteiger umschalten'}</button>
-        </div>
-        <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-weight:800;font-size:0.82rem;">📖 Klartext-Sprache: ${plain ? 'AN' : 'AUS'}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted);margin:3px 0 8px;">Ersetzt BWL-Begriffe (z. B. Cashflow → Monats-Plus).</div>
-          <button type="button" class="btn-soft" style="font-size:0.76rem;width:100%;" data-action="toggle-plain-mode">${plain ? 'BWL-Fachbegriffe zeigen' : 'Klartext einschalten'}</button>
-        </div>
-        <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-weight:800;font-size:0.82rem;">🤖 Nora-Steuer-Autopilot: ${v22.noraTaxAutopilot ? 'AN' : 'AUS'}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted);margin:3px 0 8px;">Nora erledigt Steuer-Kleinigkeiten automatisch (+3% Spar-Bonus).</div>
-          <button type="button" class="btn-soft" style="font-size:0.76rem;width:100%;" data-action="toggle-nora-autopilot">${v22.noraTaxAutopilot ? 'Autopilot ausschalten' : 'Autopilot einschalten'}</button>
-        </div>
-      </div>
-
-      <h3 style="margin:6px 0 8px;font-size:0.9rem;">📚 12 Begriffe in einem Satz erklärt</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:8px;">
-        ${FINANCE_GLOSSARY.map((item) => `<div style="padding:9px 11px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-size:0.82rem;font-weight:800;">${esc(item.term)} <span style="color:#b4532f;">= ${esc(item.plain)}</span></div>
-          <div style="font-size:0.76rem;color:var(--text-body);margin-top:3px;line-height:1.4;">${esc(item.desc)}</div>
-        </div>`).join('')}
-      </div>
-    </div></div>`;
-  }
   if (ui.modal === 'rivals' && g) {
     const v22 = ensureV22State(g);
     const rv = v22.rivals;
@@ -5328,8 +5319,19 @@ function renderInner(root) {
   const toastHtml = ui.toast ? `<div class="floating-toast" role="status">${esc(stripEmojis(ui.toast))}</div>` : '';
   root.innerHTML = `${crashBanner}${html}${phoneDrawerHtml}${renderOverlays()}${toastHtml}`;
 
+  fitHud();
   bindDynamicInputs();
 }
+
+// The tab count (4 to 6) and label lengths change during play, so measure instead of guessing a breakpoint.
+function fitHud() {
+  const hud = document.querySelector('.tycoon-hud');
+  if (!hud) return;
+  hud.classList.remove('is-stacked');
+  if (hud.scrollWidth > hud.clientWidth) hud.classList.add('is-stacked');
+}
+
+window.addEventListener('resize', fitHud);
 
 function bindDynamicInputs() {
   const bossInp = document.getElementById('inp-boss-name');
@@ -7035,7 +7037,7 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'open-lex':
-      ui.glossaryKey = el.dataset.key || 'startup';
+      ui.glossaryKey = el.dataset.key || null;
       ui.modal = 'glossary';
       render();
       break;
@@ -7442,7 +7444,7 @@ document.addEventListener('click', async (e) => {
       v22.plainLanguage = !v22.plainLanguage;
       saveGame();
       playTone('click');
-      showToast(v22.plainLanguage ? '📖 Klartext-Sprache AN (ohne Finanzchinesisch)!' : '📊 BWL-Fachbegriffe aktiviert.');
+      showToast(v22.plainLanguage ? 'Klartext-Sprache ist an.' : 'BWL-Fachbegriffe sind wieder an.');
       render();
       break;
     }
@@ -7452,7 +7454,7 @@ document.addEventListener('click', async (e) => {
       v22.noraTaxAutopilot = !v22.noraTaxAutopilot;
       saveGame();
       playTone('click');
-      showToast(v22.noraTaxAutopilot ? '🤖 Nora-Steuer-Autopilot AN — Nora optimiert automatisch für dich!' : '🤖 Nora-Steuer-Autopilot AUS.');
+      showToast(v22.noraTaxAutopilot ? 'Steuer-Autopilot an: Nora kümmert sich um die Kleinigkeiten.' : 'Steuer-Autopilot aus.');
       render();
       break;
     }

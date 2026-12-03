@@ -23,7 +23,8 @@
   top: 0;
   z-index: 55;
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) auto minmax(260px, 1fr);
+  /* Never narrower than the content: a fixed minimum let the controls spill over the tabs. */
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 12px;
   min-height: 56px;
@@ -695,16 +696,19 @@ button.ledger-row:hover {
   font-weight: 700;
 }
 
+/* Set by fitHud() in app.js when brand, tabs and controls do not fit on one row. */
+.tycoon-hud.is-stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tycoon-hud.is-stacked .tycoon-hud__worlds {
+  grid-column: 1 / -1;
+  order: 3;
+  overflow-x: auto;
+  justify-content: flex-start;
+}
+
 @media (max-width: 1120px) {
-  .tycoon-hud {
-    grid-template-columns: 1fr auto;
-  }
-  .tycoon-hud__worlds {
-    grid-column: 1 / -1;
-    order: 3;
-    overflow-x: auto;
-    justify-content: flex-start;
-  }
   .tower-workspace {
     grid-template-columns: 1fr;
   }

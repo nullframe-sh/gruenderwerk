@@ -344,6 +344,40 @@ input:disabled,
 .modal-box--xl { max-width: 940px; }
 .modal-box--scroll { max-height: 88vh; overflow-y: auto; }
 
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--gw-space-3);
+  margin-bottom: var(--gw-space-4);
+}
+.modal-head h2 { margin: 0; font-size: var(--gw-text-xl); }
+
+.modal-section-lbl {
+  margin: var(--gw-space-5) 0 var(--gw-space-2);
+  font-family: inherit;
+  font-size: var(--gw-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gw-ink-3);
+}
+
+.term-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--gw-space-2);
+}
+.term {
+  padding: 10px 12px;
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface-sunk);
+}
+.term__name { font-size: var(--gw-text-sm); font-weight: 700; color: var(--gw-ink); }
+.term__plain { color: var(--gw-accent-text); }
+.term__desc { margin: 3px 0 0; font-size: var(--gw-text-xs); line-height: 1.45; color: var(--gw-ink-2); }
+
 .avatar-frame {
   width: 64px;
   height: 64px;
