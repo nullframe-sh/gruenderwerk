@@ -442,6 +442,14 @@ input:disabled,
 .room-action-kpis dt { color: var(--gw-ink-2); }
 .room-action-kpis dd { margin: 0; font-weight: 700; }
 
+.applicant-contracts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gw-space-2);
+}
+
+.applicant-contracts .btn-soft { min-height: 44px; }
+
 @media (max-width: 460px) {
   .month-report__summary {
     display: block;

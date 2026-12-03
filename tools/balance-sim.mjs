@@ -5,18 +5,18 @@
 //   node tools/balance-sim.mjs saas-tool 48         # andere Geschäftsidee, 48 Monate
 //   node tools/balance-sim.mjs gaming-studio 36 X   # anderer Zufalls-Seed (Standard: BALANCE)
 //
-// Derselbe Monatsabschluss wie im Browser. Bei Ereignissen gilt die erste Wahl,
-// Beteiligungsangebote werden abgelehnt. Aktive Strategien holen Kapitelprämien ab.
+// Derselbe Monatsabschluss wie im Browser. Ereignisse werden mit möglichst
+// kleiner Kassenwirkung entschieden. Aktive Strategien holen Kapitelprämien ab.
+// Die beiden Wachstumsstrategien versichern bei tragfähigem Cashflow den Betrieb.
 
-import { createNewGame, computeMetrics, executeRoomAction, hireApplicant, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
+import { createNewGame, computeMetrics, executeRoomAction, getApplicantContracts, getIntroCampaignCost, hireApplicant, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
-import { endMonth } from '../public/js/month_flow.js';
+import { toggleInsurance } from '../public/js/masterplan.js';
+import { endMonth, getMonthForecast } from '../public/js/month_flow.js';
 import { claimStoryChapter, getCurrentStoryChapter } from '../public/js/v22_onboarding_rivals.js';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ideaId = process.argv[2] || 'gaming-studio';
-const months = Number(process.argv[3] || 36);
-// groupCode is the engine's PRNG seed; without it every run differs.
-const seed = process.argv[4] || 'BALANCE';
 const REPORT_MONTHS = new Set([1, 2, 3, 6, 9, 12, 18, 24, 30, 36, 48, 60]);
 
 function spendAp(g, pick) {
@@ -26,22 +26,60 @@ function spendAp(g, pick) {
   }
 }
 
+function canSpend(g, cost, metrics) {
+  const reserve = Math.max(1500, 500 - getMonthForecast(g, metrics).net);
+  return g.actionsLeft > 0 && g.cash >= cost + reserve;
+}
+
+function developAndMarket(g) {
+  const metrics = computeMetrics(g);
+  if (!g.engagement.mp45.insurance && metrics.valuation >= 400000 && getMonthForecast(g, metrics).net >= 900) {
+    toggleInsurance(g);
+  }
+  if (g.productLevel < 12 && canSpend(g, metrics.baseDevCost, metrics)) {
+    executeRoomAction(g, 'lab', 'solid-build');
+  }
+  const cost = getIntroCampaignCost(g);
+  for (let i = 0; i < 3; i++) {
+    const current = computeMetrics(g);
+    if (g.customers >= current.supportCapacity * 1.15 || !canSpend(g, cost, current)) break;
+    if (!executeRoomAction(g, 'hype', 'social').ok) break;
+  }
+}
+
 const strategies = {
   'Nichts tun': () => {},
   'Nur entwickeln': (g) => spendAp(g, () => ['lab', 'solid-build']),
-  'Entwickeln + Kampagne': (g) => spendAp(g, (s) => (s.month % 2 ? ['lab', 'solid-build'] : ['hype', 'social'])),
+  'Entwickeln + Kampagne': developAndMarket,
   'Früh einstellen': (g) => {
-    if (g.month >= 3 && g.employees.length < 2 && g.applicantPool?.length) {
-      const dev = g.applicantPool.find((a) => a.role === 'dev') || g.applicantPool[0];
-      hireApplicant(g, dev.id);
+    const metrics = computeMetrics(g);
+    const teamSize = g.employees.length;
+    if (g.month >= 3 && teamSize < 2 && g.customers >= metrics.supportCapacity * (teamSize ? 0.7 : 0.4)) {
+      const candidate = g.applicantPool.find((app) => app.role === 'support' && app.seniority === 0);
+      const student = candidate && getApplicantContracts(candidate).find((offer) => offer.id === 'student');
+      if (student && canSpend(g, 900 + student.employerCost, metrics)) hireApplicant(g, candidate.id, 'student');
     }
-    spendAp(g, (s) => (s.month % 2 ? ['lab', 'solid-build'] : ['hype', 'social']));
+    developAndMarket(g);
   }
 };
 
 function resolveChoices(g) {
-  if (g.pendingEventModal) resolveWorldEvent(g, 0);
+  const event = g.pendingEventModal;
+  const cashBefore = g.cash;
+  let choiceLabel;
+  if (event) {
+    const cost = (choice) => Math.abs(choice.fx?.cash || 0) + (choice.gamble ? 1_000_000 : 0);
+    let index = 0;
+    if (!event.id?.startsWith('fork-')) {
+      for (let i = 1; i < event.choices.length; i++) {
+        if (cost(event.choices[i]) < cost(event.choices[index])) index = i;
+      }
+    }
+    choiceLabel = event.choices[index].label;
+    resolveWorldEvent(g, index);
+  }
   if (!g.gameOver && g.pendingInvestorModal) resolveInvestorOffer(g, 'decline');
+  return event ? { id: event.id, label: choiceLabel, cashDelta: g.cash - cashBefore } : null;
 }
 
 function claimReadyChapter(g) {
@@ -53,42 +91,62 @@ function claimReadyChapter(g) {
   }
 }
 
-const pad = (v, n) => String(v).padStart(n);
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+}
 
-for (const [label, strategy] of Object.entries(strategies)) {
-  const g = createNewGame({ mode: 'casual', ideaId, incorporateImmediate: true, groupCode: seed });
-  initEngagement(g);
-  const active = strategy !== strategies['Nichts tun'];
-  if (active) getCurrentStoryChapter(g, computeMetrics(g));
-  const gaps = [];
-  console.log(`\n== ${label} (${ideaId})`);
-  console.log(' Mon |     Kasse | Kunden | Netto/M. angezeigt | Kasse real +/- | Stufe | Team |   Firmenwert');
-  for (let i = 0; i < months; i++) {
-    strategy(g);
-    const { report } = endMonth(g);
-    const { forecast: shown, cashDelta: real, firstMonth: done } = report;
-    gaps.push(Math.abs(real - shown));
-    if (REPORT_MONTHS.has(done) || g.gameOver) {
-      const m = computeMetrics(g);
-      console.log(
-        `${pad(done, 4)} | ${pad(Math.round(g.cash), 9)} | ${pad(Math.round(g.customers), 6)} | ${pad(Math.round(shown), 18)} | ${pad(Math.round(real), 14)} | ${pad(g.productLevel, 5)} | ${pad(g.employees.length, 4)} | ${pad(Math.round(m.valuation), 12)}`
-      );
+export function runBalanceScenarios({ ideaId = 'gaming-studio', months = 36, seed = 'BALANCE' } = {}) {
+  if (!Number.isSafeInteger(months) || months < 1) throw new RangeError('Monate müssen eine positive ganze Zahl sein.');
+  return Object.entries(strategies).map(([label, strategy]) => {
+    const g = createNewGame({ mode: 'casual', ideaId, incorporateImmediate: true, groupCode: seed });
+    initEngagement(g);
+    const active = label !== 'Nichts tun';
+    const rows = [];
+    if (active) getCurrentStoryChapter(g, computeMetrics(g));
+    for (let i = 0; i < months; i++) {
+      strategy(g);
+      const { report } = endMonth(g);
+      const row = {
+        month: report.firstMonth,
+        cash: g.cash,
+        customers: g.customers,
+        forecast: report.forecast,
+        actual: report.cashDelta,
+        level: g.productLevel,
+        employees: g.employees.length,
+        valuation: computeMetrics(g).valuation,
+        choice: g.gameOver ? null : resolveChoices(g),
+        terminalReason: g.gameOver ? g.gameOverReason : null,
+        illnessDecision: Boolean(g.pendingIllnessChoice)
+      };
+      rows.push(row);
+      if (g.gameOver || g.pendingIllnessChoice) break;
+      if (active) claimReadyChapter(g);
     }
-    if (!g.gameOver) resolveChoices(g);
-    if (g.gameOver) {
-      console.log(`Spielende in Monat ${done}: ${g.gameOverReason}`);
-      break;
+    return { label, rows, errorMedian: median(rows.map((row) => Math.abs(row.actual - row.forecast))) };
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const ideaId = process.argv[2] || 'gaming-studio';
+  const months = Number(process.argv[3] || 36);
+  const seed = process.argv[4] || 'BALANCE';
+  const pad = (v, n) => String(Math.round(v)).padStart(n);
+  for (const { label, rows, errorMedian } of runBalanceScenarios({ ideaId, months, seed })) {
+    console.log(`\n== ${label} (${ideaId})`);
+    console.log(' Mon |     Kasse | Kunden | Netto/M. angezeigt | Kasse real +/- | Stufe | Team |   Firmenwert');
+    for (const row of rows) {
+      if (REPORT_MONTHS.has(row.month) || row.terminalReason) {
+        console.log(`${pad(row.month, 4)} | ${pad(row.cash, 9)} | ${pad(row.customers, 6)} | ${pad(row.forecast, 18)} | ${pad(row.actual, 14)} | ${pad(row.level, 5)} | ${pad(row.employees, 4)} | ${pad(row.valuation, 12)}`);
+      }
+      if (row.terminalReason) {
+        console.log(`Spielende in Monat ${row.month}: ${row.terminalReason}`);
+        if (row.choice) console.log(`Entscheidung nach dem Abschluss: ${row.choice.id} (${Math.round(row.choice.cashDelta)} €)`);
+      }
+      if (row.illnessDecision) console.log(`Simulation in Monat ${row.month} bei einer Krankheitsentscheidung unterbrochen`);
     }
-    if (active) claimReadyChapter(g);
-    if (g.pendingIllnessChoice) {
-      console.log(`Simulation in Monat ${done} unterbrochen: Entscheidung bei schwerer Erkrankung`);
-      break;
-    }
-  }
-  if (gaps.length) {
-    const sorted = [...gaps].sort((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-    console.log(`Absolute Abweichung von der Kassenprognose (Median): ${Math.round(median)} €/Monat`);
+    console.log(`Absolute Abweichung von der Kassenprognose (Median): ${Math.round(errorMedian)} €/Monat`);
   }
 }

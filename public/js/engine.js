@@ -179,14 +179,15 @@ export function getNextStageInfo(lvl, ideaId = '') {
 
 export { nextRandom };
 
-export function generateSingleApplicant(state, roleId, boostSkill = 0) {
+export function generateSingleApplicant(state, roleId, boostSkill = 0, juniorOnly = false) {
   const role = STAFF_ROLES.find((r) => r.id === roleId) || STAFF_ROLES[0];
   const fName = FIRST_NAMES[Math.floor(nextRandom(state) * FIRST_NAMES.length)];
   const lName = LAST_NAMES[Math.floor(nextRandom(state) * LAST_NAMES.length)];
   const traitObj = EMPLOYEE_TRAITS[Math.floor(nextRandom(state) * EMPLOYEE_TRAITS.length)];
   const wishObj = EMPLOYEE_WISHES[Math.floor(nextRandom(state) * EMPLOYEE_WISHES.length)];
 
-  const isExperienced = nextRandom(state) < 0.34 || boostSkill > 0;
+  const experienceRoll = nextRandom(state);
+  const isExperienced = !juniorOnly && (experienceRoll < 0.34 || boostSkill > 0);
   const seniority = isExperienced ? 1 : 0;
   let skill =
     (isExperienced ? 54 + Math.floor(nextRandom(state) * 18) : 36 + Math.floor(nextRandom(state) * 18)) +
@@ -195,7 +196,9 @@ export function generateSingleApplicant(state, roleId, boostSkill = 0) {
 
   let salaryFactor = isExperienced ? 1.15 : 0.94 + nextRandom(state) * 0.14;
   if (traitObj.name === 'Kostenbewusst') salaryFactor *= 0.9;
-  const salary = Math.round((role.baseSalary * salaryFactor) / 50) * 50;
+  const idea = STARTUP_IDEAS.find((item) => item.id === state.ideaId) || STARTUP_IDEAS[0];
+  const industryFactor = clamp(0.6 + idea.fairPrice / 150, 0.8, 1.2);
+  const salary = Math.round((role.baseSalary * salaryFactor * industryFactor) / 50) * 50;
 
   return {
     id: `app_${state.month}_${Math.floor(nextRandom(state) * 999999)}`,
@@ -230,9 +233,12 @@ export function refreshApplicantPool(state) {
 export function addMonthlyUnsolicitedApplicants(state) {
   state.applicantPool ||= [];
   const count = 1 + Math.floor(nextRandom(state) * 3); // 1-3 neue Initiativbewerbungen pro Monat
+  const supportAvailable = state.employees.some((emp) => emp.role === 'support') ||
+    state.applicantPool.slice(0, 4 - count).some((app) => app.role === 'support' && app.seniority === 0);
   for (let i = 0; i < count; i++) {
     const role = STAFF_ROLES[Math.floor(nextRandom(state) * STAFF_ROLES.length)];
-    const app = generateSingleApplicant(state, role.id);
+    const earlySupport = i === 0 && state.month <= 6 && !supportAvailable;
+    const app = generateSingleApplicant(state, earlySupport ? 'support' : role.id, 0, earlySupport);
     app.unsolicited = true;
     app.receivedMonth = state.month || 1;
     state.applicantPool.unshift(app);
@@ -1059,8 +1065,8 @@ export function computeMetrics(state) {
   } else if (state.job.employed) {
     baseTeamAp = state.job.hoursPct <= 60 ? 2 : 1;
   } else {
-    if (teamCount >= 8 || executiveCount >= 2) baseTeamAp = 4;
-    else if (teamCount >= 4 || executiveCount >= 1) baseTeamAp = 3;
+    if (teamCount >= 6 || executiveCount >= 2) baseTeamAp = 4;
+    else if (teamCount >= 2 || executiveCount >= 1) baseTeamAp = 3;
   }
   if (!noBigCo && !state.job.employed && state.privateLife.happiness >= 92 && teamCount >= 2 && baseTeamAp < 4) {
     baseTeamAp += 1;
@@ -1124,7 +1130,7 @@ export function computeMetrics(state) {
   const swTier = getSoftwareTier(state);
   const softwareLicenseCost = swTier.monthlyCost || 0;
   const maxCapacity = Math.round((state.baseCapacity + upgradeCapAdd + (hwTier.capBonus || 0)) * Math.pow(2, state.infraLevel));
-  const supportCapacity = Math.round(100 + rolePower.support * 155 + (swTier.supportBonus || 0));
+  const supportCapacity = Math.round(75 + rolePower.support * 250 + rolePower.sales * 30 + rolePower.dev * 15 + (swTier.supportBonus || 0));
 
   // Kostensenkungs-Entwicklungen (F&E) & Soft-/Hardware-Effizienz wirken direkt auf Stück- & Fixkosten!
   const overheadCutPct = clampReduction(
@@ -1273,7 +1279,7 @@ export function computeMetrics(state) {
   const baseChurnByLvl = Math.max(0.016, 0.148 - state.productLevel * 0.011);
   const priceRatio = state.price / idea.fairPrice;
   const priceChurn = priceRatio > 1.05 ? (priceRatio - 1.05) * 0.13 : (priceRatio - 1) * 0.03;
-  const supportOverload = state.customers > supportCapacity ? 0.038 : 0;
+  const supportOverload = clamp((state.customers / supportCapacity - 1) * 0.22, 0, 0.18);
   const supportHelp = Math.min(0.06, rolePower.support * 0.012);
   const ecoDesignHelp = state.esg.ecoDesign ? 0.01 : 0;
   const satisfactionInfo = getCustomerSatisfactionStatus(state, supportCapacity);
@@ -1314,17 +1320,20 @@ export function computeMetrics(state) {
 
   // Realistische Unternehmensbewertung: Bei Immobilienunternehmen dominiert der NAV (Net Asset Value) + operatives Verwaltungs-Multiple!
   const annualOpRev = revenue * 12;
-  const growthMult = clamp(1.0 + Math.min(1.0, (state.demandFunnel + state.customers * 0.25) / 60), 1.0, 2.0);
+  const annualProfit = Math.max(0, revenue - operatingExpenses) * 12;
+  const previous = state.history?.findLast((snapshot) => snapshot.month < state.month);
+  const observedGrowth = previous ? (state.customers - previous.customers) / Math.max(30, previous.customers) : 0;
+  const growthMult = 1 + clamp(observedGrowth, -0.15, 0.3);
   const hypeMult = +(1.0 + (state.hype / 100) * 0.35).toFixed(2);
   const prestigeMult = (state.legalForm && state.legalForm !== 'ug' ? 1.08 : 1.0) * (1 + (hq.valBonus || 0));
 
-  const opValuation = annualOpRev * idea.multiple * growthMult * hypeMult * (arch.mods.valMod || 1) * prestigeMult;
-  const tractionFloor = 100000 + (state.productLevel - 1) * 28000 + state.customers * 850;
+  const opValuation = (annualOpRev * idea.multiple / 2.7 + annualProfit * 2.5) * growthMult * hypeMult * (arch.mods.valMod || 1) * prestigeMult;
+  const tractionFloor = 60000 + (state.productLevel - 1) * 6500 + state.customers * 240;
   const ysMetrics = isLc ? computeYouthStartupMetrics(state.lifecycle.youthStartup) : { monthlyRevenue: 0, monthlyCost: 0, monthlyProfit: 0, valuation: 0 };
   const valuation = noBigCo
     ? ysMetrics.valuation
     : Math.round(
-        (Math.max(100000, opValuation, tractionFloor) +
+        (Math.max(opValuation, tractionFloor) +
           Math.max(0, state.cash) +
           netRealEstateEquity +
           spinoffEquityValue) /
@@ -1809,11 +1818,24 @@ export function getAssistantAdvice(state) {
 }
 
 // Personal-Funktionen
-export function hireApplicant(state, applicantId) {
+export function getApplicantContracts(applicant) {
+  const offers = [{ id: 'full', label: 'Vollzeit', hours: 100, baseSalary: applicant.salary }];
+  if (applicant.seniority === 0) {
+    offers.push({ id: 'student', label: 'Werkstudium', hours: 50, baseSalary: Math.round(applicant.salary * 0.72 / 50) * 50 });
+  }
+  return offers.map((offer) => ({
+    ...offer,
+    employerCost: Math.round(offer.baseSalary * offer.hours / 100 * 1.2)
+  }));
+}
+
+export function hireApplicant(state, applicantId, contractId = 'full') {
   if (state.actionsLeft <= 0) return { ok: false, message: 'Keine Aktionspunkte mehr frei!' };
   const idx = state.applicantPool.findIndex((a) => a.id === applicantId);
   if (idx === -1) return { ok: false };
   const app = state.applicantPool[idx];
+  const contract = getApplicantContracts(app).find((offer) => offer.id === contractId);
+  if (!contract) return { ok: false, message: 'Diese Vertragsform steht für die Bewerbung nicht zur Verfügung.' };
   const m = computeMetrics(state);
   if (m.usedDesks + 1 > m.hq.maxDesks) return { ok: false, message: `Alle ${m.hq.maxDesks} Büroplätze belegt!` };
   if (state.cash < 900) return { ok: false, message: '900 € benötigt.' };
@@ -1826,7 +1848,8 @@ export function hireApplicant(state, applicantId) {
     customTitle: '',
     role: app.role,
     seniority: app.seniority,
-    hoursPct: 100,
+    hoursPct: contract.hours,
+    contract: contract.id,
     goalFocus: 'balanced',
     wishId: app.wishId,
     wishText: app.wishText,
@@ -1834,7 +1857,7 @@ export function hireApplicant(state, applicantId) {
     skill: app.skill,
     morale: 84,
     stress: 16,
-    salary: app.salary,
+    salary: contract.baseSalary,
     workModel: 'hybrid',
     esopShares: 0,
     trait: app.trait,
@@ -1844,6 +1867,8 @@ export function hireApplicant(state, applicantId) {
     monthsInCompany: 0
   };
   state.employees.push(emp);
+  const capacityGain = computeMetrics(state).maxAp - m.maxAp;
+  state.actionsLeft += Math.max(0, capacityGain);
   state.applicantPool.splice(idx, 1); // v18.0: Keine unbegrenzten Katalog-Einstellungen — neue Initiativbewerbungen kommen monatlich (oder Zeitarbeit)!
   checkEmployeeWishFulfillment(emp);
   checkMilestonesAndRaces(state);
@@ -1868,7 +1893,7 @@ export function updateEmployeeProfile(state, empId, updates) {
   if (updates.name !== undefined && String(updates.name).trim()) emp.name = String(updates.name).trim().slice(0, 32);
   if (updates.customTitle !== undefined) emp.customTitle = String(updates.customTitle).trim().slice(0, 34);
   if (updates.workModel && WORK_MODELS.some((w) => w.id === updates.workModel)) emp.workModel = updates.workModel;
-  if (updates.hoursPct && [60, 80, 100].includes(Number(updates.hoursPct))) emp.hoursPct = Number(updates.hoursPct);
+  if (emp.contract !== 'student' && [60, 80, 100].includes(Number(updates.hoursPct))) emp.hoursPct = Number(updates.hoursPct);
   if (updates.goalFocus && EMPLOYEE_GOALS.some((g) => g.id === updates.goalFocus)) emp.goalFocus = updates.goalFocus;
   if (updates.role && STAFF_ROLES.some((r) => r.id === updates.role) && updates.role !== emp.role) {
     emp.role = updates.role;
@@ -2326,6 +2351,18 @@ export function repayCreditLine(state) {
   return { ok: true };
 }
 
+export function getIntroCampaignCost(state) {
+  const idea = STARTUP_IDEAS.find((item) => item.id === state.ideaId) || STARTUP_IDEAS[0];
+  return clamp(Math.round(idea.fairPrice / 2) * 50, 900, 2000);
+}
+
+function getCustomerIntake(current, requested, metrics) {
+  const capacity = Math.min(metrics.maxCapacity, Math.floor(metrics.supportCapacity * 1.35));
+  const spare = Math.max(0, capacity - current);
+  const efficiency = clamp((1.35 - current / metrics.supportCapacity) / 0.55, 0.1, 1);
+  return Math.min(spare, Math.round(requested * efficiency));
+}
+
 export function executeRoomAction(state, roomId, actionId) {
   if (state.gameOver || state.actionsLeft <= 0) return { ok: false, message: 'Keine Aktionspunkte mehr frei!' };
   const m = computeMetrics(state);
@@ -2334,7 +2371,7 @@ export function executeRoomAction(state, roomId, actionId) {
 
   if (roomId === 'cafe' && actionId === 'talk-customers') {
     state.actionsLeft -= 1;
-    const gainedCust = Math.round((3 + Math.floor(nextRandom(state) * 4)) * state.demandBonus);
+    const gainedCust = getCustomerIntake(state.customers, (3 + Math.floor(nextRandom(state) * 4)) * state.demandBonus, m);
     if (state.productLevel === 1) state.productLevel = 2;
     state.customers = Math.min(m.maxCapacity, state.customers + gainedCust);
     state.hype = clamp(state.hype + 3, 0, 100);
@@ -2411,7 +2448,7 @@ export function executeRoomAction(state, roomId, actionId) {
   if (roomId === 'hype') {
     const creatorCost = state.archetypeId === 'reichweiten-profi' ? 7500 : 10000;
     const campaigns = {
-      social: { name: state.isRealEstateStartup ? '3D-Exposé & Portal-Boost' : 'ClipStrom-Impuls', cost: 2000, baseViews: 34000, cust: 8, funnel: 14, hype: 12 },
+      social: { name: state.isRealEstateStartup ? '3D-Exposé & Portal-Boost' : 'ClipStrom-Impuls', cost: getIntroCampaignCost(state), baseViews: 34000, cust: 8, funnel: 14, hype: 12 },
       'ki-ads': { name: state.isRealEstateStartup ? 'Eigentümer-Ankaufsbriefe' : 'Performance-Sprint', cost: 8000, baseViews: 98000, cust: 24, funnel: 28, hype: 14 },
       influencer: { name: state.isRealEstateStartup ? 'Architektur- & Fachmedien-Reportage' : 'Creator-Kooperation', cost: creatorCost, baseViews: 165000, cust: 31, funnel: 38, hype: 22 },
       global: { name: 'Überregionale Offensive', cost: 35000, baseViews: 560000, cust: 96, funnel: 112, hype: 30, minMarkets: 2 }
@@ -2421,7 +2458,7 @@ export function executeRoomAction(state, roomId, actionId) {
     state.cash -= camp.cost;
     state.actionsLeft -= 1;
     const mktPower = (1 + m.rolePower.marketer * 0.16 + state.marketing.abConversionBonus) * (arch.mods.hypeMod || 1) * state.demandBonus;
-    const instantCust = Math.max(2, Math.round(camp.cust * mktPower));
+    const instantCust = getCustomerIntake(state.customers, Math.max(2, Math.round(camp.cust * mktPower)), m);
     const funnelAdded = Math.max(4, Math.round(camp.funnel * mktPower));
     state.customers = Math.min(m.maxCapacity, state.customers + instantCust);
     state.demandFunnel += funnelAdded;
@@ -3924,13 +3961,14 @@ export function advanceMonth(state, opts = {}) {
     const priceAppeal = clamp(idea.fairPrice / Math.max(10, state.price), 0.45, 1.45);
     const funnelConv = Math.round(state.demandFunnel * 0.48 * priceAppeal);
     state.demandFunnel = Math.max(2, Math.round(state.demandFunnel * 0.35));
-    const organicNew = Math.round((state.hype * 0.18 + state.productLevel * 1.4) * state.markets * state.demandBonus * priceAppeal * satOrganicMult);
+    const productReadiness = clamp(0.35 + (state.productLevel - 2) * 0.13, 0.25, 1);
+    const organicNew = Math.round((state.hype * 0.18 + state.productLevel * 1.4) * state.markets * state.demandBonus * priceAppeal * satOrganicMult * productReadiness);
     const salesNew = Math.round(mBefore.rolePower.sales * (9 + nextRandom(state) * 5));
     const totalNew = Math.max(0, mktInstantCust + funnelConv + organicNew + salesNew);
 
     let churned = Math.min(state.customers, Math.round(state.customers * mBefore.churnRate));
-    const retained = state.customers - churned;
-    state.customers = Math.min(mBefore.maxCapacity, Math.max(0, state.customers + totalNew - churned));
+    const retained = Math.min(mBefore.maxCapacity, state.customers - churned);
+    state.customers = retained + getCustomerIntake(retained, totalNew, mBefore);
     if (ledger) {
       ledger.customersGained = Math.max(0, state.customers - retained);
       ledger.customersLost = churned + Math.max(0, retained - state.customers);

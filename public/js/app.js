@@ -53,6 +53,7 @@ import {
   getNextStageInfo,
   refreshApplicantPool,
   hireApplicant,
+  getApplicantContracts,
   updateEmployeeProfile,
   careForEmployee,
   trainEmployee,
@@ -105,6 +106,7 @@ import {
   takeCreditLine,
   repayCreditLine,
   executeRoomAction,
+  getIntroCampaignCost,
   resolveInvestorOffer,
   executeIpo,
   investAsBusinessAngel,
@@ -3737,6 +3739,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
   if (roomId === 'hype') {
     const mk = g.marketing;
     const creatorCost = g.archetypeId === 'reichweiten-profi' ? 7500 : 10000;
+    const introCost = getIntroCampaignCost(g);
     return `
       <div class="white-panel">
         <h3>🎛️ ${g.isRealEstateStartup ? 'Vermarktungs- & Deal-Sourcing-Steuerpult' : 'Präzises Marketing-Steuerpult'} (0 AP · monatlich)</h3>
@@ -3794,7 +3797,11 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
       <div class="white-panel">
         <h3>📡 Sofort-Kampagnen (1 AP · Interessenten: ${g.demandFunnel}${g.isRealEstateStartup ? ' · +16% MaBV-Vorvertrieb!' : ''})</h3>
         <div class="method-grid-2">
-          <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="social" ${noAp || g.cash < 2000 ? 'disabled' : ''}><strong>${g.isRealEstateStartup ? '🏠 3D-Exposé & Portal-Boost' : '📱 ClipStrom-Impuls'}</strong><div class="method-cost">-2.000 €</div><div style="font-size:0.74rem;">Schnelle Reichweite &amp; +12 Strahlkraft</div></button>
+          <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="social" ${noAp || g.cash < introCost ? 'disabled' : ''}>
+            <strong>${g.isRealEstateStartup ? 'Exposé bewerben' : 'ClipStrom-Impuls'}</strong>
+            <span class="method-cost">-${formatEUR(introCost)}</span>
+            <span class="u-text-xs">Neue Interessenten und +12 Strahlkraft</span>
+          </button>
           <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="ki-ads" ${noAp || g.cash < 8000 ? 'disabled' : ''}><strong>${g.isRealEstateStartup ? '✉️ Eigentümer-Ankaufsbriefe' : '🎯 Performance-Sprint'}</strong><div class="method-cost">-8.000 €</div><div style="font-size:0.74rem;">Starker Abschluss-Schub</div></button>
           <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="influencer" ${noAp || g.cash < creatorCost ? 'disabled' : ''}><strong>${g.isRealEstateStartup ? '🏛️ Architektur-Reportage' : '🤳 Creator-Deal'}</strong><div class="method-cost">-${formatEUR(creatorCost)}</div><div style="font-size:0.74rem;">+22 Strahlkraft &amp; Vertrauen</div></button>
           <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="global" ${noAp || g.cash < 35000 || g.markets < 2 ? 'disabled' : ''}><strong>🌐 Überregionale Offensive</strong><div class="method-cost">-35.000 €</div><div style="font-size:0.74rem;">${g.markets < 2 ? '🔒 Ab 2 Regionen' : 'Große Marktwelle'}</div></button>
@@ -3835,22 +3842,29 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
       </div>
 
       <div class="white-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <h3 style="margin:0;">📬 Initiativbewerbungen (${g.applicantPool.length} im Postfach · 1 AP · 900 €)</h3>
-        </div>
-        <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px;">Jeden Monat treffen 1–3 unaufgeforderte Bewerbungen automatisch ein (keine endlose Katalog-Auswahl!).</div>
+        <h3>Initiativbewerbungen (${g.applicantPool.length})</h3>
+        <p class="u-text-xs txt-muted">Eine Einstellung kostet einmalig 900 € und 1 AP. Die Beträge bei den Verträgen zeigen die monatlichen Arbeitgeberkosten.</p>
+        ${!g.job.employed && g.employees.length === 0 ? '<p class="u-text-xs txt-muted">Mit der ersten Einstellung erhältst du sofort einen zusätzlichen Aktionspunkt und jeden Monat mehr Spielraum.</p>' : ''}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
           <button type="button" class="btn-soft" style="${ui.peopleRoleFilter === 'all' ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-role" data-role="all">Alle</button>
           ${STAFF_ROLES.map((r) => `<button type="button" class="btn-soft" style="${ui.peopleRoleFilter === r.id ? 'background:var(--brand-indigo);color:#fff;' : ''}" data-action="filter-role" data-role="${r.id}">${r.emoji} ${esc(roleLabel(r.id).short)}</button>`).join('')}
         </div>
         <div class="emp-roster-list">
           ${filteredApps.length === 0
-            ? `<div style="padding:10px;border-radius:10px;background:var(--surface-soft);font-size:0.78rem;color:var(--text-muted);">Aktuell keine passende Initiativbewerbung im Postfach. Warte auf den nächsten Monat oder nutze unten die Zeitarbeitsfirma!</div>`
+            ? '<p class="u-text-sm txt-muted">Keine passende Bewerbung. Im nächsten Monat kommen neue Bewerbungen hinzu.</p>'
             : filteredApps
                 .slice(0, 5)
                 .map((app) => {
-                  const baseRole = STAFF_ROLES.find((r) => r.id === app.role) || STAFF_ROLES[0];
-                  return `<div class="emp-card"><div class="emp-avatar">${renderCharacterAvatar(app.avatarSeed, baseRole.emoji, '#fae8ff')}</div><div class="emp-body"><strong>${esc(app.name)}</strong> <span class="rank-badge">${esc(SENIORITY_LEVELS[app.seniority].title)}</span><div style="font-size:0.76rem;">${baseRole.emoji} ${esc(roleLabel(app.role).name)} · Skill <strong>${app.skill}</strong></div><div style="font-size:0.72rem;color:var(--brand-indigo);font-weight:700;">✨ ${esc(app.trait)} · ${formatEUR(app.salary)}/M.</div></div><button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="hire-applicant" data-id="${app.id}" ${noAp || g.cash < 900 ? 'disabled' : ''}>+ Einstellen</button></div>`;
+                  const blocked = noAp || g.cash < 900 || m.usedDesks + 1 > m.hq.maxDesks;
+                  return `<article class="gw-card u-stack-xs" data-applicant-role="${esc(app.role)}">
+                    <strong>${esc(app.name)}</strong>
+                    <span class="u-text-xs txt-muted">${esc(roleLabel(app.role).name)} · ${esc(SENIORITY_LEVELS[app.seniority].title)} · Fachkenntnis ${app.skill}</span>
+                    <div class="applicant-contracts">
+                      ${getApplicantContracts(app).map((offer) => `<button type="button" class="btn-soft" data-action="hire-applicant" data-contract="${offer.id}" data-id="${esc(app.id)}" ${blocked ? 'disabled' : ''}>
+                        ${offer.label} · ${formatEUR(offer.employerCost)}/M.
+                      </button>`).join('')}
+                    </div>
+                  </article>`;
                 })
                 .join('')}
         </div>
@@ -4366,7 +4380,13 @@ function renderOverlays() {
                 <div><label style="font-size:0.7rem;color:var(--text-muted);">Titel</label><input id="emp-inp-title" class="clean-input" style="padding:6px 8px;font-size:0.82rem;" placeholder="${esc(sectorRoleName)}" value="${esc(emp.customTitle || '')}" /></div>
                 <div><label style="font-size:0.7rem;color:var(--text-muted);">Abteilung</label><select id="emp-sel-role" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${STAFF_ROLES.map((r) => `<option value="${r.id}" ${r.id === emp.role ? 'selected' : ''}>${r.emoji} ${esc(labels.roles?.[r.id]?.short || r.short)}</option>`).join('')}</select></div>
                 <div><label style="font-size:0.7rem;color:var(--text-muted);">Arbeitsmodell</label><select id="emp-sel-wm" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${WORK_MODELS.map((w) => `<option value="${w.id}" ${w.id === emp.workModel ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select></div>
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Stundenumfang</label><select id="emp-sel-hours" class="clean-input" style="padding:6px 8px;font-size:0.82rem;"><option value="100" ${(emp.hoursPct || 100) === 100 ? 'selected' : ''}>100 % Vollzeit</option><option value="80" ${emp.hoursPct === 80 ? 'selected' : ''}>80 % Teilzeit</option><option value="60" ${emp.hoursPct === 60 ? 'selected' : ''}>60 % Teilzeit</option></select></div>
+                <div><label for="emp-sel-hours" class="u-text-xs txt-muted">Stundenumfang</label>
+                  <select id="emp-sel-hours" class="clean-input" ${emp.contract === 'student' ? 'disabled' : ''}>
+                    ${emp.contract === 'student'
+                      ? '<option value="50">Werkstudium (50 %)</option>'
+                      : [100, 80, 60].map((value) => `<option value="${value}" ${(emp.hoursPct || 100) === value ? 'selected' : ''}>${value} % ${value === 100 ? 'Vollzeit' : 'Teilzeit'}</option>`).join('')}
+                  </select>
+                </div>
                 <div><label style="font-size:0.7rem;color:var(--text-muted);">Zielvereinbarung</label><select id="emp-sel-goal" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${EMPLOYEE_GOALS.map((gl) => `<option value="${gl.id}" ${gl.id === (emp.goalFocus || 'balanced') ? 'selected' : ''}>${esc(gl.label.split(' (')[0])}</option>`).join('')}</select></div>
               </div>
               <button type="button" class="btn-soft" style="margin-top:8px;border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="save-emp-profile" data-emp="${emp.id}">💾 Personalakte speichern</button>
@@ -6152,11 +6172,11 @@ document.addEventListener('click', async (e) => {
       break;
     case 'hire-applicant':
       if (ui.game) {
-        const res = hireApplicant(ui.game, el.dataset.id);
+        const res = hireApplicant(ui.game, el.dataset.id, el.dataset.contract);
         playTone(res.ok ? 'win' : 'warn');
         if (res.confetti) spawnConfetti();
         if (res.message) showToast(res.message);
-        else if (res.employee) showToast(`🤝 ${res.employee.name} eingestellt!`);
+        else if (res.employee) showToast(`${res.employee.name} eingestellt.`);
         saveGame();
         render();
       }

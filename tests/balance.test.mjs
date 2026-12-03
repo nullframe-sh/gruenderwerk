@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, runAutomationApSprint } from '../public/js/engine.js';
+import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
 import { claimStoryChapter, getCurrentStoryChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
+import { runBalanceScenarios } from '../tools/balance-sim.mjs';
 
 function playMonths(seed, months) {
   const g = createNewGame({ mode: 'casual', ideaId: 'gaming-studio', incorporateImmediate: true, groupCode: seed });
@@ -146,4 +147,43 @@ test('Ein alter Aktionsdialog wird nach dem Laden zur Rückmeldung im Raum', () 
   assert.ok(executeRoomAction(game, 'lab', 'solid-build').ok);
   assert.equal(game.lastRoomAction.month, game.month);
   assert.notEqual(game.lastRoomAction.title, 'Altes Ergebnis');
+});
+
+test('Werkstudium verbessert Betreuung und erhöht das AP-Kontingent zum angezeigten Preis', () => {
+  const game = makeMonthGame();
+  endMonth(game);
+  const applicant = game.applicantPool.find((candidate) => candidate.role === 'support' && candidate.seniority === 0);
+  const offer = getApplicantContracts(applicant).find((contract) => contract.id === 'student');
+  const before = computeMetrics(game);
+  const actionsLeft = game.actionsLeft;
+  const hiring = hireApplicant(game, applicant.id, offer.id);
+  assert.ok(hiring.ok);
+  const after = computeMetrics(game);
+  assert.ok(after.supportCapacity > before.supportCapacity);
+  assert.equal(after.maxAp, before.maxAp + 1);
+  assert.equal(game.actionsLeft, actionsLeft);
+  assert.equal(after.totalPersonnelCost - before.totalPersonnelCost, offer.employerCost);
+  updateEmployeeProfile(game, hiring.employee.id, { hoursPct: 100 });
+  assert.equal(hiring.employee.hoursPct, 50);
+});
+
+test('Frühe Einstellungen schlagen Solo-Läufe in Gaming, Software und Immobilien', () => {
+  for (const ideaId of ['gaming-studio', 'ki-suite', 'immo-bestand']) {
+    for (const seed of ['BALANCE', 'SEED2']) {
+      const [idle, development, solo, team] = runBalanceScenarios({ ideaId, seed, months: 24 });
+      const scenario = `${ideaId}/${seed}`;
+      const firstHire = team.rows.find((row) => row.employees > 0)?.month;
+      assert.ok(firstHire >= 3 && firstHire <= 6, scenario);
+      assert.equal(team.rows.at(-1).month, 24, scenario);
+      assert.equal(team.rows.at(-1).terminalReason, null, scenario);
+      for (const withoutTeam of [idle, development, solo]) {
+        const month12 = withoutTeam.rows[11];
+        const month24 = withoutTeam.rows[23];
+        assert.ok(!month12 || month12.valuation < 500000, scenario);
+        assert.ok(!month24 || month24.terminalReason || team.rows[23].valuation > month24.valuation, scenario);
+      }
+      assert.ok(team.errorMedian < 50, scenario);
+      if (ideaId !== 'immo-bestand') assert.ok(idle.rows.at(-1).month <= 12, scenario);
+    }
+  }
 });
