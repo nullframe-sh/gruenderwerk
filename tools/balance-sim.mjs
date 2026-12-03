@@ -40,7 +40,6 @@ const strategies = {
 };
 
 function resolveChoices(g) {
-  g.pendingReportModal = null;
   if (g.pendingEventModal) resolveWorldEvent(g, 0);
   if (!g.gameOver && g.pendingInvestorModal) resolveInvestorOffer(g, 'decline');
 }

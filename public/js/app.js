@@ -63,6 +63,7 @@ import {
   sellSpinoffStake,
   developApUpgrade,
   runAutomationApSprint,
+  getAutomationSprint,
   developCostUpgrade,
   searchForInvestors,
   setTaxAdvisorTier,
@@ -3247,9 +3248,7 @@ function renderApAndCostRdPanel(g, m) {
   const effApCost = nextApTier
     ? Math.round(nextApTier.cost * (1 - Math.min(0.3, m.rolePower.ai * 0.08 + m.devDiscount * 0.5)))
     : 0;
-  const sprintWait = Math.max(0, 2 - (g.month - (g.operations?.lastSprintMonth || -5)));
-  const sprintReady = sprintWait === 0;
-  const sprintCost = Math.max(1600, Math.round(3600 * (1 - Math.min(0.45, m.rolePower.ai * 0.12))));
+  const { wait: sprintWait, cost: sprintCost } = getAutomationSprint(g, m);
 
   return `
     <div class="white-panel">
@@ -3276,9 +3275,10 @@ function renderApAndCostRdPanel(g, m) {
             </div>`
       }
 
-      <button type="button" class="btn-soft btn--good u-w-full" data-action="dev-ap-sprint" ${!sprintReady || g.cash < sprintCost ? 'disabled' : ''}>
-        ${sprintReady ? `Automatisierungs-Sprint starten (-${formatEUR(sprintCost)} · 0 AP → sofort +1 AP)` : `Automatisierungs-Sprint in ${sprintWait} Mon. wieder bereit`}
+      <button type="button" class="btn-soft btn--good u-w-full" data-action="dev-ap-sprint" ${sprintWait || g.cash < sprintCost ? 'disabled' : ''}>
+        ${sprintWait ? `Automatisierungs-Sprint in ${sprintWait} Mon. wieder verfügbar` : `Automatisierungs-Sprint für 1 AP (${formatEUR(sprintCost)})`}
       </button>
+      <p class="u-text-xs txt-muted u-mt-1">Der Sprint ist alle zwölf Monate möglich. Der Preis steigt nach jeder Nutzung.</p>
 
       <h3 class="u-mt-4">${icon('wrench', 16)} Dauerhafte Kostensenkung durch F&amp;E (0 AP)</h3>
       <div class="u-stack-sm">
@@ -3718,6 +3718,18 @@ function renderBankAndTaxAndRealtySection(g, m) {
   `;
 }
 
+function renderRoomActionResult(g, roomId) {
+  const result = g.lastRoomAction;
+  if (result?.roomId !== roomId || result.month !== g.month) return '';
+  return `<section class="gw-callout gw-callout--info u-stack-xs u-mt-3" id="room-action-result" tabindex="-1" aria-label="Ergebnis der letzten Aktion">
+    <strong>${esc(stripEmojis(result.title))}</strong>
+    ${result.summary ? `<p class="u-m-0">${esc(stripEmojis(result.summary))}</p>` : ''}
+    <dl class="room-action-kpis">
+      ${(result.kpis || []).map(({ label, value }) => `<div><dt>${esc(stripEmojis(label))}</dt><dd>${esc(stripEmojis(value))}</dd></div>`).join('')}
+    </dl>
+  </section>`;
+}
+
 function renderOtherRoomColumns(roomId, g, m, labels) {
   const noAp = g.actionsLeft <= 0;
 
@@ -3787,6 +3799,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
           <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="influencer" ${noAp || g.cash < creatorCost ? 'disabled' : ''}><strong>${g.isRealEstateStartup ? '🏛️ Architektur-Reportage' : '🤳 Creator-Deal'}</strong><div class="method-cost">-${formatEUR(creatorCost)}</div><div style="font-size:0.74rem;">+22 Strahlkraft &amp; Vertrauen</div></button>
           <button type="button" class="method-card" data-action="room-act" data-room="hype" data-id="global" ${noAp || g.cash < 35000 || g.markets < 2 ? 'disabled' : ''}><strong>🌐 Überregionale Offensive</strong><div class="method-cost">-35.000 €</div><div style="font-size:0.74rem;">${g.markets < 2 ? '🔒 Ab 2 Regionen' : 'Große Marktwelle'}</div></button>
         </div>
+        ${renderRoomActionResult(g, roomId)}
       </div>
     `;
   }
@@ -3943,6 +3956,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
             <button type="button" class="method-card" data-action="room-act" data-room="lab" data-id="research" ${noAp || g.cash < cRes ? 'disabled' : ''}><strong>🔬 ${esc(lm.research.title)}</strong><div class="method-cost">-${formatEUR(cRes)}</div><div style="font-size:0.74rem;">${esc(lm.research.desc)}</div></button>
             <button type="button" class="method-card" data-action="room-act" data-room="lab" data-id="vibecoding" ${noAp || g.cash < cVibe ? 'disabled' : ''}><strong>🤖 ${esc(lm.vibecoding.title)}</strong><div class="method-cost">-${formatEUR(cVibe)}</div><div style="font-size:0.74rem;">${esc(lm.vibecoding.desc)}</div></button>
           </div>
+          ${renderRoomActionResult(g, roomId)}
         </div>
         ${renderApAndCostRdPanel(g, m)}
       </div>
@@ -3958,6 +3972,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
       <div class="white-panel" style="text-align:center;">
         <h3>💬 ${g.isRealEstateStartup ? 'Eigentümer- & Mieter-Dialog' : 'Kundendialog starten'}</h3>
         <button type="button" class="btn-cta" data-action="room-act" data-room="cafe" data-id="talk-customers" ${noAp ? 'disabled' : ''}>☕ ${g.isRealEstateStartup ? 'Off-Market-Gespräch führen · gratis (1 AP)' : 'Mit Kundschaft sprechen · gratis (1 AP)'}</button>
+        ${renderRoomActionResult(g, roomId)}
       </div>
     `;
   }
@@ -4045,6 +4060,7 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
     <div class="white-panel" style="text-align:center;">
       <h3>🎬 Live-Inszenierung</h3>
       <button type="button" class="btn-cta" data-action="room-act" data-room="studio" data-id="pr-stunt" ${noAp || g.cash < 3000 ? 'disabled' : ''}>🎬 Live-Stunt produzieren · -3.000 € (1 AP)</button>
+      ${renderRoomActionResult(g, roomId)}
     </div>
   `;
 }
@@ -4452,23 +4468,6 @@ function renderOverlays() {
             <button type="button" class="mode-choice active-casual" data-action="incorporate" data-form="ug"><strong>🐣 UG (haftungsbeschränkt) ${noraAdvice.recommendedId === 'ug' ? '⭐' : ''}</strong><div style="color:var(--coral);font-weight:800;">-500 €</div><span style="font-size:0.78rem;">Schont dein Startkapital optimal.</span></button>
             <button type="button" class="mode-choice active-ceo" data-action="incorporate" data-form="gmbh" ${g.cash < 13000 ? 'disabled' : ''}><strong>🏛️ GmbH ${noraAdvice.recommendedId === 'gmbh' ? '⭐' : ''}</strong><div style="color:var(--coral);font-weight:800;">-1.200 € (ab 13k €)</div><span style="font-size:0.78rem;">+6 Strahlkraft &amp; +8 % Bewertungs-Vertrauen.</span></button>
           </div>
-        </div>
-      </div>
-    `;
-  }
-
-  // 3) Report Modal
-  if (ui.screen === 'play' && g && g.pendingReportModal) {
-    const rep = g.pendingReportModal;
-    return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:560px;text-align:center;">
-          <div style="font-size:2.3rem;">${rep.emoji}</div>
-          <h2 style="margin:6px 0 8px;">${esc(rep.title)}</h2>
-          <p style="color:var(--text-body);margin:0 0 12px;">${esc(rep.summary)}</p>
-          <div class="report-kpi-grid">${rep.kpis.map((k) => `<div class="report-kpi-box"><div style="font-size:0.73rem;color:var(--text-muted);">${esc(k.label)}</div><strong style="color:var(--brand-indigo);">${esc(k.value)}</strong></div>`).join('')}</div>
-          ${rep.quote ? `<blockquote style="background:var(--surface-soft);padding:11px;border-radius:12px;font-style:italic;margin:10px 0;">${esc(rep.quote)}</blockquote>` : ''}
-          <button type="button" class="btn-cta" data-action="close-report">Weiter 👍</button>
         </div>
       </div>
     `;
@@ -6430,17 +6429,10 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         const res = executeRoomAction(ui.game, el.dataset.room, el.dataset.id);
         playTone(res.ok ? 'action' : 'warn');
-        if (res.confetti) spawnConfetti();
-        if (!res.ok && res.message) showToast(res.message);
+        if (res.message) showToast(res.message);
         saveGame();
         render();
-      }
-      break;
-    case 'close-report':
-      if (ui.game) {
-        ui.game.pendingReportModal = null;
-        saveGame();
-        render();
+        if (res.ok) document.getElementById('room-action-result')?.focus({ preventScroll: true });
       }
       break;
     case 'inspect-contract':

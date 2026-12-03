@@ -431,6 +431,17 @@ input:disabled,
 
 .month-report__footer .btn { min-height: 44px; }
 
+.room-action-kpis {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gw-space-2) var(--gw-space-4);
+  font-size: var(--gw-text-sm);
+}
+
+.room-action-kpis dt { color: var(--gw-ink-2); }
+.room-action-kpis dd { margin: 0; font-weight: 700; }
+
 @media (max-width: 460px) {
   .month-report__summary {
     display: block;

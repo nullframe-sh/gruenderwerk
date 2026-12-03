@@ -110,6 +110,10 @@ import { createRng, clamp, nextRandom } from './prng.js';
 export const START_CEO_GROSS_SALARY = 1600;
 
 export function ensureV6State(state) {
+  if (state.pendingReportModal) {
+    state.lastRoomAction ||= { ...state.pendingReportModal, roomId: state.view, month: state.month };
+    delete state.pendingReportModal;
+  }
   if (!state.investorState) {
     state.investorState = {
       lastInboundOfferMonth: 0,
@@ -436,7 +440,7 @@ export function createNewGame(config) {
       }
     ],
     cafeQuotes: [],
-    pendingReportModal: null,
+    lastRoomAction: null,
     pendingInvestorModal: null,
     pendingEventModal: null,
     usedEventIds: [],
@@ -2100,21 +2104,26 @@ export function developApUpgrade(state) {
   return { ok: true, confetti: true, message: `⚡ ${tier.name} entwickelt: Dauerhaft +1 AP pro Monat!` };
 }
 
-export function runAutomationApSprint(state) {
-  ensureV6State(state);
-  if (state.month - state.operations.lastSprintMonth < 2) {
-    return { ok: false, message: 'Automatisierungs-Sprint ist alle 2 Monate nutzbar.' };
-  }
-  const m = computeMetrics(state);
-  const sprintCost = Math.max(1600, Math.round(3600 * (1 - Math.min(0.45, m.rolePower.ai * 0.12))));
-  if (state.cash < sprintCost) return { ok: false, message: `${sprintCost.toLocaleString('de-DE')} € benötigt.` };
+export function getAutomationSprint(state, metrics = computeMetrics(state)) {
+  const last = state.operations?.lastSprintMonth || 0;
+  const uses = state.operations?.sprintUses ?? Number(last > 0);
+  const wait = last > 0 ? Math.max(0, last + 12 - state.month) : 0;
+  const baseCost = Math.round(3600 * (1 - Math.min(0.45, metrics.rolePower.ai * 0.12)));
+  return { wait, cost: Math.round(baseCost * (1 + uses * 0.5)), uses };
+}
 
-  state.cash -= sprintCost;
-  state.taxes.rndPoolSpend += sprintCost;
+export function runAutomationApSprint(state) {
+  const { wait, cost, uses } = getAutomationSprint(state);
+  if (wait) return { ok: false, message: `Automatisierungs-Sprint in ${wait} Monaten wieder verfügbar.` };
+  if (state.cash < cost) return { ok: false, message: `${cost.toLocaleString('de-DE')} € benötigt.` };
+
+  state.cash -= cost;
+  state.taxes.rndPoolSpend += cost;
   state.operations.lastSprintMonth = state.month;
+  state.operations.sprintUses = uses + 1;
   state.actionsLeft += 1;
   state.knowledge += 1;
-  return { ok: true, confetti: true, message: `⚡ Entwicklungs-Sprint abgeschlossen: Sofort +1 Aktionspunkt für diesen Monat gewonnen!` };
+  return { ok: true, message: 'Geschafft. Für diesen Monat steht ein weiterer Aktionspunkt zur Verfügung.' };
 }
 
 export function developCostUpgrade(state, upgradeId) {
@@ -2339,16 +2348,16 @@ export function executeRoomAction(state, roomId, actionId) {
       ? '„Mein Nachbar möchte sein 8-Parteien-Haus altersbedingt ohne Makler in gute Hände abgeben!“'
       : '„Genau diese Lösung spart uns jede Woche spürbar Zeit und Geld!“';
     state.cafeQuotes.unshift(q);
-    state.pendingReportModal = {
-      title: state.isRealEstateStartup ? '☕ Eigentümer- & Mieter-Treff' : '☕ Kundendialog in der Rösterei',
-      emoji: '💬',
+    state.lastRoomAction = {
+      roomId, month: state.month,
+      title: state.isRealEstateStartup ? 'Gespräch mit Eigentümern und Mietern' : 'Kundengespräch',
       summary: state.isRealEstateStartup
-        ? 'Wertvolle Kontakte geknüpft — erstes Exposé im Leitstand ist jetzt provisionsfrei (Off-Market)!'
-        : 'Direktes Marktfeedback gesammelt!',
+        ? 'Das erste Exposé im Leitstand ist jetzt provisionsfrei.'
+        : 'Die Kundschaft hat Rückmeldung zum Produkt gegeben.',
       kpis: [
         { label: labels.customerNoun, value: `+${gainedCust}` },
         { label: 'Kompetenz-Stufe', value: `Stufe ${state.productLevel}` },
-        { label: 'Wissen', value: '+1 🧠' }
+        { label: 'Wissen', value: '+1' }
       ],
       quote: q
     };
@@ -2385,14 +2394,14 @@ export function executeRoomAction(state, roomId, actionId) {
     }
     state.productLevel = Math.min(SCALING_CAPS.productLevel, state.productLevel + lvlGain);
     const afterM = computeMetrics(state);
-    state.pendingReportModal = {
-      title: `⚙️ ${labels.productNoun} · Stufe ${state.productLevel}`,
-      emoji: '🧪',
+    state.lastRoomAction = {
+      roomId, month: state.month,
+      title: `${labels.productNoun} · Stufe ${state.productLevel}`,
       summary: getProductStageName(state.productLevel, state.ideaId),
       kpis: [
         { label: 'Stufe', value: `Stufe ${state.productLevel} (+${lvlGain})` },
         { label: 'Abwanderung', value: `${Math.round(afterM.churnRate * 100)} %/M.` },
-        { label: 'Förder-Erstattung +', value: `+${Math.round(cost * 0.25).toLocaleString('de-DE')} €` }
+        { label: 'Zur Forschungszulage anrechenbar', value: `${Math.round(cost * 0.25).toLocaleString('de-DE')} €` }
       ]
     };
     checkMilestonesAndRaces(state);
@@ -2419,10 +2428,9 @@ export function executeRoomAction(state, roomId, actionId) {
     state.hype = clamp(state.hype + camp.hype, 0, 100);
     // Boostet bei Bauträgern auch laufende MaBV-Vorverkäufe!
     state.realEstate.devProjects.forEach((p) => { if (p.phase === 3) p.presalePct = Math.min(100, p.presalePct + 16); });
-    state.pendingReportModal = {
-      title: `📡 ${camp.name}`,
-      emoji: '📈',
-      summary: 'Vermarktungs-Aktion erfolgreich abgeschlossen:',
+    state.lastRoomAction = {
+      roomId, month: state.month,
+      title: camp.name,
       kpis: [{ label: 'Abschlüsse', value: `+${instantCust}` }, { label: 'Interessenten', value: `+${funnelAdded}` }]
     };
     checkMilestonesAndRaces(state);
@@ -2436,10 +2444,10 @@ export function executeRoomAction(state, roomId, actionId) {
     if (nextRandom(state) < 0.55) {
       state.hype = clamp(state.hype + 22, 0, 100);
       state.customers = Math.min(m.maxCapacity, state.customers + 10);
-      state.pendingReportModal = { title: state.isRealEstateStartup ? '🎬 Richtfest begeistert die Stadt!' : '🎬 Viraler Volltreffer!', emoji: '🎆', summary: 'Großartiges Presse-Echo!', kpis: [{ label: 'Strahlkraft', value: '+22 🔥' }] };
+      state.lastRoomAction = { roomId, month: state.month, title: state.isRealEstateStartup ? 'Bericht über das Richtfest' : 'Der Beitrag verbreitet sich', kpis: [{ label: 'Strahlkraft', value: '+22' }] };
     } else {
       state.hype = clamp(state.hype + 8, 0, 100);
-      state.pendingReportModal = { title: '📰 Solider Lokalbericht', emoji: '📰', summary: 'Sympathische Sichtbarkeit.', kpis: [{ label: 'Strahlkraft', value: '+8 🔥' }] };
+      state.lastRoomAction = { roomId, month: state.month, title: 'Bericht in der Lokalpresse', kpis: [{ label: 'Strahlkraft', value: '+8' }] };
     }
     return { ok: true };
   }

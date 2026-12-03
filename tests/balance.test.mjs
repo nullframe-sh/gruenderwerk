@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNewGame, advanceMonth, computeMetrics, executeRoomAction } from '../public/js/engine.js';
+import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, runAutomationApSprint } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
 import { claimStoryChapter, getCurrentStoryChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
@@ -118,4 +118,32 @@ test('Kapitelstart übernimmt den aktuellen Kundenstand als Ausgangspunkt', () =
   game.customers = 55;
   assert.equal(getCurrentStoryChapter(game, computeMetrics(game)).ready, true);
   assert.equal(computeTargetPhaseIndex(game), 0);
+});
+
+test('Automatisierungs-Sprint ist jährlich verfügbar und kostet beim nächsten Mal mehr', () => {
+  const game = makeMonthGame();
+  const first = getAutomationSprint(game);
+  assert.equal(first.wait, 0);
+  assert.ok(runAutomationApSprint(game).ok);
+  game.month = 12;
+  assert.equal(runAutomationApSprint(game).ok, false);
+  game.month = 13;
+  const second = getAutomationSprint(game);
+  assert.equal(second.wait, 0);
+  assert.equal(second.cost, 1.5 * first.cost);
+  delete game.operations.sprintUses;
+  assert.deepEqual(getAutomationSprint(game), second);
+});
+
+test('Ein alter Aktionsdialog wird nach dem Laden zur Rückmeldung im Raum', () => {
+  const game = makeMonthGame();
+  game.view = 'lab';
+  game.pendingReportModal = { title: 'Altes Ergebnis', kpis: [] };
+  computeMetrics(game);
+  assert.equal(game.pendingReportModal, undefined);
+  assert.equal(game.lastRoomAction.roomId, 'lab');
+  assert.equal(game.lastRoomAction.title, 'Altes Ergebnis');
+  assert.ok(executeRoomAction(game, 'lab', 'solid-build').ok);
+  assert.equal(game.lastRoomAction.month, game.month);
+  assert.notEqual(game.lastRoomAction.title, 'Altes Ergebnis');
 });
