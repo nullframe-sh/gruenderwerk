@@ -11,12 +11,12 @@ export const FINANCE_GLOSSARY = [
   {
     term: 'Umsatz',
     plain: 'Einnahmen',
-    desc: 'Alles Geld, das deine Kunden im Monat bei dir bezahlen — bevor Miete, Gehälter und Steuern abgezogen werden.'
+    desc: 'Alles Geld, das deine Kunden im Monat bei dir bezahlen, bevor Miete, Gehälter und Steuern abgezogen werden.'
   },
   {
     term: 'Fixkosten',
     plain: 'Feste Monats-Ausgaben',
-    desc: 'Kosten, die jeden Monat anfallen (z. B. Miete, Gehälter, Software) — egal ob viele oder wenige Kunden kaufen.'
+    desc: 'Kosten, die jeden Monat anfallen (z. B. Miete, Gehälter, Software), egal ob viele oder wenige Kunden kaufen.'
   },
   {
     term: 'Bewertung / Valuation',
@@ -51,7 +51,7 @@ export const FINANCE_GLOSSARY = [
   {
     term: 'Gewerbesteuer',
     plain: 'Stadt-Steuer auf Gewinn',
-    desc: 'Eine Steuer, die deine Stadt oder Gemeinde auf deinen Firmengewinn erhebt — je nach Ort unterschiedlich hoch.'
+    desc: 'Eine Steuer, die deine Stadt oder Gemeinde auf deinen Firmengewinn erhebt, je nach Ort unterschiedlich hoch.'
   },
   {
     term: 'Wegzugssteuer',
@@ -67,29 +67,29 @@ export const FINANCE_GLOSSARY = [
 
 export const TUTORIAL_STEPS = [
   {
-    title: '1/5 · Willkommen im Fokus-Modus 🌱',
-    icon: '👩‍💼',
-    text: 'Hi, ich bin Nora! Damit dich nichts erschlägt, startest du im übersichtlichen Einsteiger-Modus ohne Finanzchinesisch. Oben kannst du jederzeit auf „⚡ Profi“ umschalten, wenn du alle Experten-Menüs sehen willst.'
+    title: 'Willkommen im Kontor',
+    icon: '',
+    text: 'Ich bin Nora. Zum Start sind die vier wichtigsten Räume geöffnet, und das Hauptbuch zeigt die zentralen Kennzahlen. Über das Menü kannst du jederzeit zwischen Einsteiger- und Profi-Ansicht wechseln.'
   },
   {
-    title: '2/5 · Dein Konto & Monats-Plus 💶',
-    icon: '📊',
-    text: 'Ganz oben siehst du dein verfügbares Geld und dein Monats-Plus (oder Minus). Wenn dir jemals ein Begriff unklar ist, klicke einfach oben auf „📖 Klartext“ — dort erkläre ich jedes Wort in einem Satz.'
+    title: 'Kasse und Prognose im Blick',
+    icon: '',
+    text: 'Oben in der Leiste siehst du deine Firmenkasse und die erwartete Änderung beim nächsten Monatsabschluss. Unklare Begriffe schlägst du jederzeit im Finanz-Lexikon über das Menü nach.'
   },
   {
-    title: '3/5 · Aktionen & Monat beenden ⚡',
-    icon: '⏭️',
-    text: 'Jeden Monat hast du Aktionspunkte (AP) für Werbung, Einstellungen oder Upgrades. Sind sie verbraucht, klicke auf „Monat beenden“ — dann zahlen deine Kunden und deine Firma wächst!'
+    title: 'Aktionen und Monatsbericht',
+    icon: '',
+    text: 'Jeden Monat hast du Aktionspunkte (AP) für Produkt, Marketing oder Team. Sind sie verbraucht, klicke auf „Monat beenden“. Der Monatsbericht schlüsselt danach alle Einnahmen und Ausgaben auf.'
   },
   {
-    title: '4/5 · Dein Roter Faden (10 Kapitel) 🧭',
-    icon: '🎁',
-    text: 'Die bunte Leiste oben ist dein Roter Faden: Sie zeigt dir immer genau 1 klares nächstes Ziel mit Sprung-Button. Schließt du ein Kapitel ab, kassierst du sofort Bonus-Geld und Ruf!'
+    title: 'Kapitel im Hauptbuch',
+    icon: '',
+    text: 'Links im Hauptbuch zeigt die Kapitelkarte dein nächstes Ziel und öffnet Schritt für Schritt weitere Räume im Gebäude. Abgeschlossene Kapitel bringen Prämien für deine Firmenkasse.'
   },
   {
-    title: '5/5 · Rivalen (Attack & Defend) & Gilde ⚔️',
-    icon: '🏰',
-    text: 'Unter „⚔️ Rivalen & Allianz“ kannst du Konkurrenten Kunden abjagen, Schutzschilde gegen Angriffe bauen und einer Wirtschafts-Gilde für starke Dauer-Boni beitreten. Viel Spaß beim Gründen!'
+    title: 'Rivalen, Steuern und Wachstum',
+    icon: '',
+    text: 'Unter dem Hauptbuch erreichst du direkt Rivalen und Gilde, Steuern, Mitteilungen und den Marktvergleich. Baue ein tragfähiges Team auf, sichere dein Privatkonto und wachse nachhaltig.'
   }
 ];
 

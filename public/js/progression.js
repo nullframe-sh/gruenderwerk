@@ -32,7 +32,7 @@ const PHASE_FORKS = {
     id: 'fork-office',
     emoji: '🧭',
     category: 'Weggabelung · Phase 2: Büro',
-    title: 'Raus aus der Garage — wohin steuerst du?',
+    title: 'Raus aus der Garage: wohin steuerst du?',
     description: 'Deine Firma ist den Kinderschuhen entwachsen. Diese Richtungsentscheidung prägt deine Strategie und schaltet einen dauerhaften Perk frei.',
     choices: [
       {
@@ -56,7 +56,7 @@ const PHASE_FORKS = {
     id: 'fork-scale',
     emoji: '🧭',
     category: 'Weggabelung · Phase 3: Skalierung',
-    title: 'Jetzt wird skaliert — was ist dein Hebel?',
+    title: 'Jetzt wird skaliert: was ist dein Hebel?',
     description: 'Die nächste Stufe entscheidet über deine Marktstellung. Wähle deinen Schwerpunkt für die Skalierungsphase.',
     choices: [
       {
@@ -80,7 +80,7 @@ const PHASE_FORKS = {
     id: 'fork-corp',
     emoji: '🧭',
     category: 'Weggabelung · Phase 4: Konzern',
-    title: 'An der Spitze — was soll dein Vermächtnis sein?',
+    title: 'An der Spitze: was soll dein Vermächtnis sein?',
     description: 'Du hast ein echtes Schwergewicht aufgebaut. Welche DNA soll deinen Konzern prägen?',
     choices: [
       {
@@ -369,14 +369,14 @@ export function getMentorAdvice(state) {
   const phase = COMPANY_PHASES[e.phaseIdx] || COMPANY_PHASES[0];
 
   if (hasBigCo(state) && state.cash < (m.totalCashOutflow || 0) * 2) {
-    return { tone: 'warn', text: `Achtung: Dein Puffer reicht kaum für 2 Monate. ${mem.bold > 1 ? 'Du gehst gern ins Risiko — diesmal rette erst die Liquidität!' : 'Prüfe sofort deine Kosten.'}` };
+    return { tone: 'warn', text: `Achtung: Dein Puffer reicht kaum für 2 Monate. ${mem.bold > 1 ? 'Du gehst gern ins Risiko, diesmal rette erst die Liquidität.' : 'Prüfe sofort deine Kosten.'}` };
   }
   const lowEmp = (state.employees || []).find((emp) => (emp.morale ?? 80) < 55);
   if (lowEmp) {
     return { tone: 'warn', text: `${lowEmp.name} wirkt ausgebrannt. Wer jetzt ins Team investiert, verhindert teure Abgänge.` };
   }
   if (getActiveSynergies(state).length === 0 && (e.fame || 0) >= 25) {
-    return { tone: 'tip', text: `Du hast ${e.fame} Ruhm gesammelt! Hol dir im Strategie-Deck Perks mit passenden Tags — ab 2 gleichen Tags zünden starke Synergien.` };
+    return { tone: 'tip', text: `Du hast ${e.fame} Ruhm gesammelt. Hol dir im Strategie-Deck Vorteile mit passenden Tags: ab 2 gleichen Tags greifen Synergien.` };
   }
   if (mem.people >= 2) {
     return { tone: 'praise', text: `Mir gefällt, wie du mit deinem Team umgehst. In der Phase „${phase.name}“ ist eine starke Kultur dein bester Schutz gegen Abwerbung.` };

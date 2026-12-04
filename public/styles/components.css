@@ -132,6 +132,7 @@ input:disabled,
 .gw-badge {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 5px;
   padding: 2px 8px;
   border-radius: var(--gw-radius-xs);
@@ -304,10 +305,38 @@ input:disabled,
 .ratio-fill--bad    { background: var(--gw-bad); }
 .ratio-fill--accent { background: var(--gw-accent); }
 
-.mini-progress__fill        { background: var(--gw-accent); }
-.mini-progress__fill--good  { background: var(--gw-good); }
-.mini-progress__fill--warn  { background: var(--gw-warn); }
-.mini-progress__fill--bad   { background: var(--gw-bad); }
+.mini-progress > .mini-progress__fill        { background: var(--gw-accent); }
+.mini-progress > .mini-progress__fill--good  { background: var(--gw-good); }
+.mini-progress > .mini-progress__fill--warn  { background: var(--gw-warn); }
+.mini-progress > .mini-progress__fill--bad   { background: var(--gw-bad); }
+
+.mode-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--gw-line);
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.mode-choice:hover:not(:disabled) {
+  border-color: var(--gw-accent);
+  background: var(--gw-surface);
+}
+
+.mode-choice.active-casual,
+.mode-choice.active-ceo {
+  background: var(--gw-accent-soft);
+  border-color: var(--gw-accent);
+  color: var(--gw-ink);
+}
 
 /* Raum-Detailleiste & Sprechblasen-Bedienung */
 .room-ap-box {

@@ -60,7 +60,7 @@ function buildHairPath(style, color) {
   }
 }
 
-export function renderCharacterAvatar(key, emojiFallback = '🚀', bg = '#dcd7fe') {
+export function renderCharacterAvatar(key, emojiFallback = '', bg = '#e6dac5') {
   if (GENERATED_PORTRAITS[key]) {
     return `<img src="${GENERATED_PORTRAITS[key]}" alt="" class="clay-avatar-img" loading="lazy" />`;
   }
@@ -148,8 +148,8 @@ export function renderCharacterAvatar(key, emojiFallback = '🚀', bg = '#dcd7fe
         <path d="M52 65 Q60 72 68 65" fill="none" stroke="#7c2d12" stroke-width="2.6" stroke-linecap="round" />
       </g>
 
-      <circle cx="96" cy="96" r="15" fill="#ffffff" opacity="0.94" />
-      <text x="96" y="101.5" text-anchor="middle" font-size="15.5">${p.badge}</text>
+      ${p.badge ? `<circle cx="96" cy="96" r="15" fill="#ffffff" opacity="0.94" />
+      <text x="96" y="101.5" text-anchor="middle" font-size="15.5">${p.badge}</text>` : ''}
     </svg>
   `;
 }

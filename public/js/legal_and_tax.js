@@ -70,7 +70,7 @@ export const LEGAL_FORMS_CATALOG = [
     id: 'ag', short: 'AG', emoji: '🔔', name: 'AG (Aktiengesellschaft)',
     minCash: 50000, setupFee: 4500, liability: 'Beschränkt auf Gesellschaftsvermögen',
     taxFactor: 0.94, hypeBonus: 14, impactBonus: 0,
-    pros: ['Börsenfähig (IPO) — Zugang zu Milliarden an Kapitalmarkt-Geldern', 'Aktien extrem leicht handel- und übertragbar (ohne Notar!)', 'Höchstes internationales Prestige bei Großkonzernen'],
+    pros: ['Börsenfähig (IPO): Zugang zu großem Kapitalmarkt', 'Aktien leicht handel- und übertragbar ohne Notar', 'Hohes Prestige bei Konzernkunden'],
     cons: ['Mindestens 50.000 € Grundkapital Pflicht', 'Strenge Organpflichten (Vorstand, Aufsichtsrat, Hauptversammlung)', 'Sehr hohe Gründungs-, Prüfungs- und Publizitätskosten']
   },
   {
@@ -155,7 +155,7 @@ export function runTaxOfficeAction(state, action) {
   if (action === 'trigger-voluntary-audit') {
     if (state.pendingEventModal) return { ok: false, message: 'Schließe zuerst das offene Ereignis ab.' };
     triggerTaxAuditEvent(state, true);
-    return { ok: true, message: '🧾 Finanzamt-Prüfung gestartet — prüfe deinen Bescheid!' };
+    return { ok: true, message: 'Finanzamt-Prüfung gestartet: prüfe deinen Bescheid.' };
   }
 
   return { ok: false, message: 'Unbekannte Finanzamt-Aktion.' };
@@ -204,7 +204,7 @@ export function triggerTaxAuditEvent(state, forced = false) {
       },
       {
         label: `💶 Bescheid akzeptieren & sofort zahlen (-${penalty.toLocaleString('de-DE')} €)`,
-        text: `Nachzahlung beglichen — die Akte beim Finanzamt ist sauber geschlossen.`,
+        text: 'Nachzahlung beglichen. Die Akte beim Finanzamt ist sauber geschlossen.',
         fx: { cash: -penalty, knowledge: 1 }
       },
       {
@@ -281,14 +281,14 @@ export function getNoraLegalFormAdvice(state, metrics = {}) {
     return {
       recommendedId: 'ug',
       title: 'Noras Empfehlung: UG (haftungsbeschränkt)',
-      reason: 'Mit deiner aktuellen Kasse unter 25.000 € schützt die UG dein Privatvermögen schon ab geringem Startkapital — und du kannst später nahtlos in eine GmbH umwandeln!',
+      reason: 'Mit deiner aktuellen Kasse unter 25.000 € schützt die UG dein Privatvermögen schon ab geringem Startkapital. Später kannst du direkt in eine GmbH umwandeln.',
       alternative: 'Wenn du gar keine Notarkosten zahlen willst und kaum Haftungsrisiko siehst, geht auch das Einzelunternehmen.'
     };
   }
   return {
     recommendedId: 'einzel',
     title: 'Noras Empfehlung: Einzelunternehmen (schlanker Start)',
-    reason: 'Bei sehr knappem Startkapital (< 2.500 €) kostet das Einzelunternehmen 0 € Notar und lässt dich sofort loslegen — sobald Rücklagen da sind, solltest du wegen der Haftung in eine UG/GmbH wechseln.',
+    reason: 'Bei knappem Startkapital (< 2.500 €) kostet das Einzelunternehmen 0 € Notar und lässt dich sofort starten. Sobald Rücklagen da sind, lohnt sich wegen der Haftung der Wechsel in UG oder GmbH.',
     alternative: 'Sobald 1.500–2.500 € da sind, wechsle für Haftungsschutz in die UG.'
   };
 }
