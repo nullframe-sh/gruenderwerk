@@ -744,7 +744,8 @@ function showToast(msg) {
   if (ui.toastTimer) clearTimeout(ui.toastTimer);
   ui.toastTimer = setTimeout(() => {
     ui.toast = null;
-    render();
+    ui.toastTimer = null;
+    document.querySelector('.floating-toast')?.remove();
   }, 3400);
 }
 
@@ -1681,15 +1682,20 @@ function applyMonthMilestones(reports) {
 
 // Vorschau: zeigt vor der Entscheidung sachlich, was eine Option bewirkt
 function renderFxPreview(c) {
-  const chip = (f) => `<span class="fx-chip ${f.good ? 'good' : 'bad'}">${esc(stripEmojis(f.text))}</span>`;
+  const chip = (f) => `<span class="gw-badge ${f.good ? 'gw-badge--good' : 'gw-badge--bad'}">${esc(stripEmojis(f.text))}</span>`;
   if (c.gamble) {
     const pct = Math.round((c.gamble.chance ?? 0.5) * 100);
-    return `<div class="fx-preview"><span class="fx-chip risk">${pct} % Wahrscheinlichkeit</span>
-      <span class="fx-label">Erfolg:</span>${describeFx(c.gamble.win?.fx).map(chip).join('')}
-      <span class="fx-label">Fehlschlag:</span>${describeFx(c.gamble.lose?.fx).map(chip).join('')}</div>`;
+    return `<span class="decision-choice__effects">
+      <span class="u-text-xs txt-muted">Erfolg (${pct} %)</span>${describeFx(c.gamble.win?.fx).map(chip).join('')}
+      <span class="u-text-xs txt-muted">Fehlschlag (${100 - pct} %)</span>${describeFx(c.gamble.lose?.fx).map(chip).join('')}
+    </span>`;
   }
   const items = describeFx(c.fx);
-  return items.length ? `<div class="fx-preview">${items.map(chip).join('')}</div>` : '';
+  return items.length ? `<span class="decision-choice__effects">${items.map(chip).join('')}</span>` : '';
+}
+
+function decisionText(value) {
+  return esc(stripEmojis(value).replace(/\s*—\s*/g, ' · '));
 }
 
 function renderRoomFooterHint(room, g, m, labels) {
@@ -4256,84 +4262,55 @@ function renderOverlays() {
     return renderMonthReport(g.monthReport);
   }
 
-  // 0) ASSISTENTIN NOVA DELEGATIONS- & BERATUNGS-MODAL
+  // Beratung und Aufträge für Nora
   if (ui.showNovaModal && g) {
     const tips = getAssistantAdvice(g);
     const freeTaskReady = g.assistant.directTaskUsedMonth !== g.month;
     const upCost = g.assistant.level * 6500;
+    const recent = g.assistant.recentActions[0];
 
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:740px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-            <div style="display:flex;align-items:center;gap:14px;">
-              <div style="width:68px;height:68px;border-radius:18px;overflow:hidden;border:3px solid #ebcdbd;">
-                ${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}
-              </div>
-              <div>
-                <span class="rank-badge">Stabschefin &amp; KI-Assistentin · Stufe ${g.assistant.level}/4</span>
-                <h2 style="margin:3px 0 0;">Assistentin Nora</h2>
-              </div>
-            </div>
-            <button type="button" class="btn-soft" data-action="close-nova">✕ Schließen</button>
-          </div>
-
-          <!-- Proaktive Lage-Analyse -->
-          <div style="margin:14px 0;background:#f8ece3;border:1.5px solid #e8c9b8;border-radius:15px;padding:12px 14px;">
-            <strong style="font-size:0.84rem;color:var(--brand-indigo);display:block;margin-bottom:6px;">🧭 Noras aktuelle Lage-Empfehlungen:</strong>
-            ${tips
-              .map(
-                (t) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.84rem;">
-                <span>${esc(t.text)}</span>
-                <button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.75rem;" data-action="nova-jump" data-target="${t.targetView}">Öffnen →</button>
-              </div>`
-              )
-              .join('')}
-          </div>
-
-          <!-- 1x pro Monat kostenloser Direkt-Auftrag (0 AP!) -->
-          <div style="margin-bottom:14px;">
-            <strong style="font-size:0.86rem;display:block;margin-bottom:7px;">
-              ⚡ Sofort-Auftrag an Nora delegieren (1× pro Monat · 0 Aktionspunkte!):
-            </strong>
-            <div class="method-grid-2">
-              <button type="button" class="btn-soft" data-action="nova-task" data-task="scout-customers" ${!freeTaskReady ? 'disabled' : ''}>${g.isRealEstateStartup ? '🏠 Off-Market-Exposés aufspüren (-6 %)' : '🧲 Kunden &amp; Leads akquirieren'}</button>
-              <button type="button" class="btn-soft" data-action="nova-task" data-task="headhunt-star" ${!freeTaskReady ? 'disabled' : ''}>🌟 Top-Fachkraft abwerben</button>
-              <button type="button" class="btn-soft" data-action="nova-task" data-task="team-pulse" ${!freeTaskReady ? 'disabled' : ''}>💚 Team-Entlastung (+Laune / -Stress)</button>
-              <button type="button" class="btn-soft" data-action="nova-task" data-task="tax-audit-prep" ${!freeTaskReady ? 'disabled' : ''}>🧾 Beleg- &amp; Vorsteuer-Optimierung</button>
+      <dialog class="modal-box modal-box--md game-dialog" id="nora-dialog" data-game-dialog="optional" aria-labelledby="nora-title">
+        <header class="modal-head">
+          <div class="u-row">
+            <div class="avatar-frame avatar-frame--sm">${renderCharacterAvatar('nova-ai-chief')}</div>
+            <div>
+              <h2 id="nora-title">Assistentin Nora</h2>
+              <span class="u-text-xs txt-muted">Stufe ${g.assistant.level} von 4</span>
             </div>
           </div>
-
-          <!-- Dauerhafte Autopilot-Aufgaben -->
-          <div style="margin-bottom:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong style="font-size:0.86rem;">🔄 Dauerhafte Autopilot-Delegation (erledigt Nora jeden Monat selbstständig):</strong>
-              ${
-                g.assistant.level < 4
-                  ? `<button type="button" class="btn-soft" style="border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="upgrade-nova" ${g.cash < upCost ? 'disabled' : ''}>⬆️ Nora ausbauen (-${formatEUR(upCost)})</button>`
-                  : ''
-              }
-            </div>
-            <div style="display:flex;flex-direction:column;gap:7px;">
-              ${ASSISTANT_TASKS.map(
-                (t) => `
-                <button type="button" class="sidehustle-toggle ${g.assistant.autopilots[t.id] ? 'on' : ''}" style="margin:0;text-align:left;" data-action="toggle-nova-auto" data-id="${t.id}">
-                  <div>
-                    <strong style="display:block;">${esc(t.name)}</strong>
-                    <span style="font-size:0.74rem;color:var(--text-muted);">${esc(t.desc)}</span>
-                  </div>
-                  <span>${g.assistant.autopilots[t.id] ? '✅ Aktiv' : '⬜ Aus'}</span>
-                </button>`
-              ).join('')}
-            </div>
-          </div>
-
-          <div style="background:var(--surface-soft);padding:10px 12px;border-radius:12px;font-size:0.76rem;color:var(--text-body);">
-            <strong>📋 Zuletzt von Nora erledigt:</strong> ${esc(g.assistant.recentActions[0] || '')}
-          </div>
+          <button type="button" class="icon-btn" data-action="close-nova" aria-label="Nora schließen">${icon('close', 16)}</button>
+        </header>
+        <div class="u-stack-sm">
+          ${tips.map((tip) => `
+            <div class="gw-callout gw-callout--info u-stack-xs">
+              <span>${decisionText(tip.text)}</span>
+              <button type="button" class="btn-soft" data-action="nova-jump" data-target="${tip.targetView}">Bereich öffnen</button>
+            </div>`).join('')}
         </div>
-      </div>
+        <section>
+          <h3 class="modal-section-lbl">Ein Auftrag pro Monat</h3>
+          ${freeTaskReady ? '<p class="u-text-xs txt-muted">Der Auftrag kostet keinen Aktionspunkt.</p>' : '<p class="u-text-xs txt-muted">Der nächste Auftrag ist im kommenden Monat verfügbar.</p>'}
+          <div class="method-grid-2">
+            <button type="button" class="btn-soft" data-action="nova-task" data-task="scout-customers" ${!freeTaskReady ? 'disabled' : ''}>${g.isRealEstateStartup ? 'Exposés finden' : 'Kundschaft und Interessenten suchen'}</button>
+            <button type="button" class="btn-soft" data-action="nova-task" data-task="headhunt-star" ${!freeTaskReady ? 'disabled' : ''}>Fachkraft für eine Bewerbung gewinnen</button>
+            <button type="button" class="btn-soft" data-action="nova-task" data-task="team-pulse" ${!freeTaskReady ? 'disabled' : ''}>Team entlasten</button>
+            <button type="button" class="btn-soft" data-action="nova-task" data-task="tax-audit-prep" ${!freeTaskReady ? 'disabled' : ''}>Steuerbelege prüfen</button>
+          </div>
+        </section>
+        <section>
+          <h3 class="modal-section-lbl">Aufgaben beim Monatsabschluss</h3>
+          <div class="u-stack-sm">
+            ${ASSISTANT_TASKS.map((task) => `
+              <button type="button" class="switch" role="switch" aria-checked="${Boolean(g.assistant.autopilots[task.id])}" data-action="toggle-nova-auto" data-id="${task.id}">
+                <span class="switch__text">${decisionText(task.name)}<small>${decisionText(task.desc)}</small></span>
+                <span class="switch__track" aria-hidden="true"></span>
+              </button>`).join('')}
+          </div>
+        </section>
+        ${recent ? `<p class="u-text-sm txt-muted">Zuletzt erledigt · ${decisionText(recent)}</p>` : ''}
+        ${g.assistant.level < 4 ? `<button type="button" class="btn-soft u-mt-3" data-action="upgrade-nova" ${g.cash < upCost ? 'disabled' : ''}>Nora weiterentwickeln (${formatEUR(upCost)})</button>` : ''}
+      </dialog>
     `;
   }
 
@@ -4458,61 +4435,35 @@ function renderOverlays() {
 
   // 2) Branchenspezifisches Notariat & Rechtsform-Wahl (inkl. Noras situativer Empfehlung!)
   if (ui.screen === 'play' && g && !g.legalForm) {
-    const mNotar = computeMetrics(g);
-    const noraAdvice = getNoraLegalFormAdvice(g, mNotar);
-    const noraBox = `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;margin:10px 0 12px;text-align:left;">
-      <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #d98e6b;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}</div>
-      <div style="font-size:0.78rem;line-height:1.45;">
-        <div style="font-weight:800;color:var(--brand-indigo);">🤖 ${esc(noraAdvice.title)}</div>
-        <div style="color:var(--text-body);margin-top:2px;">${esc(noraAdvice.reason)}</div>
-        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">💡 ${esc(noraAdvice.alternative)}</div>
-      </div>
-    </div>`;
+    const noraAdvice = getNoraLegalFormAdvice(g, computeMetrics(g));
+    const forms = [
+      { id: 'ug', name: 'UG (haftungsbeschränkt)', fee: 500, minimum: 0, text: 'Niedrige Gründungsgebühr. Später kannst du die Rechtsform wechseln.' },
+      { id: 'gmbh', name: 'GmbH', fee: 1200, minimum: 13000, text: 'Für das operative Geschäft. Die Gründung bringt sechs Punkte Strahlkraft.' }
+    ];
     if (g.isRealEstateStartup) {
-      return `
-        <div class="overlay-backdrop" role="dialog" aria-modal="true">
-          <div class="modal-box" style="max-width:720px;">
-            <span style="font-size:0.8rem;font-weight:800;color:#2e7d57;text-transform:uppercase;">⚖️ Notariat &amp; Handelsregister · Immobilien-Struktur</span>
-            <h2 style="margin:6px 0 6px;">Gesellschafts- &amp; Steuerstruktur für ${esc(g.companyName)} wählen</h2>
-            ${noraBox}
-            <div class="method-grid-2">
-              <button type="button" class="mode-choice active-ceo" style="border-color:#2e7d57;background:#e6f0e8;" data-action="incorporate" data-form="vvgmbh" ${g.cash < 13000 ? 'disabled' : ''}>
-                <strong>🏘️ Vermögensverwaltende GmbH (vvGmbH) ${noraAdvice.recommendedId === 'vvgmbh' ? '⭐' : ''}</strong>
-                <div style="color:#2e7d57;font-weight:800;">-1.400 € Notar · 0 % Gewerbesteuer (§ 9 Nr. 1)</div>
-                <span style="font-size:0.76rem;color:var(--text-body);">Mietgewinne nur mit ~15,8 % Körperschaftsteuer versteuern! (Vorsicht ab &gt;3 Objektverkäufen).</span>
-              </button>
-              <button type="button" class="mode-choice active-ceo" data-action="incorporate" data-form="holding" ${g.cash < 16000 ? 'disabled' : ''}>
-                <strong>🏛️ Holding + Objekt-GmbH Struktur ${noraAdvice.recommendedId === 'holding' ? '⭐' : ''}</strong>
-                <div style="color:var(--brand-indigo);font-weight:800;">-2.400 € Notar · 0 % GewSt + 95 % Exit steuerfrei!</div>
-                <span style="font-size:0.76rem;color:var(--text-body);">Königsklasse: Steuerfreie Mieten UND Objekt-Share-Deals nach § 8b KStG fast steuerfrei (~1,5 %)!</span>
-              </button>
-              <button type="button" class="mode-choice active-casual" data-action="incorporate" data-form="gmbh" ${g.cash < 13000 ? 'disabled' : ''}>
-                <strong>🏗️ Operative Bauträger-GmbH ${noraAdvice.recommendedId === 'gmbh' ? '⭐' : ''}</strong>
-                <div style="color:var(--coral);font-weight:800;">-1.200 € Notar</div>
-                <span style="font-size:0.76rem;color:var(--text-body);">Klassische Handels- &amp; Bauträgergesellschaft für unbegrenzte WEG-Einzelverkäufe.</span>
-              </button>
-              <button type="button" class="mode-choice" data-action="incorporate" data-form="ug">
-                <strong>🐣 Schlanke Immobilien-UG ${noraAdvice.recommendedId === 'ug' ? '⭐' : ''}</strong>
-                <div style="color:var(--coral);font-weight:800;">-500 € Notar</div>
-                <span style="font-size:0.76rem;color:var(--text-body);">Minimaler Gründungsaufwand; später im Steuer-Cockpit in vvGmbH/Holding umwandelbar.</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
+      forms.push(
+        { id: 'vvgmbh', name: 'Vermögensverwaltende GmbH', fee: 1400, minimum: 13000, text: 'Für langfristige Vermietung. Die erweiterte Gewerbesteuerkürzung ist im Spiel aktiv.' },
+        { id: 'holding', name: 'Holding mit Objekt-GmbH', fee: 2400, minimum: 16000, text: 'Für Beteiligungen und Objektgesellschaften. Höhere Gründungsgebühr.' }
+      );
     }
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:640px;">
-          <span style="font-size:0.8rem;font-weight:800;color:var(--brand-indigo);">⚖️ Handelsregister</span>
-          <h2 style="margin:6px 0 8px;">Rechtsform für ${esc(g.companyName)} wählen</h2>
-          ${noraBox}
-          <div class="mode-duo" style="margin-top:12px;">
-            <button type="button" class="mode-choice active-casual" data-action="incorporate" data-form="ug"><strong>🐣 UG (haftungsbeschränkt) ${noraAdvice.recommendedId === 'ug' ? '⭐' : ''}</strong><div style="color:var(--coral);font-weight:800;">-500 €</div><span style="font-size:0.78rem;">Schont dein Startkapital optimal.</span></button>
-            <button type="button" class="mode-choice active-ceo" data-action="incorporate" data-form="gmbh" ${g.cash < 13000 ? 'disabled' : ''}><strong>🏛️ GmbH ${noraAdvice.recommendedId === 'gmbh' ? '⭐' : ''}</strong><div style="color:var(--coral);font-weight:800;">-1.200 € (ab 13k €)</div><span style="font-size:0.78rem;">+6 Strahlkraft &amp; +8 % Bewertungs-Vertrauen.</span></button>
-          </div>
+      <dialog class="modal-box modal-box--md game-dialog" data-game-dialog="required" aria-labelledby="incorporation-title">
+        <header class="u-stack-xs">
+          <h2 id="incorporation-title" class="u-m-0">Rechtsform für ${esc(g.companyName)}</h2>
+          <span class="u-text-sm txt-muted">Verfügbares Startkapital ${formatEUR(g.cash)}</span>
+        </header>
+        <div class="gw-callout gw-callout--info u-stack-xs u-mt-3 u-mb-3">
+          <strong>${decisionText(noraAdvice.title)}</strong>
+          <p class="u-m-0">${decisionText(noraAdvice.reason)}</p>
         </div>
-      </div>
+        <div class="u-stack-sm">
+          ${forms.map((form) => `<button type="button" class="decision-choice" data-action="incorporate" data-form="${form.id}" ${g.cash < form.minimum ? 'disabled' : ''}>
+            <strong>${form.name}</strong>
+            <span class="u-text-sm">${formatEUR(form.fee)} Gebühr${form.minimum ? ` · ab ${formatEUR(form.minimum)} Kasse` : ''}</span>
+            <span class="u-text-sm txt-muted">${form.text}</span>
+          </button>`).join('')}
+        </div>
+      </dialog>
     `;
   }
 
@@ -4578,16 +4529,23 @@ function renderOverlays() {
   if (ui.screen === 'play' && g && g.pendingEventModal) {
     const ev = g.pendingEventModal;
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:600px;">
-          <span style="font-size:0.76rem;font-weight:800;color:var(--brand-indigo);text-transform:uppercase;">${esc(ev.category)} · Monat ${g.month}</span>
-          <h2 style="margin:8px 0;">${ev.emoji} ${esc(ev.title)}</h2>
-          <p style="color:var(--text-body);">${esc(ev.description)}</p>
-          <div class="bp-options-stack" style="margin-top:14px;">
-            ${ev.choices.map((c, i) => `<button type="button" class="bp-option-btn" data-action="resolve-event" data-idx="${i}"><strong>${esc(c.label)}</strong>${renderFxPreview(c)}</button>`).join('')}
-          </div>
+      <dialog class="modal-box modal-box--md game-dialog" data-game-dialog="required" aria-labelledby="event-title" aria-describedby="event-description">
+        <header class="u-stack-xs">
+          <span class="u-text-xs txt-muted">${decisionText(ev.category)} · Monat ${g.month}</span>
+          <h2 id="event-title" class="u-m-0">${decisionText(ev.title)}</h2>
+        </header>
+        <p id="event-description" class="txt-body">${decisionText(ev.description)}</p>
+        <div class="u-stack-sm">
+          ${ev.choices.map((choice, index) => {
+            const shortfall = -(choice.fx?.cash || 0) - g.cash;
+            return `<button type="button" class="decision-choice" data-action="resolve-event" data-idx="${index}">
+              <strong>${decisionText(choice.label)}</strong>
+              ${renderFxPreview(choice)}
+              ${shortfall > 0 ? `<span class="u-text-sm txt-bad">Der Firmenkasse fehlen dafür ${formatEUR(shortfall)}.</span>` : ''}
+            </button>`;
+          }).join('')}
         </div>
-      </div>
+      </dialog>
     `;
   }
 
@@ -5409,7 +5367,9 @@ function renderInner(root) {
 
   fitHud();
   bindDynamicInputs();
-  root.querySelector('#month-report')?.showModal();
+  const dialog = root.querySelector('#month-report, dialog[data-game-dialog]');
+  if (dialog?.dataset.gameDialog === 'required') dialog.addEventListener('cancel', (event) => event.preventDefault());
+  dialog?.showModal();
 }
 
 // The tab count (4 to 6) and label lengths change during play, so measure instead of guessing a breakpoint.
@@ -5968,6 +5928,7 @@ document.addEventListener('click', async (e) => {
       playTone('click');
       ui.showNovaModal = false;
       render();
+      document.querySelector('[data-action="open-nova"]')?.focus();
       break;
     case 'nova-jump':
       if (ui.game) {
@@ -6002,6 +5963,7 @@ document.addEventListener('click', async (e) => {
         toggleAssistantAutopilot(ui.game, el.dataset.id);
         saveGame();
         render();
+        document.querySelector(`#nora-dialog [data-id="${CSS.escape(el.dataset.id)}"]`)?.focus();
       }
       break;
     case 'upgrade-nova':
@@ -8042,6 +8004,15 @@ document.addEventListener('keydown', (e) => {
       closeMonthReport();
       return;
     }
+    if (document.querySelector('dialog[data-game-dialog="required"][open]')) {
+      e.preventDefault();
+      return;
+    }
+    if (document.getElementById('nora-dialog')?.open) {
+      e.preventDefault();
+      document.querySelector('#nora-dialog [data-action="close-nova"]')?.click();
+      return;
+    }
     ui.hudMenuOpen = false;
     ui.speedMenuOpen = false;
     ui.showNovaModal = false;
@@ -8066,7 +8037,7 @@ render();
 
 // ==================== TASTATUR-SHORTCUTS (FLOW) ====================
 document.addEventListener('keydown', (e) => {
-  if (document.getElementById('month-report')?.open) return;
+  if (document.querySelector('#month-report[open], dialog[data-game-dialog][open]')) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (['1', '2', '3', '4', '5'].includes(e.key) && ui.screen === 'play' && ui.game && !ui.modal && !ui.game.pendingEventModal) {

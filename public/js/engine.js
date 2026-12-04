@@ -1752,16 +1752,16 @@ export function runAssistantDirectTask(state, taskType) {
         best.factor = +(best.negotiatedPrice / Math.max(1, best.annualIstRent)).toFixed(1);
         best.grossYieldPct = +((best.annualIstRent / best.negotiatedPrice) * 100).toFixed(2);
       }
-      const msg = `🤖 Nora hat Off-Market-Eigentümer kontaktiert: Neue Exposés mit -6 % Vorzugspreis im Ankaufs-Leitstand!`;
+      const msg = 'Nora hat neue Exposés gefunden. Der erste Angebotspreis ist um 6 % gesenkt.';
       state.assistant.recentActions.unshift(msg);
       return { ok: true, confetti: true, message: msg };
     }
-    const custGain = 3 + lvl * 2;
     const funnelGain = 6 + lvl * 4;
     const m = computeMetrics(state);
-    state.customers = Math.min(m.maxCapacity, state.customers + custGain);
+    const custGain = getCustomerIntake(state.customers, 3 + lvl * 2, m);
+    state.customers += custGain;
     state.demandFunnel += funnelGain;
-    const msg = `🤖 Nora hat Kontakte akquiriert: +${custGain} Kunden & +${funnelGain} Interessenten (0 AP)!`;
+    const msg = `Nora hat ${custGain} Kunden und ${funnelGain} Interessenten gewonnen.`;
     state.assistant.recentActions.unshift(msg);
     checkMilestonesAndRaces(state);
     return { ok: true, confetti: true, message: msg };
@@ -1769,7 +1769,7 @@ export function runAssistantDirectTask(state, taskType) {
   if (taskType === 'headhunt-star') {
     const star = generateSingleApplicant(state, 'dev', 16 + lvl * 4);
     state.applicantPool.unshift(star);
-    const msg = `🤖 Nora hat Top-Fachkraft ${star.name} (Skill ${star.skill}) gewonnen!`;
+    const msg = `Nora hat ${star.name} für eine Bewerbung gewonnen. Fachkenntnis ${star.skill}.`;
     state.assistant.recentActions.unshift(msg);
     return { ok: true, message: msg };
   }
@@ -1779,7 +1779,7 @@ export function runAssistantDirectTask(state, taskType) {
       e.stress = clamp(e.stress - (10 + lvl * 2), 0, 100);
     });
     state.privateLife.happiness = clamp(state.privateLife.happiness + 6, 0, 100);
-    const msg = `🤖 Nora hat das Team entlastet (+Laune & -Stress)!`;
+    const msg = 'Nora hat das Team entlastet. Die Stimmung steigt, der Stress sinkt.';
     state.assistant.recentActions.unshift(msg);
     return { ok: true, message: msg };
   }
@@ -1798,23 +1798,29 @@ export function getAssistantAdvice(state) {
   const m = computeMetrics(state);
   const tips = [];
   if (state.isRealEstateStartup && state.realEstate.portfolioBuildings.length === 0 && state.realEstate.devProjects.length === 0) {
-    tips.push({ text: '🏘️ Prüfe im Immobilien-Zentrum dein erstes Mehrfamilienhaus-Exposé (inkl. Gutachten & Preisverhandlung)!', targetView: 'immo-hub' });
+    tips.push({ text: 'Prüfe das erste Exposé und kläre vor dem Kauf Gutachten und Finanzierung.', targetView: 'immo-hub' });
   }
   if (state.isRealEstateStartup && state.legalForm === 'ug' && state.cash >= 15000) {
-    tips.push({ text: '🏛️ Tipp: Mit einer vvGmbH oder Holding sparst du nach § 9 Nr. 1 GewStG die komplette Gewerbesteuer auf Mieten!', targetView: 'taxes' });
+    tips.push({ text: 'Vergleiche bei reinen Mieteinnahmen die Rechtsformen im Steuerbereich.', targetView: 'taxes' });
   }
   if (state.job.employed && !state.job.bossNotified) {
-    tips.push({ text: '⚠️ Kläre im Hauptberuf deine Nebentätigkeits-Genehmigung!', targetView: 'job' });
+    tips.push({ text: 'Kläre im Hauptberuf, wie du deine Nebentätigkeit anmeldest.', targetView: 'job' });
   }
   if (m.rndRefundAvailable >= 500) {
-    tips.push({ text: `💶 ${m.rndRefundAvailable.toLocaleString('de-DE')} € Forschungszulage abrufbar!`, targetView: 'taxes' });
+    tips.push({ text: `${m.rndRefundAvailable.toLocaleString('de-DE')} € Forschungszulage sind abrufbar.`, targetView: 'taxes' });
   }
   const stressedEmp = state.employees.find((e) => e.stress >= 70 || e.morale <= 45);
   if (stressedEmp) {
-    tips.push({ text: `💚 ${stressedEmp.name} braucht Betreuung (Stress ${stressedEmp.stress}%)!`, targetView: 'people' });
+    tips.push({ text: `${stressedEmp.name} ist belastet. Prüfe Coaching oder eine Auszeit.`, targetView: 'people' });
+  }
+  if (state.customers > m.supportCapacity) {
+    tips.push({ text: 'Die Kundschaft wächst schneller als die Betreuung. Verstärkung im Service hilft.', targetView: 'people' });
+  }
+  if (m.privateRunwayMonths < 3) {
+    tips.push({ text: 'Die private Reserve reicht weniger als drei Monate. Prüfe Gehalt und Haushaltskosten.', targetView: 'privatelife' });
   }
   if (tips.length === 0) {
-    tips.push({ text: `✨ Alles auf Kurs! Nächstes Ziel: ${m.activeMilestone?.title || 'Portfolio skalieren'}.`, targetView: 'tower' });
+    tips.push({ text: 'Das aktuelle Kapitelziel und deine Kassenprognose stehen im Hauptbuch.', targetView: 'tower' });
   }
   return tips.slice(0, 3);
 }

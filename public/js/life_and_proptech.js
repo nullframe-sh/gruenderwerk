@@ -246,28 +246,28 @@ export const MARKETING_CHANNELS = [
 export const ASSISTANT_TASKS = [
   {
     id: 'autoCare',
-    name: '💚 Personal-Fürsorge & Burnout-Schutz',
-    desc: 'Nora führt automatisch fällige 1-on-1-Gespräche und gönnt erschöpften Mitarbeitenden (Stress > 75 %) rechtzeitig Erholung.'
+    name: 'Team betreuen',
+    desc: 'Nora vereinbart bei Bedarf Coaching oder eine Auszeit. Die Kosten stehen im Monatsbericht.'
   },
   {
     id: 'autoTrainPromo',
-    name: '🎓 Akademie- & Beförderungs-Begleitung',
-    desc: 'Bei Kassenpuffer > 35.000 € bucht Nora sinnvoll Weiterbildungen und meldet/vollzieht verdiente Beförderungen.'
+    name: 'Mitarbeitende befördern',
+    desc: 'Nora befördert geeignete Mitarbeitende, wenn mehr als 35.000 € in der Firmenkasse liegen.'
   },
   {
     id: 'autoTaxGrants',
-    name: '🧾 Steuer- & Fördermittel-Wächter',
-    desc: 'Ruft automatisch aufgelaufene Forschungszulagen ab und hält die Quartals-Steuerrücklage im Gleichgewicht.'
+    name: 'Forschungszulage abrufen',
+    desc: 'Nora ruft die Zulage ab, sobald mindestens 400 € zusammengekommen sind.'
   },
   {
     id: 'autoMarketing',
-    name: '📡 Kanal-Mix-Optimierung',
-    desc: 'Analysiert jeden Monat deinen CAC und gewichtet dein laufendes Marketing-Budget zugunsten der effizientesten Kanäle (+10 % ROAS).'
+    name: 'Marketing unterstützen',
+    desc: 'Bei laufendem Budget verbessert Nora die Abschlussquote. Sonst gewinnt sie bei ausreichend Kasse neue Interessenten.'
   },
   {
     id: 'autoSublease',
-    name: '🔑 Flächen- & Schreibtisch-Effizienz',
-    desc: 'Vermietet ungenutzte Schreibtische automatisch unter und schaltet sie frei, sobald dein Team wächst.'
+    name: 'Freie Schreibtische vermieten',
+    desc: 'Nora schaltet die Untervermietung ein, solange Plätze frei sind.'
   }
 ];
 

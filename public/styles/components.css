@@ -363,15 +363,46 @@ input:disabled,
   color: var(--gw-ink-3);
 }
 
-.month-report {
+.month-report,
+.game-dialog {
   width: min(calc(100% - 24px), 560px);
   max-height: calc(100dvh - 24px);
   margin: auto;
   padding: clamp(16px, 4vw, 24px);
 }
 
-.month-report::backdrop {
+.game-dialog { width: min(calc(100% - 24px), 660px); }
+
+.month-report::backdrop,
+.game-dialog::backdrop {
   background: color-mix(in srgb, var(--gw-hud) 72%, transparent);
+}
+
+.decision-choice {
+  display: grid;
+  gap: var(--gw-space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--gw-space-3);
+  border: 1px solid var(--gw-line-strong);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-surface-sunk);
+  color: var(--gw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.decision-choice:hover {
+  border-color: var(--gw-accent);
+  background: var(--gw-surface);
+}
+
+.decision-choice__effects {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gw-space-2);
 }
 
 .month-report dl {

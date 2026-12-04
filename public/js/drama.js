@@ -135,7 +135,7 @@ const DRAMA_EVENTS = [
           { label: `Gegenangebot machen (-${eur(cost)})`, text: 'Sie bleibt und ist motivierter als je zuvor.', fx: { cash: -cost, knowledge: 1, fame: 5 } },
           { label: 'Persönliches Gespräch über Vision (Risiko)', gamble: { chance: 0.6,
             win: { text: 'Deine Vision überzeugt. Sie bleibt, ganz ohne Gehaltserhöhung!', fx: { happiness: 5, fame: 10 } },
-            lose: { text: 'Sie geht trotzdem und nimmt Kunden mit.', fx: { customersPct: -0.06, rivalCustomersPct: 0.08, hype: -4 } } } }
+            lose: { text: 'Das Gespräch überzeugt sie nicht. Die Gerüchte kosten euch Kunden.', fx: { customersPct: -0.06, rivalCustomersPct: 0.08, hype: -4 } } } }
         ]
       };
     }
