@@ -1,12 +1,26 @@
 # GründerWerk
 
-**[Im Browser spielen](https://nicolasb-wq.github.io/Gr-nderwerk/)** öffnet die veröffentlichte Version ohne Installation.
+**[Im Browser spielen](https://nullframe-sh.github.io/gruenderwerk/)** öffnet die aktuelle Kontor-Version ohne Installation.
 
 Gründe ein Unternehmen, finde erste Kunden und entscheide, wann du dir Verstärkung leisten kannst. Im Monatsbericht siehst du, was sich in der Kasse geändert hat. Zur Firma gehören auch Immobilien, Steuern und dein privater Haushalt.
 
 Der GründerWerk-Index multipliziert dein persönliches Gesamtvermögen mit dem Gemeinwohl-Faktor.
 
-Was gegenüber dem Original v22.0.0 neu hinzugefügt und verändert wurde (inklusive Begründung), steht im [CHANGELOG.md](CHANGELOG.md).
+Alle Neuerungen, Umbauten und Begründungen gegenüber Original v22.0.0 stehen im [CHANGELOG.md](CHANGELOG.md).
+
+## Vorher gegen Nachher (Original v22.0.0 vs. Kontor-Überarbeitung)
+
+| Bereich | Original v22.0.0 | Aktueller Kontor-Stand |
+| :--- | :---: | :---: |
+| **Startscreen** | ![Original Startscreen](docs/screenshots/vorher-start.jpg) | ![Kontor Startscreen](docs/screenshots/nachher-start.jpg) |
+| **Zentrale & Einweisung** | ![Original Zentrale](docs/screenshots/vorher-zentrale.jpg) | ![Kontor Zentrale mit Nora-Wegweiser und Live-Ticker](docs/screenshots/nachher-zentrale.jpg) |
+| **Produktentwicklung** | ![Original Produktentwicklung](docs/screenshots/vorher-produkt.jpg) | ![Kontor Produktentwicklung realistisch](docs/screenshots/nachher-produkt.jpg) |
+| **Assistentin Nora** | ![Original Nora](docs/screenshots/vorher-nora.jpg) | ![Kontor Nora Auswahloberfläche](docs/screenshots/nachher-nora.jpg) |
+| **Ausgaben & 3-M.-Prognose** | ![Original Ausgaben](docs/screenshots/vorher-ausgaben.jpg) | ![Kontor Ausgaben mit 3-Monats-Verlauf](docs/screenshots/nachher-ausgaben.jpg) |
+
+**Abend-Kontor (Dunkelmodus) & HUD-Kassen-Popover:**
+
+![Abend-Kontor Dunkelmodus mit HUD-Kassen-Popover](docs/screenshots/nachher-dunkelmodus.jpg)
 
 ## Lokalen Stand im Browser starten
 
@@ -26,9 +40,9 @@ Der Installer richtet Node.js, Git und die Desktop-Verknüpfung ein.
 
 | System | 1-Zeilen-Befehl im Terminal / PowerShell (installiert Node.js, Git & GründerWerk) |
 | :--- | :--- |
-| **🪟 Windows (PowerShell)** | `irm https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/install-windows.ps1 \| iex` |
-| **🍎 macOS (Terminal)** | `curl -fsSL https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/install-unix.sh \| bash` |
-| **🐧 Linux (Terminal)** | `curl -fsSL https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/install-unix.sh \| bash` |
+| **🪟 Windows (PowerShell)** | `irm https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/install-windows.ps1 \| iex` |
+| **🍎 macOS (Terminal)** | `curl -fsSL https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/install-unix.sh \| bash` |
+| **🐧 Linux (Terminal)** | `curl -fsSL https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/install-unix.sh \| bash` |
 
 **Was dabei automatisch passiert (alle Betriebssysteme):**
 - 📦 **Node.js (18+ LTS) & Git automatisch mitinstalliert:**
@@ -43,10 +57,10 @@ Danach einfach **Doppelklick auf das Desktop-App-Icon** oder im Terminal **`grue
 Falls Node.js 18+ bereits installiert ist:
 ```powershell
 # Windows PowerShell:
-npm.cmd install -g https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/main.tar.gz --force
+npm.cmd install -g https://github.com/nullframe-sh/gruenderwerk/archive/refs/heads/main.tar.gz --force
 
 # macOS / Linux:
-npm install -g https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/main.tar.gz --force
+npm install -g https://github.com/nullframe-sh/gruenderwerk/archive/refs/heads/main.tar.gz --force
 ```
 
 ### 🔄 Updates installieren
@@ -104,7 +118,7 @@ Alle Asset-Pfade im Ordner `public/` sind vollständig relativ (`./styles/main.c
 1. Entpacke `gruenderwerk-github.zip` und lade alle Dateien/Ordner in dein GitHub-Repository hoch (wichtig: den **Inhalt** des ZIPs ins Root deines Repos, nicht die `.zip`-Datei selbst!).
 2. Gehe im Repository auf **Settings → Pages**.
 3. Wähle unter **Build and deployment → Source**: **Deploy from a branch**, dann Branch **`main`** (bzw. `master`) und Ordner **`/ (root)`** → **Save**.
-4. Nach ca. 1–2 Minuten ist das Spiel direkt unter https://nicolasb-wq.github.io/Gr-nderwerk/ (oder direkt unter https://nicolasb-wq.github.io/Gr-nderwerk/public/) spielbar!
+4. Nach ca. 1 bis 2 Minuten ist das Spiel direkt unter https://nullframe-sh.github.io/gruenderwerk/ (oder direkt unter https://nullframe-sh.github.io/gruenderwerk/public/) spielbar!
 
 *(Alternativ kannst du unter **Settings → Pages → Source** auch **GitHub Actions** auswählen — der enthaltene Workflow `.github/workflows/pages.yml` veröffentlicht `public/` automatisch.)*
 

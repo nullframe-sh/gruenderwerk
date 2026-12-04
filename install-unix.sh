@@ -2,12 +2,12 @@
 # GründerWerk — Vollautomatischer All-in-One-Installer für macOS (Intel & Apple Silicon) & Linux
 # Installiert automatisch Node.js LTS (18+) inkl. npm, Git und die GründerWerk Desktop-App!
 # Ausführen im Terminal:
-#   curl -fsSL https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/install-unix.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/install-unix.sh | bash
 
 set -euo pipefail
 
 CACHE_BUST="$(date +%s)"
-TARBALL_URL="https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/main.tar.gz?t=${CACHE_BUST}"
+TARBALL_URL="https://github.com/nullframe-sh/gruenderwerk/archive/refs/heads/main.tar.gz?t=${CACHE_BUST}"
 OS_NAME="$(uname -s)"
 ARCH_RAW="$(uname -m)"
 

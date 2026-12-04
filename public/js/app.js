@@ -472,7 +472,7 @@ const ui = {
     latestSha: null,
     latestCommitMsg: null,
     updateAvailable: false,
-    updateCommand: 'npm.cmd install -g https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/main.tar.gz --force',
+    updateCommand: 'npm.cmd install -g https://github.com/nullframe-sh/gruenderwerk/archive/refs/heads/main.tar.gz --force',
     statusMessage: null
   },
   customModels: {
@@ -550,7 +550,7 @@ async function checkForAppUpdates(silent = false) {
         latestSha: data.latestSha || null,
         latestCommitMsg: data.latestCommitMsg || null,
         updateAvailable: Boolean(data.updateAvailable),
-        updateCommand: data.updateCommand || 'npm install -g github:nicolasb-wq/Gr-nderwerk',
+        updateCommand: data.updateCommand || 'npm install -g github:nullframe-sh/gruenderwerk',
         statusMessage: !data.online
           ? 'Keine Internetverbindung zur Update-Prüfung.'
           : data.updateAvailable
@@ -567,7 +567,7 @@ async function checkForAppUpdates(silent = false) {
 
   try {
     const remoteRes = await fetch(
-      `https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/package.json?t=${Date.now()}`,
+      `https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/package.json?t=${Date.now()}`,
       { cache: 'no-store' }
     );
     if (remoteRes.ok) {

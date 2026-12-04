@@ -1,11 +1,11 @@
-# GründerWerk — Vollautomatischer All-in-One-Installer für Windows (x64 & ARM64)
+﻿# GründerWerk — Vollautomatischer All-in-One-Installer für Windows (x64 & ARM64)
 # Installiert automatisch Node.js LTS (18+), Git und die GründerWerk Desktop-App inkl. Desktop-Icon!
 # Ausführen in Windows PowerShell:
-#   irm https://raw.githubusercontent.com/nicolasb-wq/Gr-nderwerk/main/install-windows.ps1 | iex
+#   irm https://raw.githubusercontent.com/nullframe-sh/gruenderwerk/main/install-windows.ps1 | iex
 
 $ErrorActionPreference = 'Stop'
 $CacheBust = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$TarballUrl = "https://github.com/nicolasb-wq/Gr-nderwerk/archive/refs/heads/main.tar.gz?t=$CacheBust"
+$TarballUrl = "https://github.com/nullframe-sh/gruenderwerk/archive/refs/heads/main.tar.gz?t=$CacheBust"
 
 function Refresh-SessionPath {
   $machinePath = [System.Environment]::GetEnvironmentVariable('Path', 'Machine')

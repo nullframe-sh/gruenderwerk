@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Erstellt automatisch das GründerWerk App-Icon auf dem Desktop (Windows, macOS & Linux).
-// Läuft automatisch nach `npm install -g github:nicolasb-wq/Gr-nderwerk` oder manuell via `npm run shortcut`.
+// Läuft automatisch nach `npm install -g github:nullframe-sh/gruenderwerk` oder manuell via `npm run shortcut`.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

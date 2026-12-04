@@ -62,5 +62,5 @@ Stelle genau diese Optionen ein:
 ---
 
 ## Schritt 4: Letzter Handgriff vor dem Verkauf
-- Stelle dein GitHub-Repository (`nicolasb-wq/Gr-nderwerk`) unter **GitHub → Settings → Danger Zone → Change repository visibility** auf **Private**, sobald du das Spiel kommerziell verkaufst.
+- Stelle dein GitHub-Repository (`nullframe-sh/gruenderwerk`) unter **GitHub → Settings → Danger Zone → Change repository visibility** auf **Private**, sobald du das Spiel kommerziell verkaufst.
 - **Cover-Bild für itch.io (630×500 px):** Du kannst direkt einen Screenshot vom GründerWerk-Startbildschirm oder der Weltkarte machen und als Cover + 3–4 Screenshots hochladen.

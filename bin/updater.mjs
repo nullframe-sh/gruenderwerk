@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT_DIR = fileURLToPath(new URL('..', import.meta.url));
-export const GITHUB_REPO = 'nicolasb-wq/Gr-nderwerk';
+export const GITHUB_REPO = 'nullframe-sh/gruenderwerk';
 export const GITHUB_TARBALL_URL = `https://github.com/${GITHUB_REPO}/archive/refs/heads/main.tar.gz`;
 const RAW_PKG_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/package.json`;
 const COMMIT_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/commits/main`;
