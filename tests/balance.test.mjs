@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
+import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, getAssistantAdvice, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { buildDramaEventById, describeFx } from '../public/js/drama.js';
 import { computeCashVisualModel, renderCashForecastSVG } from '../public/js/charts.js';
 import { initEngagement, buildKontorLiveFeed, classifyNewsEntry } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
-import { GUILD_CATALOG, claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
+import { GUILD_CATALOG, TUTORIAL_STEPS, claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
 import { runBalanceScenarios } from '../tools/balance-sim.mjs';
 
@@ -369,4 +369,27 @@ test('Kassen-Grafikmodell, Prognose-SVG und Verbands-Begriffe sind konsistent', 
   for (const org of GUILD_CATALOG) {
     assert.ok(!/gilde/i.test(`${org.name} ${org.tagline} ${org.perkLabel}`));
   }
+});
+
+test('Nora-Einweisung und kontextuelle Empfehlungen sind vollständig und sauber', () => {
+  assert.equal(TUTORIAL_STEPS.length, 5);
+  for (const st of TUTORIAL_STEPS) {
+    assert.ok(st.id && st.shortLabel && st.title && st.targetSelector && st.whereHint);
+    assert.ok(!st.text.includes('\u2014'));
+  }
+
+  const g = makeMonthGame('NORA-GUIDE');
+  const startTips = getAssistantAdvice(g);
+  assert.ok(startTips.some((t) => t.targetView === 'hype' && t.priority === 'now'));
+
+  g.pendingHackRisk = true;
+  const riskTips = getAssistantAdvice(g);
+  assert.equal(riskTips[0].targetView, 'lab');
+  assert.equal(riskTips[0].priority, 'warn');
+
+  g.pendingHackRisk = false;
+  g.customers = 20;
+  g.actionsLeft = 0;
+  const endTips = getAssistantAdvice(g);
+  assert.ok(endTips.some((t) => t.targetView === 'end-month'));
 });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gruenderwerk-app-v22.5';
+const CACHE_NAME = 'gruenderwerk-app-v22.6';
 const CORE_ASSETS = [
   './',
   './index.html',

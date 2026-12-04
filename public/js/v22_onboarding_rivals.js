@@ -67,29 +67,54 @@ export const FINANCE_GLOSSARY = [
 
 export const TUTORIAL_STEPS = [
   {
-    title: 'Willkommen im Kontor',
-    icon: '',
-    text: 'Ich bin Nora. Zum Start sind die vier wichtigsten Räume geöffnet, und das Hauptbuch zeigt die zentralen Kennzahlen. Über das Menü kannst du jederzeit zwischen Einsteiger- und Profi-Ansicht wechseln.'
+    id: 'nora',
+    shortLabel: '1. Nora',
+    title: 'Willkommen! Das kann Nora für dich tun',
+    icon: 'nora',
+    targetSelector: '[data-action="open-nova"]',
+    text: 'Ich bin Nora, deine Stabschefin. Jeden Monat übernehme ich einen kostenlosen Direktauftrag ohne Aktionspunkt (z. B. erste Kunden gewinnen oder +1.050 € Vorsteuer erstatten lassen) und steuere auf Wunsch deine Automatik-Aufgaben beim Monatsabschluss.',
+    whereHint: 'Klicke oben rechts auf „Nora“, um meine Empfehlungen, deinen Gratis-Auftrag (0 AP) und die Autopiloten zu öffnen.',
+    tryAction: { kind: 'open-nova', label: 'Noras Büro ansehen' }
   },
   {
-    title: 'Kasse und Prognose im Blick',
-    icon: '',
-    text: 'Oben in der Leiste siehst du deine Firmenkasse und die erwartete Änderung beim nächsten Monatsabschluss. Unklare Begriffe schlägst du jederzeit im Finanz-Lexikon über das Menü nach.'
+    id: 'treasury',
+    shortLabel: '2. Kasse',
+    title: 'Kasse, Geldfluss und Prognose im Blick',
+    icon: 'cash',
+    targetSelector: '.ledger-treasury, .hud-treasury-btn',
+    text: 'Im Hauptbuch und oben links in der Leiste siehst du deinen Kontostand, den Vergleich aus Zuflüssen und Abflüssen sowie die erwartete Entwicklung der nächsten Monate.',
+    whereHint: 'Klicke oben links auf die Kasse für das Schnell-Popover mit den größten kommenden Buchungen oder auf „Ausgaben“ für den 3-Monats-Verlauf.',
+    tryAction: { kind: 'toggle-treasury-menu', label: 'Kassen-Popover testen' }
   },
   {
-    title: 'Aktionen und Monatsbericht',
-    icon: '',
-    text: 'Jeden Monat hast du Aktionspunkte (AP) für Produkt, Marketing oder Team. Sind sie verbraucht, klicke auf „Monat beenden“. Der Monatsbericht schlüsselt danach alle Einnahmen und Ausgaben auf.'
+    id: 'rooms',
+    shortLabel: '3. Räume',
+    title: 'Deine 4 Start-Räume und Aktionspunkte',
+    icon: 'hq',
+    targetSelector: '.building-exterior',
+    text: 'Pro Monat hast du Aktionspunkte (AP). In Produktentwicklung verbesserst du dein Angebot, im Marketing gewinnst du Kunden, im Team stellst du Verstärkung ein (+1 AP ab der ersten Einstellung) und in Kasse & Verträge regelst du Steuern, Kredite und Büros.',
+    whereHint: 'Klicke auf einen der vier aktiven Räume im Firmengebäude. Die fünf grauen Räume öffnen sich automatisch mit deinen Kapiteln.',
+    tryAction: { kind: 'enter-room', room: 'lab', floor: 2, label: 'In Produktentwicklung schauen' }
   },
   {
-    title: 'Kapitel im Hauptbuch',
-    icon: '',
-    text: 'Links im Hauptbuch zeigt die Kapitelkarte dein nächstes Ziel und öffnet Schritt für Schritt weitere Räume im Gebäude. Abgeschlossene Kapitel bringen Prämien für deine Firmenkasse.'
+    id: 'wire',
+    shortLabel: '4. Live-Draht',
+    title: 'Live-Marktdraht, Verbände und Mitteilungen',
+    icon: 'trendUp',
+    targetSelector: '#kontor-live-wire',
+    text: 'Im Live-Marktdraht laufen Konjunktur-Lage, Konkurrenz-Status, Kassen-Hinweise und zeitlich begrenzte Eilangebote ein. Über die Pfeile und Pause steuerst du die Meldungen selbst.',
+    whereHint: 'Jede Meldung im Live-Marktdraht ist direkt anklickbar und führt sofort in den passenden Raum oder Dialog. Ein Klick auf „LIVE“ öffnet alle Mitteilungen.',
+    tryAction: { kind: 'open-modal', modal: 'news', label: 'Mitteilungen öffnen' }
   },
   {
-    title: 'Rivalen, Steuern und Wachstum',
-    icon: '',
-    text: 'Unter dem Hauptbuch erreichst du direkt Rivalen und Verband, Steuern, Mitteilungen und den Marktvergleich. Baue ein tragfähiges Team auf, sichere dein Privatkonto und wachse nachhaltig.'
+    id: 'start-move',
+    shortLabel: '5. Startzug',
+    title: 'Empfohlener Start für deinen ersten Monat',
+    icon: 'target',
+    targetSelector: '[data-action="end-month"]',
+    text: 'Nutze zuerst Noras kostenlosen Monatsauftrag (0 AP) und setze deine 2 AP für Produkt oder Marketing ein. Sind alle AP verbraucht, schließt „Monat beenden“ den Monat ab und öffnet den Monatsbericht (+2.500 € Kapitelprämie).',
+    whereHint: 'Wähle unten direkt deinen ersten Zug aus oder klicke oben auf „Monat beenden“, sobald du bereit bist.',
+    tryAction: null
   }
 ];
 

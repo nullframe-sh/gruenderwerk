@@ -1667,14 +1667,19 @@ function renderTopGameBar(g, m) {
 function renderKontorQuestCard(g, m, story) {
   const v22 = ensureV22State(g);
   const e = g.engagement;
-  const showTutHint = g.month === 1 && !v22.tutorial.dismissed && !v22.tutorial.completed && ui.modal !== 'tutorial';
+  const freeTaskReady = g.assistant?.directTaskUsedMonth !== g.month;
+  const showCoachHint =
+    !v22.tutorial.active &&
+    g.month <= 2 &&
+    freeTaskReady &&
+    !g.lifecycle?.enabled;
 
-  const tutBar = showTutHint
+  const tutBar = showCoachHint
     ? `<div class="gw-callout gw-callout--info u-stack-xs">
-        <div class="u-text-xs"><strong>Nora:</strong> Neu hier? Ich führe dich auf Wunsch in 60 Sekunden durch die wichtigsten Räume.</div>
+        <div class="u-text-xs"><strong>Nora:</strong> Dein Gratis-Auftrag (0 AP) ist diesen Monat noch frei, z. B. erste Kunden oder Vorsteuer-Erstattung.</div>
         <div class="u-row-tight">
-          <button type="button" class="btn btn--secondary u-text-xs" data-action="start-tutorial">Einführung starten</button>
-          <button type="button" class="link u-text-xs" data-action="dismiss-tutorial-offer">Ausblenden</button>
+          <button type="button" class="btn btn--secondary u-text-xs" data-action="open-nova">Auftrag wählen</button>
+          <button type="button" class="link u-text-xs" data-action="start-tutorial">Live-Führung</button>
         </div>
       </div>`
     : '';
@@ -2047,6 +2052,104 @@ function renderKontorTreasuryCard(g, m) {
   `;
 }
 
+function renderNoraLiveCoach(g) {
+  const v22 = ensureV22State(g);
+  if (!v22.tutorial.active || v22.tutorial.dismissed) return '';
+  if (ui.modal || ui.showNovaModal || g.pendingEventModal || g.monthReport) return '';
+  const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
+  const step = TUTORIAL_STEPS[stepIdx];
+  const isLast = stepIdx === TUTORIAL_STEPS.length - 1;
+  const lvl = g.assistant?.level || 1;
+  const freeTaskReady = g.assistant?.directTaskUsedMonth !== g.month;
+  const custGain = 3 + lvl * 2;
+  const funnelGain = 6 + lvl * 4;
+  const taxRefund = 600 + lvl * 450;
+
+  const starterChoicesHtml =
+    step.id === 'start-move'
+      ? `<div class="nora-choice-grid" role="group" aria-label="Empfohlener erster Zug">
+          <button type="button" class="nora-choice-card is-recommended" data-action="nora-quickstart" data-move="${freeTaskReady ? 'scout' : 'nova'}">
+            <span class="nora-choice-card__head">
+              <span class="nora-choice-card__title">${icon('nora', 14)}<span>${g.isRealEstateStartup ? 'Exposés per Gratis-Auftrag' : 'Erste Kunden (Gratis-Auftrag)'}</span></span>
+              <span class="treasury-pill treasury-pill--good">Empfohlen · 0 AP</span>
+            </span>
+            <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Nora sucht neue Exposés und drückt den 1. Preis um 6 %.' : `Nora holt sofort +${custGain} Kunden und +${funnelGain} Interessenten ohne Kosten.`}</span>
+          </button>
+          <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="hype">
+            <span class="nora-choice-card__head">
+              <span class="nora-choice-card__title">${icon('trendUp', 14)}<span>Erste Kampagne im Marketing</span></span>
+              <span class="treasury-pill treasury-pill--info">1 AP</span>
+            </span>
+            <span class="nora-choice-card__desc">Öffnet direkt Marketing für gezielte Kunden- und Reichweiten-Aktionen.</span>
+          </button>
+          <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="${g.isRealEstateStartup ? 'tax-audit' : 'lab'}">
+            <span class="nora-choice-card__head">
+              <span class="nora-choice-card__title">${icon(g.isRealEstateStartup ? 'tax' : 'wrench', 14)}<span>${g.isRealEstateStartup ? `Vorsteuer erstatten (+${formatEUR(taxRefund)})` : 'Produkt weiterentwickeln'}</span></span>
+              <span class="treasury-pill treasury-pill--info">${g.isRealEstateStartup ? '0 AP' : '1 AP'}</span>
+            </span>
+            <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Nora prüft Belege und holt sofort Liquidität in die Kasse.' : 'Öffnet Produktentwicklung für höhere Qualität und weniger Kündigungen.'}</span>
+          </button>
+        </div>`
+      : '';
+
+  const tryBtnHtml = step.tryAction
+    ? `<button
+        type="button"
+        class="btn-soft btn-soft--compact"
+        data-action="tutorial-try"
+        data-kind="${esc(step.tryAction.kind)}"
+        data-modal="${esc(step.tryAction.modal || '')}"
+        data-room="${esc(step.tryAction.room || '')}"
+        data-floor="${esc(String(step.tryAction.floor || 1))}"
+      >${decisionText(step.tryAction.label)}</button>`
+    : '';
+
+  return `
+    <section class="nora-coach" id="nora-coach" aria-label="Noras Kontor-Einweisung">
+      <div class="nora-coach__top">
+        <div class="nora-coach__identity">
+          <div class="avatar-frame avatar-frame--xs">${renderCharacterAvatar('nova-ai-chief')}</div>
+          <div>
+            <span class="nora-coach__eyebrow">Noras Kontor-Einweisung · Schritt ${stepIdx + 1} von ${TUTORIAL_STEPS.length}</span>
+            <h2 class="nora-coach__title">${decisionText(step.title)}</h2>
+          </div>
+        </div>
+        <button type="button" class="btn-soft btn-soft--compact" data-action="tutorial-finish">Ohne Führung loslegen</button>
+      </div>
+
+      <nav class="nora-station-pills" aria-label="Stationen der Einführung">
+        ${TUTORIAL_STEPS.map(
+          (st, idx) => `<button
+            type="button"
+            class="nora-station-pill ${idx === stepIdx ? 'is-active' : idx < stepIdx ? 'is-done' : ''}"
+            aria-current="${idx === stepIdx ? 'step' : 'false'}"
+            data-action="tutorial-goto"
+            data-step="${idx}"
+          >${decisionText(st.shortLabel || `${idx + 1}. ${st.title}`)}</button>`
+        ).join('')}
+      </nav>
+
+      <div class="nora-coach__body">
+        <p class="nora-coach__text">${decisionText(step.text)}</p>
+        ${step.whereHint ? `<div class="nora-coach__where">${icon('info', 14)}<span>${decisionText(step.whereHint)}</span></div>` : ''}
+        ${starterChoicesHtml}
+      </div>
+
+      <div class="nora-coach__foot">
+        <button type="button" class="btn btn--secondary btn-soft--compact" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>Zurück</button>
+        <div class="nora-coach__actions">
+          ${tryBtnHtml}
+          ${
+            isLast
+              ? '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-finish">Einweisung abschließen</button>'
+              : '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-next">Weiter</button>'
+          }
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function renderTowerOverview(g, m) {
   const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
@@ -2060,6 +2163,7 @@ function renderTowerOverview(g, m) {
   return `
     <div class="play-shell">
       ${renderTopGameBar(g, m)}
+      ${renderNoraLiveCoach(g)}
 
       <div class="tower-workspace">
         <aside class="kontor-ledger" aria-label="Kontor-Hauptbuch">
@@ -4544,40 +4648,130 @@ function renderOverlays() {
   if (ui.showNovaModal && g) {
     const tips = getAssistantAdvice(g);
     const freeTaskReady = g.assistant.directTaskUsedMonth !== g.month;
-    const upCost = g.assistant.level * 6500;
+    const lvl = g.assistant.level || 1;
+    const upCost = lvl * 6500;
     const recent = g.assistant.recentActions[0];
+    const hasTeam = g.employees.length > 0;
+    const stressedEmp = g.employees.some((e) => e.stress >= 65 || e.morale <= 50);
+    const recommendedTask = stressedEmp
+      ? 'team-pulse'
+      : g.cash < 7500
+        ? 'tax-audit-prep'
+        : !g.isRealEstateStartup && g.customers < 15
+          ? 'scout-customers'
+          : g.isRealEstateStartup && g.realEstate.portfolioBuildings.length === 0
+            ? 'scout-customers'
+            : hasTeam
+              ? 'tax-audit-prep'
+              : 'scout-customers';
+
+    const noraTasks = [
+      {
+        id: 'scout-customers',
+        iconName: 'trendUp',
+        title: g.isRealEstateStartup ? 'Exposés aufspüren' : 'Kundschaft gewinnen',
+        effect: g.isRealEstateStartup ? 'Neue Angebote · 1. Preis -6 %' : `+${3 + lvl * 2} Kunden · +${6 + lvl * 4} Interessenten`,
+        desc: g.isRealEstateStartup
+          ? 'Frischt den Immobilienmarkt auf und verhandelt den ersten Kaufpreis direkt herunter.'
+          : 'Bringt sofort neue zahlende Kunden und füllt deinen Trichter für den nächsten Monat.'
+      },
+      {
+        id: 'tax-audit-prep',
+        iconName: 'tax',
+        title: 'Steuerbelege prüfen',
+        effect: `Sofort +${formatEUR(600 + lvl * 450)} · +1 Wissen`,
+        desc: 'Prüft Vorsteuer und Nebenkosten und holt direkt Erstattung in deine Firmenkasse.'
+      },
+      {
+        id: 'headhunt-star',
+        iconName: 'team',
+        title: 'Top-Bewerbung anwerben',
+        effect: `Fachkraft mit +${16 + lvl * 4} Skill`,
+        desc: 'Platziert eine überdurchschnittliche Entwickler-Bewerbung ganz oben im Team-Raum.'
+      },
+      {
+        id: 'team-pulse',
+        iconName: 'heart',
+        title: 'Team entlasten',
+        effect: hasTeam ? `Stimmung +${10 + lvl * 2} · Stress -${10 + lvl * 2}` : '+6 % Privat-Glück (noch kein Team)',
+        desc: hasTeam
+          ? 'Senkt sofort den Druck im gesamten Team und stärkt gleichzeitig dein Privat-Glück.'
+          : 'Volle Wirkung ab dem ersten Teammitglied; aktuell gibt es +6 % Privat-Glück.'
+      }
+    ];
+
+    const compassItems = [
+      { iconName: 'cash', title: 'Kasse & Prognose', desc: 'Klick auf Kasse oben oder Ausgaben zeigt Geldfluss und 3-Monats-Kurve.', kind: 'open-view', view: 'costs' },
+      { iconName: 'hq', title: '4 Start-Räume & AP', desc: 'Produkt, Marketing, Team & Kasse verbrauchen je 1 Aktionspunkt.', kind: 'open-view', view: 'tower' },
+      { iconName: 'trendUp', title: 'Live-Marktdraht', desc: 'Konjunktur, Konkurrenz & Eilangebote im Hauptbuch direkt anklickbar.', kind: 'open-modal', modal: 'news' },
+      { iconName: 'tax', title: 'Steuern & Rechtsform', desc: 'UG/GmbH, Rücklagen und 25 % Forschungszulage verwalten.', kind: 'open-modal', modal: 'legal-tax' },
+      { iconName: 'rivals', title: 'Rivalen & Verbände', desc: 'Marktanteil verteidigen und dauerhafte Verbands-Boni nutzen.', kind: 'open-modal', modal: 'rivals' },
+      { iconName: 'book', title: 'Finanz-Lexikon', desc: 'Alle Fachbegriffe kurz und ohne Fachchinesisch nachschlagen.', kind: 'open-modal', modal: 'glossary' }
+    ];
 
     return `
-      <dialog class="modal-box modal-box--md game-dialog" id="nora-dialog" data-game-dialog="optional" aria-labelledby="nora-title">
+      <dialog class="modal-box modal-box--lg game-dialog" id="nora-dialog" data-game-dialog="optional" aria-labelledby="nora-title">
         <header class="modal-head">
           <div class="u-row">
             <div class="avatar-frame avatar-frame--sm">${renderCharacterAvatar('nova-ai-chief')}</div>
             <div>
               <h2 id="nora-title">Assistentin Nora</h2>
-              <span class="u-text-xs txt-muted">Stufe ${g.assistant.level} von 4</span>
+              <span class="u-text-xs txt-muted">Stabschefin · Stufe ${lvl} von 4 · ${freeTaskReady ? 'Gratis-Auftrag bereit (0 AP)' : 'Monatsauftrag erledigt'}</span>
             </div>
           </div>
-          <button type="button" class="icon-btn" data-action="close-nova" aria-label="Nora schließen">${icon('close', 16)}</button>
+          <div class="u-row-tight">
+            <button type="button" class="btn-soft btn-soft--compact" data-action="start-tutorial">Live-Führung (5 Stationen)</button>
+            <button type="button" class="icon-btn" data-action="close-nova" aria-label="Nora schließen">${icon('close', 16)}</button>
+          </div>
         </header>
-        <div class="u-stack-sm">
-          ${tips.map((tip) => `
-            <div class="gw-callout gw-callout--info u-stack-xs">
-              <span>${decisionText(tip.text)}</span>
-              <button type="button" class="btn-soft" data-action="nova-jump" data-target="${tip.targetView}">Bereich öffnen</button>
-            </div>`).join('')}
-        </div>
+
         <section>
-          <h3 class="modal-section-lbl">Ein Auftrag pro Monat</h3>
-          ${freeTaskReady ? '<p class="u-text-xs txt-muted">Der Auftrag kostet keinen Aktionspunkt.</p>' : '<p class="u-text-xs txt-muted">Der nächste Auftrag ist im kommenden Monat verfügbar.</p>'}
-          <div class="method-grid-2">
-            <button type="button" class="btn-soft" data-action="nova-task" data-task="scout-customers" ${!freeTaskReady ? 'disabled' : ''}>${g.isRealEstateStartup ? 'Exposés finden' : 'Kundschaft und Interessenten suchen'}</button>
-            <button type="button" class="btn-soft" data-action="nova-task" data-task="headhunt-star" ${!freeTaskReady ? 'disabled' : ''}>Fachkraft für eine Bewerbung gewinnen</button>
-            <button type="button" class="btn-soft" data-action="nova-task" data-task="team-pulse" ${!freeTaskReady ? 'disabled' : ''}>Team entlasten</button>
-            <button type="button" class="btn-soft" data-action="nova-task" data-task="tax-audit-prep" ${!freeTaskReady ? 'disabled' : ''}>Steuerbelege prüfen</button>
+          <h3 class="modal-section-lbl u-mt-0">1. Noras Empfehlung für jetzt</h3>
+          <div class="u-stack-xs">
+            ${tips
+              .map(
+                (tip) => `
+              <div class="nora-advice-card nora-advice-card--${esc(tip.priority || 'tip')}">
+                <div class="nora-advice-card__content">
+                  <div class="nora-advice-card__head">
+                    <strong class="u-text-sm">${decisionText(tip.title || 'Hinweis')}</strong>
+                    <span class="treasury-pill treasury-pill--${tip.priority === 'warn' ? 'warn' : tip.priority === 'now' ? 'good' : 'info'}">
+                      ${tip.priority === 'warn' ? 'Wichtig' : tip.priority === 'now' ? 'Empfohlen' : 'Hinweis'}
+                    </span>
+                  </div>
+                  <p class="u-text-xs txt-body u-m-0">${decisionText(tip.text)}</p>
+                </div>
+                <button type="button" class="btn btn--secondary btn-soft--compact" data-action="nova-jump" data-target="${esc(tip.targetView || 'tower')}">${decisionText(tip.actionLabel || 'Bereich öffnen')}</button>
+              </div>`
+              )
+              .join('')}
           </div>
         </section>
+
+        <section id="nora-tasks-section">
+          <div class="u-between">
+            <h3 class="modal-section-lbl">2. Dein Gratis-Auftrag diesen Monat (0 AP)</h3>
+            <span class="treasury-pill treasury-pill--${freeTaskReady ? 'good' : 'info'}">${freeTaskReady ? '1x frei in Mon. ' + g.month : 'Nächster Monat wieder frei'}</span>
+          </div>
+          <div class="nora-task-grid">
+            ${noraTasks
+              .map((t) => {
+                const isRec = freeTaskReady && t.id === recommendedTask;
+                return `<button type="button" class="nora-task-card ${isRec ? 'is-recommended' : ''}" data-action="nova-task" data-task="${t.id}" ${!freeTaskReady ? 'disabled' : ''}>
+                  <span class="nora-task-card__head">
+                    <span class="nora-task-card__title">${icon(t.iconName, 15)}<span>${decisionText(t.title)}</span></span>
+                    ${isRec ? '<span class="treasury-pill treasury-pill--good">Empfohlen</span>' : ''}
+                  </span>
+                  <span class="nora-task-card__effect num">${decisionText(t.effect)}</span>
+                  <span class="nora-task-card__desc">${decisionText(t.desc)}</span>
+                </button>`;
+              })
+              .join('')}
+          </div>
+        </section>
+
         <section>
-          <h3 class="modal-section-lbl">Aufgaben beim Monatsabschluss</h3>
+          <h3 class="modal-section-lbl">3. Automatische Aufgaben beim Monatsabschluss</h3>
           <div class="u-stack-sm">
             ${ASSISTANT_TASKS.map((task) => `
               <button type="button" class="switch" role="switch" aria-checked="${Boolean(g.assistant.autopilots[task.id])}" data-action="toggle-nova-auto" data-id="${task.id}">
@@ -4586,8 +4780,32 @@ function renderOverlays() {
               </button>`).join('')}
           </div>
         </section>
-        ${recent ? `<p class="u-text-sm txt-muted">Zuletzt erledigt · ${decisionText(recent)}</p>` : ''}
-        ${g.assistant.level < 4 ? `<button type="button" class="btn-soft u-mt-3" data-action="upgrade-nova" ${g.cash < upCost ? 'disabled' : ''}>Nora weiterentwickeln (${formatEUR(upCost)})</button>` : ''}
+
+        <section>
+          <h3 class="modal-section-lbl">4. Spiel-Kompass: Wo finde ich was?</h3>
+          <div class="nora-compass-grid">
+            ${compassItems
+              .map(
+                (item) => `<button
+                  type="button"
+                  class="nora-compass-card"
+                  data-action="ticker-open"
+                  data-kind="${esc(item.kind)}"
+                  data-view="${esc(item.view || '')}"
+                  data-modal="${esc(item.modal || '')}"
+                >
+                  <span class="nora-compass-card__title">${icon(item.iconName, 14)}<span>${decisionText(item.title)}</span></span>
+                  <span class="nora-compass-card__desc">${decisionText(item.desc)}</span>
+                </button>`
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <footer class="u-between u-mt-3 u-border-top">
+          <span class="u-text-xs txt-muted">${recent ? `Zuletzt erledigt: ${decisionText(recent)}` : 'Nora wächst mit deinen Kapiteln und verstärkt alle Direktaufträge.'}</span>
+          ${lvl < 4 ? `<button type="button" class="btn-soft btn-soft--compact" data-action="upgrade-nova" ${g.cash < upCost ? 'disabled' : ''}>Nora ausbauen (${formatEUR(upCost)})</button>` : '<span class="treasury-pill treasury-pill--good">Höchste Stufe erreicht</span>'}
+        </footer>
       </dialog>
     `;
   }
@@ -5784,6 +6002,7 @@ function renderInner(root) {
   if (routeChanged) window.scrollTo(0, 0);
   fitHud();
   bindDynamicInputs();
+  applyNoraSpotlight();
   const dialog = root.querySelector('#month-report, dialog[data-game-dialog]');
   if (dialog?.dataset.gameDialog === 'required') dialog.addEventListener('cancel', (event) => event.preventDefault());
   else if (dialog?.dataset.gameDialog === 'optional') {
@@ -5819,6 +6038,18 @@ function fitHud() {
   if (!hud) return;
   hud.classList.remove('is-stacked');
   if (hud.scrollWidth > hud.clientWidth) hud.classList.add('is-stacked');
+}
+
+function applyNoraSpotlight() {
+  document.querySelectorAll('.nora-spotlight').forEach((node) => node.classList.remove('nora-spotlight'));
+  if (ui.screen !== 'play' || !ui.game || ui.game.view !== 'tower') return;
+  if (ui.modal || ui.showNovaModal || ui.game.pendingEventModal || ui.game.monthReport) return;
+  const v22 = ensureV22State(ui.game);
+  if (!v22.tutorial.active || v22.tutorial.dismissed) return;
+  const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
+  const sel = TUTORIAL_STEPS[stepIdx]?.targetSelector;
+  if (!sel) return;
+  document.querySelectorAll(sel).forEach((node) => node.classList.add('nora-spotlight'));
 }
 
 window.addEventListener('resize', fitHud);
@@ -5905,6 +6136,12 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
   ui.lastEarnedLegacy = 0;
   ui.welcomeBack = null;
   initEngagement(ui.game);
+  const v22Start = ensureV22State(ui.game);
+  if (!ui.game.lifecycle?.enabled) {
+    v22Start.tutorial.active = true;
+    v22Start.tutorial.step = 0;
+    v22Start.tutorial.dismissed = false;
+  }
   ui.game.engagement.victoryGoal = ui.setup.victoryGoal || 'sandbox';
   applyDynastyBonusesToNewGame(ui.game, ui.dynasty);
   ui.elevatorFloor = 1;
@@ -6391,8 +6628,17 @@ document.addEventListener('click', async (e) => {
     case 'nova-jump':
       if (ui.game) {
         playTone('click');
-        ui.showNovaModal = false;
         const t = el.dataset.target;
+        if (t === 'nora-tasks') {
+          document.getElementById('nora-tasks-section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          break;
+        }
+        ui.showNovaModal = false;
+        if (t === 'end-month') {
+          render();
+          document.querySelector('[data-action="end-month"]')?.click();
+          break;
+        }
         if (t === 'taxes' || t === 'realestate') {
           ui.game.view = 'bank';
           ui.game.bankSubTab = t;
@@ -7478,7 +7724,13 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         // Aktuelle Seite bleibt erhalten, damit man auf jeder Ansicht nahtlos den Monat abschließen kann!
         if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) break;
+        const v22End = ensureV22State(ui.game);
+        if (v22End.tutorial.active) {
+          v22End.tutorial.active = false;
+          v22End.tutorial.dismissed = true;
+        }
         const res = endMonth(ui.game);
+        ui.tickerIndex = 0;
         ui.modal = 'month-report';
         saveGame();
         if (res.gameOver) {
@@ -7583,6 +7835,7 @@ document.addEventListener('click', async (e) => {
       if (!ui.game) break;
       const kind = el.dataset.kind || 'open-modal';
       ui.modal = null;
+      ui.showNovaModal = false;
       playTone('click');
       if (kind === 'claim-flash-deal') {
         const res = claimFlashDeal(ui.game);
@@ -8033,18 +8286,88 @@ document.addEventListener('click', async (e) => {
       const v22 = ensureV22State(ui.game);
       v22.tutorial.step = 0;
       v22.tutorial.active = true;
-      ui.modal = 'tutorial';
+      v22.tutorial.dismissed = false;
+      ui.showNovaModal = false;
+      ui.modal = null;
+      ui.game.view = 'tower';
+      saveGame();
       playTone('click');
       render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    }
+    case 'tutorial-goto': {
+      if (!ui.game) break;
+      const v22 = ensureV22State(ui.game);
+      const nextStep = Number(el.dataset.step);
+      if (Number.isFinite(nextStep)) {
+        v22.tutorial.step = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, nextStep));
+      }
+      playTone('click');
+      render();
+      break;
+    }
+    case 'tutorial-try': {
+      if (!ui.game) break;
+      const kind = el.dataset.kind || '';
+      playTone('click');
+      if (kind === 'open-nova') {
+        ui.showNovaModal = true;
+        render();
+      } else if (kind === 'toggle-treasury-menu') {
+        ui.treasuryMenuOpen = !ui.treasuryMenuOpen;
+        render();
+      } else if (kind === 'open-modal' && el.dataset.modal) {
+        ui.modal = el.dataset.modal;
+        if (ui.modal === 'news') ui.newsFilter = 'all';
+        render();
+      } else if (kind === 'enter-room' && el.dataset.room && !getRoomUnlockChapter(ui.game, el.dataset.room)) {
+        ui.game.view = el.dataset.room;
+        ui.roomBubbleOverride = null;
+        ui.hideBubble = false;
+        saveGame();
+        render();
+      }
+      break;
+    }
+    case 'nora-quickstart': {
+      if (!ui.game) break;
+      const v22 = ensureV22State(ui.game);
+      v22.tutorial.active = false;
+      v22.tutorial.completed = true;
+      v22.tutorial.dismissed = true;
+      const move = el.dataset.move || 'hype';
+      if (move === 'scout' || move === 'tax-audit') {
+        const taskId = move === 'tax-audit' ? 'tax-audit-prep' : 'scout-customers';
+        const res = runAssistantDirectTask(ui.game, taskId);
+        playTone(res.ok ? 'win' : 'warn');
+        if (res.confetti) spawnConfetti();
+        if (res.message) showToast(res.message);
+        saveGame();
+        render();
+      } else if (move === 'nova') {
+        playTone('click');
+        ui.showNovaModal = true;
+        saveGame();
+        render();
+      } else {
+        playTone('click');
+        ui.game.view = move === 'lab' ? 'lab' : 'hype';
+        ui.roomBubbleOverride = null;
+        ui.hideBubble = false;
+        saveGame();
+        render();
+      }
       break;
     }
     case 'dismiss-tutorial-offer': {
       if (!ui.game) break;
       const v22 = ensureV22State(ui.game);
+      v22.tutorial.active = false;
       v22.tutorial.dismissed = true;
       saveGame();
       playTone('click');
-      showToast('Einführung ausgeblendet. Du kannst sie jederzeit im Menü neu öffnen.');
+      showToast('Einweisung ausgeblendet. Du kannst sie jederzeit über Nora neu starten.');
       render();
       break;
     }
@@ -8052,6 +8375,7 @@ document.addEventListener('click', async (e) => {
       if (!ui.game) break;
       const v22 = ensureV22State(ui.game);
       v22.tutorial.step = Math.min(TUTORIAL_STEPS.length - 1, (v22.tutorial.step || 0) + 1);
+      saveGame();
       playTone('click');
       render();
       break;
@@ -8060,6 +8384,7 @@ document.addEventListener('click', async (e) => {
       if (!ui.game) break;
       const v22 = ensureV22State(ui.game);
       v22.tutorial.step = Math.max(0, (v22.tutorial.step || 0) - 1);
+      saveGame();
       playTone('click');
       render();
       break;
@@ -8073,7 +8398,7 @@ document.addEventListener('click', async (e) => {
       ui.modal = null;
       saveGame();
       playTone('win');
-      showToast('Einführung abgeschlossen. Die Kapitel im Hauptbuch führen dich weiter.');
+      showToast('Einweisung abgeschlossen. Nora bleibt oben rechts jederzeit für dich erreichbar.');
       render();
       break;
     }
@@ -8558,6 +8883,14 @@ document.addEventListener('keydown', (e) => {
     ui.selectedEmpId = null;
     ui.inspectContractDeal = null;
     ui.modal = null;
+    if (ui.game) {
+      const v22Esc = ensureV22State(ui.game);
+      if (v22Esc.tutorial.active) {
+        v22Esc.tutorial.active = false;
+        v22Esc.tutorial.dismissed = true;
+        saveGame();
+      }
+    }
     if (ui.game?.smartphone?.isOpen) ui.game.smartphone.isOpen = false;
     render();
     return;

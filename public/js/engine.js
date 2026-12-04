@@ -1788,7 +1788,7 @@ export function runAssistantDirectTask(state, taskType) {
     const saving = 600 + lvl * 450;
     state.cash += saving;
     state.knowledge += 1;
-    const msg = `🤖 Nora hat Nebenkosten & Vorsteuer geprüft: +${saving.toLocaleString('de-DE')} € erstattet!`;
+    const msg = `Nora hat Nebenkosten und Vorsteuer geprüft: +${saving.toLocaleString('de-DE')} € erstattet (+1 Wissen).`;
     state.assistant.recentActions.unshift(msg);
     return { ok: true, message: msg };
   }
@@ -1798,30 +1798,116 @@ export function runAssistantDirectTask(state, taskType) {
 export function getAssistantAdvice(state) {
   const m = computeMetrics(state);
   const tips = [];
+  const freeTaskReady = state.assistant?.directTaskUsedMonth !== state.month;
+
+  if (state.pendingHackRisk || state.pendingVibeRisk) {
+    tips.push({
+      priority: 'warn',
+      title: 'Offenes Entwicklungsrisiko beheben',
+      text: 'Im Produkt schlummert eine technische Schwachstelle. Behebe sie vor dem Monatsabschluss in der Produktentwicklung.',
+      actionLabel: 'Produktentwicklung öffnen',
+      targetView: 'lab'
+    });
+  }
   if (state.isRealEstateStartup && state.realEstate.portfolioBuildings.length === 0 && state.realEstate.devProjects.length === 0) {
-    tips.push({ text: 'Prüfe das erste Exposé und kläre vor dem Kauf Gutachten und Finanzierung.', targetView: 'immo-hub' });
+    tips.push({
+      priority: 'now',
+      title: 'Erstes Immobilien-Exposé prüfen',
+      text: 'Prüfe das erste Exposé und kläre vor dem Kauf Gutachten und Finanzierung.',
+      actionLabel: 'Immobilien öffnen',
+      targetView: 'immo-hub'
+    });
+  }
+  if (!state.isRealEstateStartup && state.customers === 0 && (state.actionsLeft || 0) > 0) {
+    tips.push({
+      priority: 'now',
+      title: 'Erste Kundschaft gewinnen',
+      text: 'Du hast noch 0 Kunden und freie Aktionspunkte. Starte im Marketing eine erste Kampagne oder nutze unten meinen kostenlosen 0-AP-Auftrag.',
+      actionLabel: 'Marketing öffnen',
+      targetView: 'hype'
+    });
   }
   if (state.isRealEstateStartup && state.legalForm === 'ug' && state.cash >= 15000) {
-    tips.push({ text: 'Vergleiche bei reinen Mieteinnahmen die Rechtsformen im Steuerbereich.', targetView: 'taxes' });
+    tips.push({
+      priority: 'tip',
+      title: 'Rechtsform für Mieteinnahmen prüfen',
+      text: 'Vergleiche bei reinen Mieteinnahmen die Rechtsformen im Steuerbereich.',
+      actionLabel: 'Steuern öffnen',
+      targetView: 'taxes'
+    });
   }
   if (state.job.employed && !state.job.bossNotified) {
-    tips.push({ text: 'Kläre im Hauptberuf, wie du deine Nebentätigkeit anmeldest.', targetView: 'job' });
+    tips.push({
+      priority: 'warn',
+      title: 'Nebentätigkeit sauber anmelden',
+      text: 'Kläre im Hauptberuf, wie du deine Nebentätigkeit anmeldest.',
+      actionLabel: 'Hauptberuf öffnen',
+      targetView: 'job'
+    });
   }
   if (m.rndRefundAvailable >= 500) {
-    tips.push({ text: `${m.rndRefundAvailable.toLocaleString('de-DE')} € Forschungszulage sind abrufbar.`, targetView: 'taxes' });
+    tips.push({
+      priority: 'now',
+      title: 'Forschungszulage abrufen',
+      text: `${m.rndRefundAvailable.toLocaleString('de-DE')} € steuerfreie Forschungszulage stehen zum Abruf bereit.`,
+      actionLabel: 'Steuern öffnen',
+      targetView: 'taxes'
+    });
   }
   const stressedEmp = state.employees.find((e) => e.stress >= 70 || e.morale <= 45);
   if (stressedEmp) {
-    tips.push({ text: `${stressedEmp.name} ist belastet. Prüfe Coaching oder eine Auszeit.`, targetView: 'people' });
+    tips.push({
+      priority: 'warn',
+      title: `${stressedEmp.name} entlasten`,
+      text: `${stressedEmp.name} ist stark belastet. Nutze meinen Team-Auftrag oder prüfe Coaching im Team-Raum.`,
+      actionLabel: 'Team öffnen',
+      targetView: 'people'
+    });
   }
   if (state.customers > m.supportCapacity) {
-    tips.push({ text: 'Die Kundschaft wächst schneller als die Betreuung. Verstärkung im Service hilft.', targetView: 'people' });
+    tips.push({
+      priority: 'warn',
+      title: 'Betreuungskapazität stärken',
+      text: 'Die Kundschaft wächst schneller als die Betreuung. Ein Werkstudium im Team-Raum entlastet sofort und bringt +1 AP.',
+      actionLabel: 'Team öffnen',
+      targetView: 'people'
+    });
   }
   if (m.privateRunwayMonths < 3) {
-    tips.push({ text: 'Die private Reserve reicht weniger als drei Monate. Prüfe Gehalt und Haushaltskosten.', targetView: 'privatelife' });
+    tips.push({
+      priority: 'warn',
+      title: 'Privatpolster sichern',
+      text: 'Die private Reserve reicht weniger als drei Monate. Prüfe Gehalt und Haushaltskosten.',
+      actionLabel: 'Privatkonto öffnen',
+      targetView: 'privatelife'
+    });
+  }
+  if ((state.actionsLeft || 0) === 0 && tips.length < 2) {
+    tips.push({
+      priority: 'now',
+      title: 'Monat abschließen',
+      text: 'Alle Aktionspunkte sind eingesetzt. Schließe jetzt den Monat ab, um Einnahmen, Kundenwachstum und Monatsbericht zu sehen.',
+      actionLabel: 'Monat beenden',
+      targetView: 'end-month'
+    });
+  }
+  if (freeTaskReady && tips.length < 2) {
+    tips.push({
+      priority: 'tip',
+      title: 'Gratis-Auftrag diesen Monat frei',
+      text: 'Wähle unten einen kostenlosen Nora-Auftrag (0 AP), z. B. erste Kundschaft gewinnen oder Vorsteuer erstatten lassen.',
+      actionLabel: 'Zu den Aufträgen',
+      targetView: 'nora-tasks'
+    });
   }
   if (tips.length === 0) {
-    tips.push({ text: 'Das aktuelle Kapitelziel und deine Kassenprognose stehen im Hauptbuch.', targetView: 'tower' });
+    tips.push({
+      priority: 'tip',
+      title: 'Kurs halten',
+      text: 'Das aktuelle Kapitelziel und deine Kassenprognose stehen im Hauptbuch. Produktentwicklung und Team-Ausbau sichern stabiles Wachstum.',
+      actionLabel: 'Zur Zentrale',
+      targetView: 'tower'
+    });
   }
   return tips.slice(0, 3);
 }
