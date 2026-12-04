@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { buildDramaEventById, describeFx } from '../public/js/drama.js';
-import { initEngagement } from '../public/js/engagement.js';
+import { initEngagement, buildKontorLiveFeed, classifyNewsEntry } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
 import { claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
@@ -303,4 +303,36 @@ test('B12: Gemeinwohl-Entscheidungen zeigen Vorschau und verändern Gemeinwohl-F
   assert.ok(fairReport.impactAfter > fairReport.impactBefore);
   assert.equal(cheapReport.impactBefore, startImpact);
   assert.ok(cheapReport.impactAfter < cheapReport.impactBefore);
+});
+
+test('Live-Marktdraht: liefert bereinigte, priorisierte und anklickbare Meldungen', () => {
+  const g = makeMonthGame('LIVE-WIRE');
+  g.pendingHackRisk = true;
+  g.engagement.flashDeal = {
+    id: 'fd_leads',
+    title: '⚡ Flash-Deal: Messe-Restplätze',
+    desc: '+18 Interessenten für 1.200 €!',
+    cost: 1200,
+    expiresMonth: g.month
+  };
+  const m = computeMetrics(g);
+  m.monthForecast = getMonthForecast(g, m);
+  const feed = buildKontorLiveFeed(g, m, { id: 'boom', name: 'Boom', desc: 'Starke Nachfrage im Markt.' });
+
+  assert.ok(feed.length >= 4);
+  assert.equal(feed[0].category, 'Eilangebot');
+  assert.equal(feed[0].action.kind, 'claim-flash-deal');
+  assert.equal(feed[1].category, 'Technik-Warnung');
+  assert.equal(feed[1].action.room, 'lab');
+  assert.ok(feed.some((item) => item.category === 'Marktlage' && item.action.modal === 'news'));
+  assert.ok(feed.some((item) => item.category === 'Konkurrenz' && item.action.modal === 'rivals'));
+  for (const item of feed) {
+    assert.ok(!item.headline.includes('+++'));
+    assert.ok(!item.headline.includes('\u2014'));
+    assert.ok(!/[\p{Extended_Pictographic}]/u.test(item.headline));
+  }
+
+  const taxInfo = classifyNewsEntry({ sender: 'Finanzamt', text: 'Quartalszahlung fällig' });
+  assert.equal(taxInfo.group, 'finance');
+  assert.equal(taxInfo.action.modal, 'legal-tax');
 });

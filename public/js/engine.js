@@ -432,10 +432,10 @@ export function createNewGame(config) {
 
     unreadNews: 1,
     tickerText: isUltimateLife
-      ? `+++ 🌱 14 Jahre · 8. Klasse · Wohnst bei deinen Eltern: Verdiene erstes Geld mit Nebenjobs, verbessere deine Noten & träume groß! +++`
+      ? `14 Jahre · 8. Klasse · Start im Elternhaus: Erstes Geld mit Nebenjobs verdienen und Noten stärken.`
       : idea.isRealEstateStartup
-        ? `+++ 🏘️ Immobilien-Markt geöffnet: Prüfe Ankaufs-Exposés, Mietspiegel, KfW-Förderung & § 9 Nr. 1 GewStG! +++`
-        : `+++ 🏛️ Startschuss für ${config.companyName || idea.defaultCompany}! +++ Assistentin Nora überwacht Steuern, Team & Markt +++`,
+        ? `Immobilien-Markt geöffnet: Ankaufs-Exposés, Mietspiegel, KfW-Förderung und § 9 Nr. 1 GewStG prüfen.`
+        : `Startschuss für ${config.companyName || idea.defaultCompany}: Assistentin Nora überwacht Steuern, Team und Markt.`,
     newsFeed: [
       {
         month: 1,
@@ -4239,11 +4239,11 @@ export function advanceMonth(state, opts = {}) {
   state.actionsLeft = mNext.maxAp;
   if (isLc && !lc.hasBigCompany) {
     const gpaTxt = lc.school.inSchool ? ` · ${lc.school.gradeClass}. Klasse (Schnitt ${computeGpa(lc.school.grades).toFixed(2)})` : '';
-    state.tickerText = `+++ 🎂 ${formatAgeLabel(lc.ageMonths)}${gpaTxt} · Erspartes ${state.privateLife.savings.toLocaleString('de-DE')} € · Gesundheit ${lc.health}% +++`;
+    state.tickerText = `${formatAgeLabel(lc.ageMonths)}${gpaTxt} · Erspartes ${state.privateLife.savings.toLocaleString('de-DE')} € · Gesundheit ${lc.health} %`;
   } else {
     state.tickerText = state.isRealEstateStartup
-      ? `+++ 📅 Monat ${state.month}: ${mNext.pf.totalUnits} eigene Wohneinheiten · Kaltmiete ${mNext.pf.monthlyColdRent.toLocaleString('de-DE')} €/M. · DSCR ${mNext.pf.dscr}x +++`
-      : `+++ 📅 Monat ${state.month}: ${state.customers} Kunden · Kosten ${mNext.totalCashOutflow.toLocaleString('de-DE')} €/M. · ${mNext.maxAp} AP +++`;
+      ? `Monat ${state.month}: ${mNext.pf.totalUnits} eigene Wohneinheiten · Kaltmiete ${mNext.pf.monthlyColdRent.toLocaleString('de-DE')} €/M. · DSCR ${mNext.pf.dscr}x`
+      : `Monat ${state.month}: ${state.customers} Kunden · Ausgaben ${mNext.totalCashOutflow.toLocaleString('de-DE')} €/M. · ${mNext.maxAp} AP`;
   }
 
   if (runBigCompany) {

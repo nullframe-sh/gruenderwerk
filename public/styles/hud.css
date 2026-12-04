@@ -565,6 +565,254 @@ button.ledger-row:hover {
   line-height: 1.38;
 }
 
+.kontor-ticker.live-wire {
+  padding: 0;
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface);
+  border: 1px solid var(--gw-line);
+  box-shadow: var(--gw-shadow-1);
+  overflow: hidden;
+}
+
+.live-wire__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--gw-surface-sunk);
+  border-bottom: 1px solid var(--gw-line);
+}
+
+.live-wire__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid transparent;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+button.live-wire__status {
+  cursor: pointer;
+}
+
+.live-wire__status--stable {
+  background: var(--gw-hud);
+  color: var(--gw-hud-ink);
+  border-color: var(--gw-hud-border);
+}
+
+.live-wire__status--good {
+  background: var(--gw-good-soft);
+  color: var(--gw-good-ink);
+  border-color: var(--gw-good-border);
+}
+
+.live-wire__status--bad {
+  background: var(--gw-bad-soft);
+  color: var(--gw-bad-ink);
+  border-color: var(--gw-bad-border);
+}
+
+.live-wire__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: currentColor;
+  animation: gwLivePulse 2.4s ease-in-out infinite;
+}
+
+.live-wire__status--stable .live-wire__dot {
+  background: var(--gw-hud-gold);
+}
+
+.live-wire__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.live-wire__ctrl {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid var(--gw-line);
+  background: var(--gw-surface);
+  color: var(--gw-ink-2);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+
+.live-wire__ctrl:hover:not(:disabled) {
+  border-color: var(--gw-accent);
+  color: var(--gw-accent-text);
+  background: var(--gw-surface-sunk);
+}
+
+.live-wire__ctrl.is-paused {
+  border-color: var(--gw-accent-border);
+  background: var(--gw-accent-soft);
+  color: var(--gw-accent-text);
+}
+
+.live-wire__count {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--gw-ink-3);
+  font-variant-numeric: tabular-nums;
+  min-width: 26px;
+  text-align: center;
+}
+
+.live-wire__item {
+  width: 100%;
+  border: none;
+  border-left: 3px solid var(--gw-line-strong);
+  background: transparent;
+  padding: 9px 10px 8px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--gw-ink);
+  transition: background 0.16s ease;
+  animation: gwWireSlideIn 0.22s ease-out;
+}
+
+.live-wire__item:hover,
+.live-wire__item:focus-visible {
+  background: var(--gw-surface-sunk);
+}
+
+.live-wire__item--good { border-left-color: var(--gw-good); }
+.live-wire__item--warn { border-left-color: var(--gw-warn); }
+.live-wire__item--bad { border-left-color: var(--gw-bad); }
+.live-wire__item--accent { border-left-color: var(--gw-accent); }
+.live-wire__item--info { border-left-color: var(--gw-info); }
+
+.live-wire__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.7rem;
+}
+
+.live-wire__cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  color: var(--gw-ink);
+}
+
+.live-wire__meta {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--gw-ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.live-wire__text {
+  font-size: var(--gw-text-xs);
+  color: var(--gw-ink-2);
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.live-wire__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: flex-end;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--gw-accent-text);
+  margin-top: 2px;
+  transition: transform 0.16s ease;
+}
+
+.live-wire__item:hover .live-wire__cta {
+  transform: translateX(2px);
+}
+
+.live-wire__track {
+  height: 2px;
+  width: 100%;
+  background: var(--gw-surface-sunk);
+  overflow: hidden;
+}
+
+.live-wire__bar {
+  height: 100%;
+  width: 0%;
+  background: var(--gw-accent);
+}
+
+.live-wire__bar.is-running {
+  animation: gwWireProgress 6.5s linear forwards;
+}
+
+.live-wire:hover .live-wire__bar.is-running,
+.live-wire:focus-within .live-wire__bar.is-running {
+  animation-play-state: paused;
+}
+
+.btn-soft--compact {
+  padding: 4px 10px;
+  font-size: var(--gw-text-xs);
+  min-height: 28px;
+}
+
+.u-mt-xs {
+  margin-top: 4px;
+}
+
+@keyframes gwLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.38; transform: scale(0.84); }
+}
+
+@keyframes gwWireSlideIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gwWireProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+@media (max-width: 760px) {
+  .live-wire__ctrl {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-wire__dot,
+  .live-wire__item,
+  .live-wire__bar.is-running {
+    animation: none;
+  }
+  .live-wire__bar.is-running {
+    width: 100%;
+    opacity: 0.35;
+  }
+}
+
 /* ---------- 3. GEBÄUDE-QUERSCHNITT (PUPPENHAUS-BÜHNE) ---------- */
 .building-exterior {
   background: var(--gw-surface);

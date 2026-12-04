@@ -289,3 +289,211 @@ export function getCharacterTicker(state) {
   }
   return items;
 }
+
+const TICKER_EMOJI_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+
+function cleanWireText(str) {
+  return String(str || '')
+    .replace(TICKER_EMOJI_RE, '')
+    .replace(/\+{3,}/g, ' ')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^\s*[·•:\-]+\s*/, '')
+    .trim();
+}
+
+export function classifyNewsEntry(entry) {
+  const sender = cleanWireText(entry?.sender || 'Protokoll');
+  const text = cleanWireText(entry?.text || '');
+  const hay = `${sender} ${text}`.toLowerCase();
+
+  if (/(finanzamt|steuer|handelsregister|kasse|kredit|investor|gmbh|ug\b|eigenkapital|rücklage|afa|hebesatz)/i.test(hay)) {
+    return {
+      group: 'finance',
+      icon: 'tax',
+      tone: /(mahnung|prüfung|nachzahlung|verlust|engpass)/i.test(hay) ? 'warn' : 'info',
+      action: { kind: 'open-modal', modal: 'legal-tax', label: 'Steuern' }
+    };
+  }
+  if (/(konjunktur|markt|rival|konkurrenz|gilde|rennen|kampagne|hype|presse|flash|deal|boom|krise)/i.test(hay)) {
+    return {
+      group: 'market',
+      icon: /(rival|konkurrenz|gilde|rennen)/i.test(hay) ? 'rivals' : 'trendUp',
+      tone: /(krise|angriff|verloren)/i.test(hay) ? 'bad' : /(boom|gewonnen|bonus|rekord)/i.test(hay) ? 'good' : 'info',
+      action: /(rival|konkurrenz|gilde|rennen)/i.test(hay)
+        ? { kind: 'open-modal', modal: 'rivals', label: 'Rivalen' }
+        : { kind: 'open-modal', modal: 'news', label: 'Lagebild' }
+    };
+  }
+  if (/(team|personal|bewerb|mitarbeit|kultur|weiterbildung|kündigung|gehalt)/i.test(hay)) {
+    return {
+      group: 'ops',
+      icon: 'team',
+      tone: /(kündigung|burnout|krank)/i.test(hay) ? 'warn' : 'neutral',
+      action: { kind: 'enter-room', room: 'people', floor: 2, label: 'Team' }
+    };
+  }
+  if (/(nora|assistentin)/i.test(hay)) {
+    return {
+      group: 'ops',
+      icon: 'nora',
+      tone: 'info',
+      action: { kind: 'open-nova', label: 'Nora' }
+    };
+  }
+  return {
+    group: 'ops',
+    icon: 'chat',
+    tone: 'neutral',
+    action: { kind: 'open-modal', modal: 'news', label: 'Protokoll' }
+  };
+}
+
+/** Strukturierter, interaktiver Live-Marktdraht für das Kontor-Cockpit. */
+export function buildKontorLiveFeed(state, metrics, cycle) {
+  if (!state) return [];
+  const e = ensureEngagement(state);
+  const m = metrics || computeMetrics(state);
+  const cyc = cycle || { id: e.marketCycle || 'stable', name: 'Stabil', desc: 'Ausgeglichener Markt mit planbarem Wachstum.' };
+  const items = [];
+  const seen = new Set();
+
+  const pushItem = (item) => {
+    const key = cleanWireText(item.headline).toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    items.push({ ...item, headline: cleanWireText(item.headline), category: cleanWireText(item.category) });
+  };
+
+  // 1. Aktives Eilangebot (Flash-Deal) sofort klickbar
+  if (e.flashDeal) {
+    pushItem({
+      id: `flash-${e.flashDeal.id}`,
+      category: 'Eilangebot',
+      meta: `Nur Monat ${e.flashDeal.expiresMonth || state.month}`,
+      tone: 'accent',
+      icon: 'target',
+      headline: `${cleanWireText(e.flashDeal.title)}: ${cleanWireText(e.flashDeal.desc)}`,
+      action: { kind: 'claim-flash-deal', label: `Sichern (${Number(e.flashDeal.cost || 0).toLocaleString('de-DE')} €)` }
+    });
+  }
+
+  // 2. Akute Entwicklungsrisiken vor Monatsende
+  if (state.pendingHackRisk || state.pendingVibeRisk) {
+    pushItem({
+      id: 'risk-code',
+      category: 'Technik-Warnung',
+      meta: 'Handlungsbedarf',
+      tone: 'bad',
+      icon: 'warning',
+      headline: state.pendingHackRisk
+        ? 'Offene Sicherheitslücke im Produkt: vor dem Monatswechsel schließen.'
+        : 'Instabiler Schnell-Code im Produkt: Stabilität vor Monatsende prüfen.',
+      action: { kind: 'enter-room', room: 'lab', floor: 2, label: 'Prüfen' }
+    });
+  }
+
+  // 3. Kassen-Reichweite bei negativem Monatsausblick
+  const netForecast = m?.monthForecast?.net ?? m?.monthForecast?.netCash ?? m?.netMonthly ?? 0;
+  if (netForecast < 0 && state.cash > 0) {
+    const runway = Math.max(1, Math.floor(state.cash / Math.abs(netForecast)));
+    if (runway <= 6) {
+      pushItem({
+        id: 'cash-runway',
+        category: 'Kassen-Puls',
+        meta: `${runway} Mon. Puffer`,
+        tone: runway <= 3 ? 'bad' : 'warn',
+        icon: 'cash',
+        headline: `Bei aktuellem Monatsminus (${Math.round(netForecast).toLocaleString('de-DE')} €) reicht die Kasse ca. ${runway} Monate.`,
+        action: { kind: 'open-view', view: 'costs', label: 'Ausgaben' }
+      });
+    }
+  }
+
+  // 4. Platzmangel im Büro
+  if (m?.deskOvercrowded) {
+    pushItem({
+      id: 'desk-limit',
+      category: 'Standort',
+      meta: `${m.usedDesks}/${m.hq?.maxDesks || 0} Plätze`,
+      tone: 'warn',
+      icon: 'hq',
+      headline: `Büro voll belegt (${m.usedDesks}/${m.hq?.maxDesks || 0} Plätze): größeres Büro oder Remote-Anteil prüfen.`,
+      action: { kind: 'open-bank-tab', bankTab: 'realestate', label: 'Standorte' }
+    });
+  }
+
+  // 5. Live-Marktlage (Konjunktur)
+  const leftMonths = Math.max(1, Number(e.marketCycleLeft || 6));
+  pushItem({
+    id: `cycle-${cyc.id}`,
+    category: 'Marktlage',
+    meta: `${cyc.name} · ca. ${leftMonths} Mon.`,
+    tone: cyc.id === 'boom' ? 'good' : cyc.id === 'crisis' ? 'bad' : 'info',
+    icon: cyc.id === 'crisis' ? 'trendDown' : 'trendUp',
+    headline: `${cleanWireText(cyc.desc)}`,
+    action: { kind: 'open-modal', modal: 'news', label: 'Lagebild' }
+  });
+
+  // 6. Konkurrenz & Marktanteil
+  const share = getMarketShare(state);
+  if (state.rival?.active && share !== null && (!state.lifecycle?.enabled || state.lifecycle.hasBigCompany)) {
+    pushItem({
+      id: 'rival-share',
+      category: 'Konkurrenz',
+      meta: `${share} % Marktanteil`,
+      tone: share >= 50 ? 'good' : 'neutral',
+      icon: 'rivals',
+      headline: `${state.rival.name} hält ${Number(state.rival.customers || 0).toLocaleString('de-DE')} Kunden gegenüber deinen ${Number(state.customers || 0).toLocaleString('de-DE')}.`,
+      action: { kind: 'open-modal', modal: 'rivals', label: 'Rivalen' }
+    });
+  }
+
+  // 7. Plus-Serie
+  if (e.streak >= 2) {
+    pushItem({
+      id: `streak-${e.streak}`,
+      category: 'Serie',
+      meta: `${e.streak} Mon. im Plus`,
+      tone: 'good',
+      icon: 'trendUp',
+      headline: `Starke Serie: ${e.streak} Monate in Folge mit positivem Kassenverlauf.`,
+      action: { kind: 'open-modal', modal: 'races', label: 'Vergleich' }
+    });
+  }
+
+  // 8. Neueste Protokoll-Einträge aus newsFeed
+  const recentNews = Array.isArray(state.newsFeed) ? state.newsFeed.slice(0, 3) : [];
+  recentNews.forEach((n, idx) => {
+    const info = classifyNewsEntry(n);
+    const sender = cleanWireText(n.sender || 'Mitteilung');
+    const txt = cleanWireText(n.text || '');
+    if (!txt) return;
+    pushItem({
+      id: `news-${n.month}-${idx}`,
+      category: sender,
+      meta: `Monat ${n.month}`,
+      tone: info.tone,
+      icon: info.icon,
+      headline: txt,
+      action: info.action
+    });
+  });
+
+  // 9. Aktionspuls bei freien AP (damit auch Monat 1 direkt interaktiv bleibt)
+  if ((state.actionsLeft || 0) > 0 && items.length < 5) {
+    pushItem({
+      id: `ap-pulse-${state.month}`,
+      category: 'Betrieb',
+      meta: `${state.actionsLeft} AP frei`,
+      tone: 'neutral',
+      icon: 'wrench',
+      headline: state.customers === 0
+        ? `Du hast ${state.actionsLeft} AP frei: Produkt verbessern oder erste Kampagne starten.`
+        : `Du hast noch ${state.actionsLeft} AP in Monat ${state.month} für Ausbau, Marketing oder Team.`,
+      action: { kind: 'enter-room', room: state.customers === 0 ? 'lab' : 'hype', floor: 2, label: state.customers === 0 ? 'Produkt' : 'Marketing' }
+    });
+  }
+
+  return items.slice(0, 6);
+}

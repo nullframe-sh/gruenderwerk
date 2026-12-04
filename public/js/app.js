@@ -181,7 +181,9 @@ import {
   isOnboardingDone,
   getCharacterTicker,
   goalProgress,
-  getFlowMultiplier
+  getFlowMultiplier,
+  buildKontorLiveFeed,
+  classifyNewsEntry
 } from './engagement.js';
 import { endMonth, endMonths, getMonthForecast } from './month_flow.js';
 import { describeFx } from './drama.js';
@@ -422,6 +424,10 @@ const ui = {
   hideBubble: false,
   inspectContractDeal: null,
   modal: null,
+  newsFilter: 'all',
+  tickerIndex: 0,
+  tickerPaused: false,
+  tickerCycleVersion: 0,
   hudMenuOpen: false,
   speedMenuOpen: false,
   glossaryKey: 'startup',
@@ -1829,13 +1835,97 @@ function renderSectorOpsCard(g) {
   return '';
 }
 
+let kontorTickerTimer = null;
+
+function getKontorTickerItems(g, m) {
+  if (!g) return [];
+  return buildKontorLiveFeed(g, m, getMarketCycle(g));
+}
+
+function renderKontorLiveTickerInner(g, m) {
+  const cyc = getMarketCycle(g);
+  const items = getKontorTickerItems(g, m);
+  if (items.length === 0) return '';
+  const idx = ((ui.tickerIndex % items.length) + items.length) % items.length;
+  const item = items[idx];
+  const act = item.action || { kind: 'open-modal', modal: 'news', label: 'Öffnen' };
+  const cycleTone = cyc.id === 'boom' ? 'good' : cyc.id === 'crisis' ? 'bad' : 'stable';
+  const showProgress = items.length > 1 && !ui.tickerPaused;
+  return `
+    <div class="live-wire__head">
+      <button type="button" class="live-wire__status live-wire__status--${cycleTone}" data-action="open-modal" data-modal="news" title="Marktlage und alle Mitteilungen öffnen">
+        <span class="live-wire__dot" aria-hidden="true"></span>
+        <span>LIVE · ${decisionText(cyc.name)}</span>
+      </button>
+      <div class="live-wire__controls" role="group" aria-label="Meldungen steuern">
+        <button type="button" class="live-wire__ctrl" data-action="ticker-prev" aria-label="Vorherige Meldung" ${items.length <= 1 ? 'disabled' : ''}>${icon('chevronLeft', 12)}</button>
+        <span class="live-wire__count">${idx + 1}/${items.length}</span>
+        <button type="button" class="live-wire__ctrl" data-action="ticker-next" aria-label="Nächste Meldung" ${items.length <= 1 ? 'disabled' : ''}>${icon('chevronRight', 12)}</button>
+        <button type="button" class="live-wire__ctrl ${ui.tickerPaused ? 'is-paused' : ''}" data-action="ticker-toggle-pause" aria-pressed="${ui.tickerPaused}" aria-label="${ui.tickerPaused ? 'Live-Wechsel fortsetzen' : 'Live-Wechsel pausieren'}">${icon(ui.tickerPaused ? 'play' : 'pause', 11)}</button>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="live-wire__item live-wire__item--${esc(item.tone || 'neutral')}"
+      data-action="ticker-open"
+      data-kind="${esc(act.kind || 'open-modal')}"
+      data-modal="${esc(act.modal || '')}"
+      data-view="${esc(act.view || '')}"
+      data-room="${esc(act.room || '')}"
+      data-floor="${esc(String(act.floor || 1))}"
+      data-bank-tab="${esc(act.bankTab || '')}"
+    >
+      <div class="live-wire__eyebrow">
+        <span class="live-wire__cat">${icon(item.icon || 'chat', 13)}<span>${decisionText(item.category)}</span></span>
+        ${item.meta ? `<span class="live-wire__meta">${decisionText(item.meta)}</span>` : ''}
+      </div>
+      <div class="live-wire__text">${decisionText(item.headline)}</div>
+      <div class="live-wire__cta">
+        <span>${decisionText(act.label || 'Öffnen')}</span>
+        ${icon('chevronRight', 13)}
+      </div>
+    </button>
+    <div class="live-wire__track" aria-hidden="true">
+      <div class="live-wire__bar ${showProgress ? 'is-running' : ''}" data-wire-bar="${ui.tickerCycleVersion}"></div>
+    </div>
+  `;
+}
+
+function updateKontorTickerInPlace() {
+  const host = document.getElementById('kontor-live-wire');
+  if (!host || !ui.game || ui.screen !== 'play' || ui.game.view !== 'tower') return;
+  const m = computeMetrics(ui.game);
+  m.monthForecast = getMonthForecast(ui.game, m);
+  host.innerHTML = renderKontorLiveTickerInner(ui.game, m);
+}
+
+function resetKontorTickerInterval() {
+  if (kontorTickerTimer) {
+    window.clearInterval(kontorTickerTimer);
+    kontorTickerTimer = null;
+  }
+  kontorTickerTimer = window.setInterval(() => {
+    if (ui.tickerPaused || !ui.game || ui.screen !== 'play' || ui.game.view !== 'tower') return;
+    if (document.hidden || document.querySelector('dialog[open]')) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const host = document.getElementById('kontor-live-wire');
+    if (!host || host.matches(':hover, :focus-within')) return;
+    const m = computeMetrics(ui.game);
+    m.monthForecast = getMonthForecast(ui.game, m);
+    const items = getKontorTickerItems(ui.game, m);
+    if (items.length <= 1) return;
+    ui.tickerIndex = (ui.tickerIndex + 1) % items.length;
+    ui.tickerCycleVersion += 1;
+    host.innerHTML = renderKontorLiveTickerInner(ui.game, m);
+  }, 6500);
+}
+
 function renderTowerOverview(g, m) {
   const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
   const chapter = getCurrentStoryChapter(g, m);
   const targetRoomId = chapter.ready ? null : chapter.chapter?.jump?.view;
   const labels = getSectorLabels(g.ideaId);
-  const cyc = getMarketCycle(g);
   const legalBadge = formatLegalFormBadge(g);
   const forecast = m.monthForecast;
   const cashRunway = forecast.net < 0 ? Math.max(0, Math.floor(g.cash / -forecast.net)) : null;
@@ -1943,9 +2033,9 @@ function renderTowerOverview(g, m) {
             </button>
           </div>
 
-          <div class="kontor-ticker">
-            <strong>Marktlage (${decisionText(cyc.name)}):</strong> ${decisionText(g.tickerText)}
-          </div>
+          <section class="kontor-ticker live-wire" id="kontor-live-wire" aria-label="Live-Marktdraht">
+            ${renderKontorLiveTickerInner(g, m)}
+          </section>
         </aside>
 
         <section class="building-exterior" aria-label="Unternehmenszentrale">
@@ -4610,19 +4700,73 @@ function renderOverlays() {
   }
   if (ui.modal === 'news' && g) {
     g.unreadNews = 0;
+    const cyc = getMarketCycle(g);
+    const leftMonths = Math.max(1, Number(g.engagement?.marketCycleLeft || 6));
+    const cycleTone = cyc.id === 'boom' ? 'good' : cyc.id === 'crisis' ? 'bad' : 'stable';
+    const flash = g.engagement?.flashDeal || null;
+    const enriched = g.newsFeed.map((n) => ({ entry: n, info: classifyNewsEntry(n) }));
+    const filter = ui.newsFilter || 'all';
+    const counts = {
+      all: enriched.length,
+      market: enriched.filter((x) => x.info.group === 'market').length,
+      ops: enriched.filter((x) => x.info.group === 'ops').length,
+      finance: enriched.filter((x) => x.info.group === 'finance').length
+    };
+    const visible = filter === 'all' ? enriched : enriched.filter((x) => x.info.group === filter);
     return `<dialog class="modal-box modal-box--md game-dialog" id="news-dialog" data-game-dialog="optional" aria-labelledby="news-title">
       <header class="modal-head">
         <div>
-          <h2 id="news-title">Mitteilungen</h2>
-          <span class="u-text-xs txt-muted">Betriebsprotokoll und Ereignisse</span>
+          <h2 id="news-title">Mitteilungen &amp; Marktlage</h2>
+          <span class="u-text-xs txt-muted">Live-Lagebild, Betriebsprotokoll und Schnellzugriffe</span>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Mitteilungen schließen">${icon('close', 16)}</button>
       </header>
-      ${
-        g.newsFeed.length === 0
-          ? '<p class="u-text-sm txt-muted">Noch keine Mitteilungen vorhanden.</p>'
-          : `<div class="u-stack-sm u-scroll-y-lg">${g.newsFeed.map((n) => `<article class="gw-card gw-card--sunk u-stack-xs"><div class="u-text-xs txt-muted"><strong>${decisionText(n.sender)}</strong> · Monat ${n.month}</div><div class="u-text-sm">${decisionText(n.text)}</div></article>`).join('')}</div>`
-      }
+      <div class="u-stack-sm">
+        <section class="gw-card gw-card--sunk u-stack-xs" aria-label="Aktuelle Marktlage">
+          <div class="u-between">
+            <span class="live-wire__status live-wire__status--${cycleTone}">
+              <span class="live-wire__dot" aria-hidden="true"></span>
+              <span>Marktlage: ${decisionText(cyc.name)}</span>
+            </span>
+            <span class="u-text-xs txt-muted">noch ca. ${leftMonths} Mon.</span>
+          </div>
+          <p class="u-text-sm u-m-0">${decisionText(cyc.desc)}</p>
+          ${
+            flash
+              ? `<div class="u-between u-mt-xs">
+                  <span class="u-text-xs"><strong>Eilangebot:</strong> ${decisionText(flash.title)} (${decisionText(flash.desc)})</span>
+                  <button type="button" class="btn-soft btn-soft--compact" data-action="ticker-open" data-kind="claim-flash-deal">Sichern (${formatEUR(flash.cost)})</button>
+                </div>`
+              : ''
+          }
+        </section>
+        <div class="subtab-bar" role="group" aria-label="Mitteilungen filtern">
+          <button type="button" class="subtab-pill ${filter === 'all' ? 'active' : ''}" aria-pressed="${filter === 'all'}" data-action="set-news-filter" data-filter="all">Alle (${counts.all})</button>
+          <button type="button" class="subtab-pill ${filter === 'market' ? 'active' : ''}" aria-pressed="${filter === 'market'}" data-action="set-news-filter" data-filter="market">Markt (${counts.market})</button>
+          <button type="button" class="subtab-pill ${filter === 'ops' ? 'active' : ''}" aria-pressed="${filter === 'ops'}" data-action="set-news-filter" data-filter="ops">Betrieb (${counts.ops})</button>
+          <button type="button" class="subtab-pill ${filter === 'finance' ? 'active' : ''}" aria-pressed="${filter === 'finance'}" data-action="set-news-filter" data-filter="finance">Finanzen (${counts.finance})</button>
+        </div>
+        ${
+          visible.length === 0
+            ? '<p class="u-text-sm txt-muted">Keine Mitteilungen in dieser Kategorie.</p>'
+            : `<div class="u-stack-sm u-scroll-y-lg">${visible
+                .map(({ entry: n, info }) => {
+                  const act = info.action && info.action.modal !== 'news' ? info.action : null;
+                  return `<article class="gw-card gw-card--sunk u-stack-xs">
+                    <div class="u-between">
+                      <span class="live-wire__cat">${icon(info.icon || 'chat', 13)}<strong>${decisionText(n.sender)}</strong> <span class="txt-muted">· Monat ${n.month}</span></span>
+                      ${
+                        act
+                          ? `<button type="button" class="btn-soft btn-soft--compact" data-action="ticker-open" data-kind="${esc(act.kind)}" data-modal="${esc(act.modal || '')}" data-view="${esc(act.view || '')}" data-room="${esc(act.room || '')}" data-floor="${esc(String(act.floor || 1))}" data-bank-tab="${esc(act.bankTab || '')}">${decisionText(act.label)}</button>`
+                          : ''
+                      }
+                    </div>
+                    <div class="u-text-sm">${decisionText(n.text)}</div>
+                  </article>`;
+                })
+                .join('')}</div>`
+        }
+      </div>
     </dialog>`;
   }
   if (ui.modal === 'races' && g) {
@@ -5590,6 +5734,9 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
   ui.scoreSubmitted = false;
   ui.hudMenuOpen = false;
   ui.speedMenuOpen = false;
+  ui.tickerIndex = 0;
+  ui.tickerPaused = false;
+  ui.tickerCycleVersion += 1;
   ui.screen = 'play';
   saveGame();
 }
@@ -7200,12 +7347,89 @@ document.addEventListener('click', async (e) => {
       break;
     case 'open-modal':
       ui.modal = el.dataset.modal;
+      if (ui.modal === 'news') ui.newsFilter = 'all';
       if (ui.modal === 'strategy' && ui.game && markEngagementFlag(ui.game, 'strategy')) {
-        spawnFloatText('🃏 Startziel geschafft! +300 €', 'goal');
+        spawnFloatText('Startziel geschafft! +300 €', 'goal');
         saveGame();
       }
       render();
       break;
+    case 'set-news-filter':
+      ui.newsFilter = el.dataset.filter || 'all';
+      playTone('click');
+      render();
+      break;
+    case 'ticker-prev':
+      if (ui.game) {
+        const mTmp = computeMetrics(ui.game);
+        mTmp.monthForecast = getMonthForecast(ui.game, mTmp);
+        const total = Math.max(1, getKontorTickerItems(ui.game, mTmp).length);
+        ui.tickerIndex = (ui.tickerIndex - 1 + total) % total;
+        ui.tickerCycleVersion += 1;
+        playTone('click');
+        updateKontorTickerInPlace();
+        resetKontorTickerInterval();
+      }
+      break;
+    case 'ticker-next':
+      if (ui.game) {
+        const mTmp = computeMetrics(ui.game);
+        mTmp.monthForecast = getMonthForecast(ui.game, mTmp);
+        const total = Math.max(1, getKontorTickerItems(ui.game, mTmp).length);
+        ui.tickerIndex = (ui.tickerIndex + 1) % total;
+        ui.tickerCycleVersion += 1;
+        playTone('click');
+        updateKontorTickerInPlace();
+        resetKontorTickerInterval();
+      }
+      break;
+    case 'ticker-toggle-pause':
+      ui.tickerPaused = !ui.tickerPaused;
+      ui.tickerCycleVersion += 1;
+      playTone('click');
+      updateKontorTickerInPlace();
+      resetKontorTickerInterval();
+      break;
+    case 'ticker-open': {
+      if (!ui.game) break;
+      const kind = el.dataset.kind || 'open-modal';
+      ui.modal = null;
+      playTone('click');
+      if (kind === 'claim-flash-deal') {
+        const res = claimFlashDeal(ui.game);
+        if (!res.ok) { playTone('warn'); showToast(res.message); }
+        else { playTone('win'); spawnConfetti(); saveGame(); showToast(res.message); render(); }
+      } else if (kind === 'open-nova') {
+        ui.showNovaModal = true;
+        render();
+      } else if (kind === 'open-view' && el.dataset.view) {
+        ui.game.view = el.dataset.view;
+        saveGame();
+        render();
+      } else if (kind === 'open-bank-tab') {
+        ui.game.bankSubTab = el.dataset.bankTab || 'funding';
+        ui.game.view = 'bank';
+        saveGame();
+        render();
+      } else if (kind === 'enter-room' && el.dataset.room) {
+        const roomId = el.dataset.room;
+        if (getRoomUnlockChapter(ui.game, roomId)) {
+          ui.modal = 'news';
+          render();
+        } else {
+          ui.game.view = roomId;
+          ui.roomBubbleOverride = null;
+          ui.hideBubble = false;
+          saveGame();
+          render();
+        }
+      } else {
+        ui.modal = el.dataset.modal || 'news';
+        if (ui.modal === 'news') ui.newsFilter = 'all';
+        render();
+      }
+      break;
+    }
     case 'craft-op':
       if (ui.game) {
         const res = performCraftOpAction(ui.game, el.dataset.op);
@@ -8158,6 +8382,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 render();
+resetKontorTickerInterval();
 
 // ==================== TASTATUR-SHORTCUTS (FLOW) ====================
 document.addEventListener('keydown', (e) => {

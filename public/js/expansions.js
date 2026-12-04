@@ -282,7 +282,7 @@ export function performSectorOpAction(state, action) {
 export const MARKET_CYCLES = [
   { id: 'boom', icon: '🟢', name: 'Boom', desc: 'Starke Nachfrage & hohe Kauflaune (+8 % Kunden-Schwung).' },
   { id: 'stable', icon: '🟡', name: 'Stabil', desc: 'Ausgeglichener Markt mit planbarem Wachstum.' },
-  { id: 'crisis', icon: '🔴', name: 'Krise', desc: 'Vorsichtige Kunden — aber beste Zeit für antizyklische Schnäppchen!' }
+  { id: 'crisis', icon: '🔴', name: 'Krise', desc: 'Vorsichtige Kunden, aber beste Zeit für antizyklische Schnäppchen.' }
 ];
 
 export function getPrestigeLeague(score = 0) {
