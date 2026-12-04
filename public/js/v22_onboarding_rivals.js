@@ -98,12 +98,12 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: 'wire',
-    shortLabel: '4. Live-Draht',
-    title: 'Live-Marktdraht, Verbände und Mitteilungen',
+    shortLabel: '4. Ticker',
+    title: 'Live-Wirtschaftsticker und Eilmeldungen',
     icon: 'trendUp',
     targetSelector: '#kontor-live-wire',
-    text: 'Im Live-Marktdraht laufen Konjunktur-Lage, Konkurrenz-Status, Kassen-Hinweise und zeitlich begrenzte Eilangebote ein. Über die Pfeile und Pause steuerst du die Meldungen selbst.',
-    whereHint: 'Jede Meldung im Live-Marktdraht ist direkt anklickbar und führt sofort in den passenden Raum oder Dialog. Ein Klick auf „LIVE“ öffnet alle Mitteilungen.',
+    text: 'Direkt unter der oberen Leiste läuft dein Live-Wirtschaftsticker durch: Konjunktur-Lage, Konkurrenz, Kassen-Hinweise und zeitlich begrenzte Eilangebote erscheinen hier wie Durchsagen.',
+    whereHint: 'Bewege die Maus über eine Durchsage, um sie anzuhalten, und klicke direkt darauf für den Sprung in den passenden Bereich. „Alle“ öffnet das komplette Lagebild.',
     tryAction: { kind: 'open-modal', modal: 'news', label: 'Mitteilungen öffnen' }
   },
   {

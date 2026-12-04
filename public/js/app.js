@@ -183,7 +183,8 @@ import {
   goalProgress,
   getFlowMultiplier,
   buildKontorLiveFeed,
-  classifyNewsEntry
+  classifyNewsEntry,
+  getNoraCompanionGuide
 } from './engagement.js';
 import { endMonth, endMonths, getMonthForecast } from './month_flow.js';
 import { describeFx } from './drama.js';
@@ -428,6 +429,7 @@ const ui = {
   tickerIndex: 0,
   tickerPaused: false,
   tickerCycleVersion: 0,
+  noraDockOpen: true,
   hudMenuOpen: false,
   speedMenuOpen: false,
   treasuryMenuOpen: false,
@@ -1658,31 +1660,16 @@ function renderTopGameBar(g, m) {
         </div>
       </div>
     </header>
+    ${hasBigCo ? renderBroadcastTickerBar(g, m) : ''}
     ${lifeSubLinks.length > 1 ? `<nav class="life-subnav" aria-label="Lebensbereiche">${lifeSubLinks.join('')}</nav>` : ''}
     ${welcomeBanner}
   `;
 }
 
-// Kompakte Auftrags- & Kapitelkarte für das linke Kontor-Hauptbuch (ersetzt die 3 horizontalen Bannerleisten)
+// Kompakte Auftrags- & Kapitelkarte für das linke Kontor-Hauptbuch
 function renderKontorQuestCard(g, m, story) {
-  const v22 = ensureV22State(g);
   const e = g.engagement;
-  const freeTaskReady = g.assistant?.directTaskUsedMonth !== g.month;
-  const showCoachHint =
-    !v22.tutorial.active &&
-    g.month <= 2 &&
-    freeTaskReady &&
-    !g.lifecycle?.enabled;
-
-  const tutBar = showCoachHint
-    ? `<div class="gw-callout gw-callout--info u-stack-xs">
-        <div class="u-text-xs"><strong>Nora:</strong> Dein Gratis-Auftrag (0 AP) ist diesen Monat noch frei, z. B. erste Kunden oder Vorsteuer-Erstattung.</div>
-        <div class="u-row-tight">
-          <button type="button" class="btn btn--secondary u-text-xs" data-action="open-nova">Auftrag wählen</button>
-          <button type="button" class="link u-text-xs" data-action="start-tutorial">Live-Führung</button>
-        </div>
-      </div>`
-    : '';
+  const tutBar = '';
 
   const flashHtml = e?.flashDeal
     ? `<div class="gw-callout gw-callout--warn u-between">
@@ -1907,38 +1894,22 @@ function renderSectorOpsCard(g) {
   return '';
 }
 
-let kontorTickerTimer = null;
-
 function getKontorTickerItems(g, m) {
   if (!g) return [];
   return buildKontorLiveFeed(g, m, getMarketCycle(g));
 }
 
-function renderKontorLiveTickerInner(g, m) {
+function renderBroadcastTickerBar(g, m) {
   const cyc = getMarketCycle(g);
   const items = getKontorTickerItems(g, m);
   if (items.length === 0) return '';
-  const idx = ((ui.tickerIndex % items.length) + items.length) % items.length;
-  const item = items[idx];
-  const act = item.action || { kind: 'open-modal', modal: 'news', label: 'Öffnen' };
-  const cycleTone = cyc.id === 'boom' ? 'good' : cyc.id === 'crisis' ? 'bad' : 'stable';
-  const showProgress = items.length > 1 && !ui.tickerPaused;
-  return `
-    <div class="live-wire__head">
-      <button type="button" class="live-wire__status live-wire__status--${cycleTone}" data-action="open-modal" data-modal="news" title="Marktlage und alle Mitteilungen öffnen">
-        <span class="live-wire__dot" aria-hidden="true"></span>
-        <span>LIVE · ${decisionText(cyc.name)}</span>
-      </button>
-      <div class="live-wire__controls" role="group" aria-label="Meldungen steuern">
-        <button type="button" class="live-wire__ctrl" data-action="ticker-prev" aria-label="Vorherige Meldung" ${items.length <= 1 ? 'disabled' : ''}>${icon('chevronLeft', 12)}</button>
-        <span class="live-wire__count">${idx + 1}/${items.length}</span>
-        <button type="button" class="live-wire__ctrl" data-action="ticker-next" aria-label="Nächste Meldung" ${items.length <= 1 ? 'disabled' : ''}>${icon('chevronRight', 12)}</button>
-        <button type="button" class="live-wire__ctrl ${ui.tickerPaused ? 'is-paused' : ''}" data-action="ticker-toggle-pause" aria-pressed="${ui.tickerPaused}" aria-label="${ui.tickerPaused ? 'Live-Wechsel fortsetzen' : 'Live-Wechsel pausieren'}">${icon(ui.tickerPaused ? 'play' : 'pause', 11)}</button>
-      </div>
-    </div>
-    <button
+  const hasBreaking = items.some((it) => it.tone === 'bad' || it.tone === 'accent') || cyc.id === 'crisis';
+  const badgeTone = hasBreaking ? 'breaking' : cyc.id === 'boom' ? 'good' : 'stable';
+  const renderItem = (item) => {
+    const act = item.action || { kind: 'open-modal', modal: 'news', label: 'Öffnen' };
+    return `<button
       type="button"
-      class="live-wire__item live-wire__item--${esc(item.tone || 'neutral')}"
+      class="broadcast-item broadcast-item--${esc(item.tone || 'neutral')}"
       data-action="ticker-open"
       data-kind="${esc(act.kind || 'open-modal')}"
       data-modal="${esc(act.modal || '')}"
@@ -1947,49 +1918,220 @@ function renderKontorLiveTickerInner(g, m) {
       data-floor="${esc(String(act.floor || 1))}"
       data-bank-tab="${esc(act.bankTab || '')}"
     >
-      <div class="live-wire__eyebrow">
-        <span class="live-wire__cat">${icon(item.icon || 'chat', 13)}<span>${decisionText(item.category)}</span></span>
-        ${item.meta ? `<span class="live-wire__meta">${decisionText(item.meta)}</span>` : ''}
+      <span class="broadcast-item__cat">${icon(item.icon || 'chat', 12)}<span>${decisionText(item.category)}</span></span>
+      <span class="broadcast-item__text">${decisionText(item.headline)}</span>
+      <span class="broadcast-item__cta">${decisionText(act.label || 'Öffnen')}${icon('chevronRight', 12)}</span>
+    </button>`;
+  };
+  const groupHtml = items.map(renderItem).join('<span class="broadcast-sep" aria-hidden="true"></span>');
+
+  return `
+    <div class="broadcast-strip ${hasBreaking ? 'is-breaking' : ''} ${ui.tickerPaused ? 'is-paused' : ''}" id="kontor-live-wire" role="region" aria-label="Live-Wirtschaftsticker">
+      <button type="button" class="broadcast-strip__badge broadcast-strip__badge--${badgeTone}" data-action="open-modal" data-modal="news" title="Marktlage und alle Mitteilungen öffnen">
+        <span class="live-wire__dot" aria-hidden="true"></span>
+        <span>${hasBreaking ? 'EILMELDUNG' : `LIVE · ${decisionText(cyc.name)}`}</span>
+      </button>
+      <div class="broadcast-strip__viewport">
+        <div class="broadcast-strip__track">
+          <div class="broadcast-strip__group">${groupHtml}</div>
+          <div class="broadcast-strip__group" aria-hidden="true">${groupHtml}</div>
+        </div>
       </div>
-      <div class="live-wire__text">${decisionText(item.headline)}</div>
-      <div class="live-wire__cta">
-        <span>${decisionText(act.label || 'Öffnen')}</span>
-        ${icon('chevronRight', 13)}
+      <div class="broadcast-strip__controls">
+        <button type="button" class="broadcast-strip__ctrl ${ui.tickerPaused ? 'is-paused' : ''}" data-action="ticker-toggle-pause" aria-pressed="${ui.tickerPaused}" aria-label="${ui.tickerPaused ? 'Lauftext fortsetzen' : 'Lauftext pausieren'}" title="${ui.tickerPaused ? 'Lauftext fortsetzen' : 'Lauftext pausieren'}">${icon(ui.tickerPaused ? 'play' : 'pause', 11)}</button>
+        <button type="button" class="broadcast-strip__all" data-action="open-modal" data-modal="news">
+          <span>Alle</span>
+          ${g.unreadNews > 0 ? `<span class="broadcast-strip__unread">${g.unreadNews}</span>` : ''}
+        </button>
       </div>
-    </button>
-    <div class="live-wire__track" aria-hidden="true">
-      <div class="live-wire__bar ${showProgress ? 'is-running' : ''}" data-wire-bar="${ui.tickerCycleVersion}"></div>
     </div>
   `;
 }
 
-function updateKontorTickerInPlace() {
-  const host = document.getElementById('kontor-live-wire');
-  if (!host || !ui.game || ui.screen !== 'play' || ui.game.view !== 'tower') return;
-  const m = computeMetrics(ui.game);
-  m.monthForecast = getMonthForecast(ui.game, m);
-  host.innerHTML = renderKontorLiveTickerInner(ui.game, m);
-}
-
-function resetKontorTickerInterval() {
-  if (kontorTickerTimer) {
-    window.clearInterval(kontorTickerTimer);
-    kontorTickerTimer = null;
+function renderNoraFloatingDock(g, m) {
+  if (!g || g.lifecycle?.enabled && !g.lifecycle.hasBigCompany) return '';
+  if (ui.modal || ui.showNovaModal || g.pendingEventModal || g.monthReport || g.pendingIllnessChoice || g.pendingInvestorModal || ui.selectedEmpId || g.smartphone?.isOpen) {
+    return '';
   }
-  kontorTickerTimer = window.setInterval(() => {
-    if (ui.tickerPaused || !ui.game || ui.screen !== 'play' || ui.game.view !== 'tower') return;
-    if (document.hidden || document.querySelector('dialog[open]')) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const host = document.getElementById('kontor-live-wire');
-    if (!host || host.matches(':hover, :focus-within')) return;
-    const m = computeMetrics(ui.game);
-    m.monthForecast = getMonthForecast(ui.game, m);
-    const items = getKontorTickerItems(ui.game, m);
-    if (items.length <= 1) return;
-    ui.tickerIndex = (ui.tickerIndex + 1) % items.length;
-    ui.tickerCycleVersion += 1;
-    host.innerHTML = renderKontorLiveTickerInner(ui.game, m);
-  }, 6500);
+  const v22 = ensureV22State(g);
+  const inTour = Boolean(v22.tutorial.active && !v22.tutorial.dismissed);
+  const freeTaskReady = g.assistant?.directTaskUsedMonth !== g.month;
+  const ap = g.actionsLeft || 0;
+
+  if (!ui.noraDockOpen) {
+    const fabHint = inTour
+      ? 'Einweisung'
+      : g.pendingHackRisk || g.pendingVibeRisk
+        ? 'Warnung'
+        : ap === 0
+          ? 'Monat fertig'
+          : freeTaskReady
+            ? 'Gratis 0 AP'
+            : 'Wegweiser';
+    const fabTone = g.pendingHackRisk || g.pendingVibeRisk ? 'bad' : freeTaskReady || ap === 0 || inTour ? 'good' : 'neutral';
+    return `
+      <aside class="nora-dock nora-dock--minimized" id="nora-dock" aria-label="Assistentin Nora">
+        <button type="button" class="nora-fab" data-action="toggle-nora-dock" aria-expanded="false" aria-label="Noras Wegweiser öffnen">
+          <span class="nora-fab__avatar">${renderCharacterAvatar('nova-ai-chief')}</span>
+          <span class="nora-fab__copy">
+            <strong>Nora</strong>
+            <span class="nora-fab__sub">${fabHint}</span>
+          </span>
+          <span class="nora-fab__dot nora-fab__dot--${fabTone}" aria-hidden="true"></span>
+        </button>
+      </aside>
+    `;
+  }
+
+  if (inTour) {
+    const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
+    const step = TUTORIAL_STEPS[stepIdx];
+    const isLast = stepIdx === TUTORIAL_STEPS.length - 1;
+    const lvl = g.assistant?.level || 1;
+    const custGain = 3 + lvl * 2;
+    const funnelGain = 6 + lvl * 4;
+    const taxRefund = 600 + lvl * 450;
+
+    const starterChoicesHtml =
+      step.id === 'start-move'
+        ? `<div class="nora-dock__choices" role="group" aria-label="Empfohlener erster Zug">
+            <button type="button" class="nora-choice-card is-recommended" data-action="nora-quickstart" data-move="${freeTaskReady ? 'scout' : 'nova'}">
+              <span class="nora-choice-card__head">
+                <span class="nora-choice-card__title">${icon('nora', 13)}<span>${g.isRealEstateStartup ? 'Exposés per Gratis-Auftrag' : 'Erste Kunden (Gratis-Auftrag)'}</span></span>
+                <span class="treasury-pill treasury-pill--good">Empfohlen · 0 AP</span>
+              </span>
+              <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Neue Exposés, 1. Preis -6 %.' : `Sofort +${custGain} Kunden & +${funnelGain} Interessenten.`}</span>
+            </button>
+            <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="hype">
+              <span class="nora-choice-card__head">
+                <span class="nora-choice-card__title">${icon('trendUp', 13)}<span>Erste Kampagne im Marketing</span></span>
+                <span class="treasury-pill treasury-pill--info">1 AP</span>
+              </span>
+              <span class="nora-choice-card__desc">Öffnet direkt Marketing für erste Abschlüsse.</span>
+            </button>
+            <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="${g.isRealEstateStartup ? 'tax-audit' : 'lab'}">
+              <span class="nora-choice-card__head">
+                <span class="nora-choice-card__title">${icon(g.isRealEstateStartup ? 'tax' : 'wrench', 13)}<span>${g.isRealEstateStartup ? `Vorsteuer erstatten (+${formatEUR(taxRefund)})` : 'Produkt weiterentwickeln'}</span></span>
+                <span class="treasury-pill treasury-pill--info">${g.isRealEstateStartup ? '0 AP' : '1 AP'}</span>
+              </span>
+              <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Holt sofort Liquidität in die Kasse.' : 'Öffnet Produktentwicklung für höhere Qualität.'}</span>
+            </button>
+          </div>`
+        : '';
+
+    const tryBtnHtml = step.tryAction
+      ? `<button
+          type="button"
+          class="btn-soft btn-soft--compact"
+          data-action="tutorial-try"
+          data-kind="${esc(step.tryAction.kind)}"
+          data-modal="${esc(step.tryAction.modal || '')}"
+          data-room="${esc(step.tryAction.room || '')}"
+          data-floor="${esc(String(step.tryAction.floor || 1))}"
+        >${decisionText(step.tryAction.label)}</button>`
+      : '';
+
+    return `
+      <aside class="nora-dock nora-dock--open" id="nora-dock" aria-label="Noras Kontor-Einweisung">
+        <div class="nora-dock__panel" id="nora-coach">
+          <header class="nora-dock__head">
+            <div class="nora-dock__id">
+              <span class="nora-fab__avatar">${renderCharacterAvatar('nova-ai-chief')}</span>
+              <div>
+                <span class="nora-dock__eyebrow">Einweisung · Schritt ${stepIdx + 1}/${TUTORIAL_STEPS.length}</span>
+                <strong class="nora-dock__name">Assistentin Nora</strong>
+              </div>
+            </div>
+            <div class="nora-dock__head-btns">
+              <button type="button" class="nora-dock__head-btn" data-action="tutorial-finish" title="Einweisung beenden">Überspringen</button>
+              <button type="button" class="nora-dock__icon-btn" data-action="toggle-nora-dock" aria-label="Nora minimieren" title="Minimieren">${icon('chevronDown', 14)}</button>
+            </div>
+          </header>
+
+          <nav class="nora-station-pills" aria-label="Stationen der Einführung">
+            ${TUTORIAL_STEPS.map(
+              (st, idx) => `<button
+                type="button"
+                class="nora-station-pill ${idx === stepIdx ? 'is-active' : idx < stepIdx ? 'is-done' : ''}"
+                aria-current="${idx === stepIdx ? 'step' : 'false'}"
+                data-action="tutorial-goto"
+                data-step="${idx}"
+              >${decisionText(st.shortLabel)}</button>`
+            ).join('')}
+          </nav>
+
+          <div class="nora-dock__body">
+            <h3 class="nora-dock__title">${decisionText(step.title)}</h3>
+            <p class="nora-dock__text">${decisionText(step.text)}</p>
+            ${step.whereHint ? `<div class="nora-coach__where">${icon('info', 13)}<span>${decisionText(step.whereHint)}</span></div>` : ''}
+            ${starterChoicesHtml}
+          </div>
+
+          <footer class="nora-dock__foot">
+            <button type="button" class="btn btn--secondary btn-soft--compact" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>Zurück</button>
+            <div class="nora-coach__actions">
+              ${tryBtnHtml}
+              ${
+                isLast
+                  ? '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-finish">Fertig</button>'
+                  : '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-next">Weiter</button>'
+              }
+            </div>
+          </footer>
+        </div>
+      </aside>
+    `;
+  }
+
+  // Aktiver Echtzeit-Wegweiser (nach der Einweisung, passt sich jedem Raum an)
+  const guide = getNoraCompanionGuide(g, m);
+  if (!guide) return '';
+  return `
+    <aside class="nora-dock nora-dock--open" id="nora-dock" aria-label="Noras Wegweiser">
+      <div class="nora-dock__panel">
+        <header class="nora-dock__head">
+          <div class="nora-dock__id">
+            <span class="nora-fab__avatar">${renderCharacterAvatar('nova-ai-chief')}</span>
+            <div>
+              <span class="nora-dock__eyebrow">${decisionText(guide.status)}</span>
+              <strong class="nora-dock__name">Noras Wegweiser</strong>
+            </div>
+          </div>
+          <div class="nora-dock__head-btns">
+            <button type="button" class="nora-dock__head-btn" data-action="open-nova">Büro</button>
+            <button type="button" class="nora-dock__icon-btn" data-action="toggle-nora-dock" aria-label="Nora minimieren" title="Minimieren">${icon('chevronDown', 14)}</button>
+          </div>
+        </header>
+
+        <div class="nora-dock__body">
+          <h3 class="nora-dock__title">${decisionText(guide.title)}</h3>
+          <p class="nora-dock__text">${decisionText(guide.text)}</p>
+          <div class="nora-dock__act-list">
+            ${guide.actions
+              .map(
+                (a) => `<button
+                  type="button"
+                  class="btn ${a.primary ? 'btn--primary' : 'btn--secondary'} btn-soft--compact"
+                  data-action="ticker-open"
+                  data-kind="${esc(a.kind)}"
+                  data-view="${esc(a.view || '')}"
+                  data-modal="${esc(a.modal || '')}"
+                  data-room="${esc(a.room || '')}"
+                  data-floor="${esc(String(a.floor || 1))}"
+                  data-bank-tab="${esc(a.bankTab || '')}"
+                >${decisionText(a.label)}</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <footer class="nora-dock__subfoot">
+          <button type="button" class="link u-text-xs" data-action="open-nova">Alle Aufträge &amp; Autopilot</button>
+          <button type="button" class="link u-text-xs" data-action="start-tutorial">Führung (5 Stationen)</button>
+        </footer>
+      </div>
+    </aside>
+  `;
 }
 
 function renderCashFlowBars(vm, { compact = false } = {}) {
@@ -2052,104 +2194,6 @@ function renderKontorTreasuryCard(g, m) {
   `;
 }
 
-function renderNoraLiveCoach(g) {
-  const v22 = ensureV22State(g);
-  if (!v22.tutorial.active || v22.tutorial.dismissed) return '';
-  if (ui.modal || ui.showNovaModal || g.pendingEventModal || g.monthReport) return '';
-  const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
-  const step = TUTORIAL_STEPS[stepIdx];
-  const isLast = stepIdx === TUTORIAL_STEPS.length - 1;
-  const lvl = g.assistant?.level || 1;
-  const freeTaskReady = g.assistant?.directTaskUsedMonth !== g.month;
-  const custGain = 3 + lvl * 2;
-  const funnelGain = 6 + lvl * 4;
-  const taxRefund = 600 + lvl * 450;
-
-  const starterChoicesHtml =
-    step.id === 'start-move'
-      ? `<div class="nora-choice-grid" role="group" aria-label="Empfohlener erster Zug">
-          <button type="button" class="nora-choice-card is-recommended" data-action="nora-quickstart" data-move="${freeTaskReady ? 'scout' : 'nova'}">
-            <span class="nora-choice-card__head">
-              <span class="nora-choice-card__title">${icon('nora', 14)}<span>${g.isRealEstateStartup ? 'Exposés per Gratis-Auftrag' : 'Erste Kunden (Gratis-Auftrag)'}</span></span>
-              <span class="treasury-pill treasury-pill--good">Empfohlen · 0 AP</span>
-            </span>
-            <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Nora sucht neue Exposés und drückt den 1. Preis um 6 %.' : `Nora holt sofort +${custGain} Kunden und +${funnelGain} Interessenten ohne Kosten.`}</span>
-          </button>
-          <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="hype">
-            <span class="nora-choice-card__head">
-              <span class="nora-choice-card__title">${icon('trendUp', 14)}<span>Erste Kampagne im Marketing</span></span>
-              <span class="treasury-pill treasury-pill--info">1 AP</span>
-            </span>
-            <span class="nora-choice-card__desc">Öffnet direkt Marketing für gezielte Kunden- und Reichweiten-Aktionen.</span>
-          </button>
-          <button type="button" class="nora-choice-card" data-action="nora-quickstart" data-move="${g.isRealEstateStartup ? 'tax-audit' : 'lab'}">
-            <span class="nora-choice-card__head">
-              <span class="nora-choice-card__title">${icon(g.isRealEstateStartup ? 'tax' : 'wrench', 14)}<span>${g.isRealEstateStartup ? `Vorsteuer erstatten (+${formatEUR(taxRefund)})` : 'Produkt weiterentwickeln'}</span></span>
-              <span class="treasury-pill treasury-pill--info">${g.isRealEstateStartup ? '0 AP' : '1 AP'}</span>
-            </span>
-            <span class="nora-choice-card__desc">${g.isRealEstateStartup ? 'Nora prüft Belege und holt sofort Liquidität in die Kasse.' : 'Öffnet Produktentwicklung für höhere Qualität und weniger Kündigungen.'}</span>
-          </button>
-        </div>`
-      : '';
-
-  const tryBtnHtml = step.tryAction
-    ? `<button
-        type="button"
-        class="btn-soft btn-soft--compact"
-        data-action="tutorial-try"
-        data-kind="${esc(step.tryAction.kind)}"
-        data-modal="${esc(step.tryAction.modal || '')}"
-        data-room="${esc(step.tryAction.room || '')}"
-        data-floor="${esc(String(step.tryAction.floor || 1))}"
-      >${decisionText(step.tryAction.label)}</button>`
-    : '';
-
-  return `
-    <section class="nora-coach" id="nora-coach" aria-label="Noras Kontor-Einweisung">
-      <div class="nora-coach__top">
-        <div class="nora-coach__identity">
-          <div class="avatar-frame avatar-frame--xs">${renderCharacterAvatar('nova-ai-chief')}</div>
-          <div>
-            <span class="nora-coach__eyebrow">Noras Kontor-Einweisung · Schritt ${stepIdx + 1} von ${TUTORIAL_STEPS.length}</span>
-            <h2 class="nora-coach__title">${decisionText(step.title)}</h2>
-          </div>
-        </div>
-        <button type="button" class="btn-soft btn-soft--compact" data-action="tutorial-finish">Ohne Führung loslegen</button>
-      </div>
-
-      <nav class="nora-station-pills" aria-label="Stationen der Einführung">
-        ${TUTORIAL_STEPS.map(
-          (st, idx) => `<button
-            type="button"
-            class="nora-station-pill ${idx === stepIdx ? 'is-active' : idx < stepIdx ? 'is-done' : ''}"
-            aria-current="${idx === stepIdx ? 'step' : 'false'}"
-            data-action="tutorial-goto"
-            data-step="${idx}"
-          >${decisionText(st.shortLabel || `${idx + 1}. ${st.title}`)}</button>`
-        ).join('')}
-      </nav>
-
-      <div class="nora-coach__body">
-        <p class="nora-coach__text">${decisionText(step.text)}</p>
-        ${step.whereHint ? `<div class="nora-coach__where">${icon('info', 14)}<span>${decisionText(step.whereHint)}</span></div>` : ''}
-        ${starterChoicesHtml}
-      </div>
-
-      <div class="nora-coach__foot">
-        <button type="button" class="btn btn--secondary btn-soft--compact" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>Zurück</button>
-        <div class="nora-coach__actions">
-          ${tryBtnHtml}
-          ${
-            isLast
-              ? '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-finish">Einweisung abschließen</button>'
-              : '<button type="button" class="btn btn--primary btn-soft--compact" data-action="tutorial-next">Weiter</button>'
-          }
-        </div>
-      </div>
-    </section>
-  `;
-}
-
 function renderTowerOverview(g, m) {
   const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
@@ -2163,7 +2207,6 @@ function renderTowerOverview(g, m) {
   return `
     <div class="play-shell">
       ${renderTopGameBar(g, m)}
-      ${renderNoraLiveCoach(g)}
 
       <div class="tower-workspace">
         <aside class="kontor-ledger" aria-label="Kontor-Hauptbuch">
@@ -2255,10 +2298,6 @@ function renderTowerOverview(g, m) {
               <span>Marktvergleich</span>
             </button>
           </div>
-
-          <section class="kontor-ticker live-wire" id="kontor-live-wire" aria-label="Live-Marktdraht">
-            ${renderKontorLiveTickerInner(g, m)}
-          </section>
         </aside>
 
         <section class="building-exterior" aria-label="Unternehmenszentrale">
@@ -5986,8 +6025,9 @@ function renderInner(root) {
   }
   document.body.classList.toggle('dark-mode', Boolean(ui.darkMode));
 
-  // Ausklappbares GründerPhone (geöffnet über das Top-HUD; die alte schwebende Leiste unten rechts entfällt!)
+  // Ausklappbares GründerPhone und schwebender Nora-Begleiter unten rechts
   const phoneDrawerHtml = ui.screen === 'play' && ui.game && playMetrics ? renderSmartphoneDrawer(ui.game, playMetrics, ui.mp) : '';
+  const noraDockHtml = ui.screen === 'play' && ui.game && playMetrics ? renderNoraFloatingDock(ui.game, playMetrics) : '';
 
   const crashBanner = ui.lastCrash
     ? `<div class="crash-banner" role="alert"><span><strong>Fehler erkannt:</strong> ${esc(ui.lastCrash.message.slice(0, 90))}</span><span class="u-row-tight"><button type="button" class="btn-soft" data-action="copy-crash-report">Bericht kopieren</button><button type="button" class="btn-soft" data-action="dismiss-crash">Schließen</button></span></div>`
@@ -5997,7 +6037,7 @@ function renderInner(root) {
   ui.lastRenderedRoute = routeKey;
 
   const toastHtml = ui.toast ? `<div class="floating-toast" role="status">${esc(stripEmojis(ui.toast))}</div>` : '';
-  root.innerHTML = `${crashBanner}${html}${phoneDrawerHtml}${renderOverlays()}${toastHtml}`;
+  root.innerHTML = `${crashBanner}${html}${phoneDrawerHtml}${noraDockHtml}${renderOverlays()}${toastHtml}`;
 
   if (routeChanged) window.scrollTo(0, 0);
   fitHud();
@@ -6042,8 +6082,8 @@ function fitHud() {
 
 function applyNoraSpotlight() {
   document.querySelectorAll('.nora-spotlight').forEach((node) => node.classList.remove('nora-spotlight'));
-  if (ui.screen !== 'play' || !ui.game || ui.game.view !== 'tower') return;
-  if (ui.modal || ui.showNovaModal || ui.game.pendingEventModal || ui.game.monthReport) return;
+  if (!ui.noraDockOpen || ui.screen !== 'play' || !ui.game || ui.game.view !== 'tower') return;
+  if (ui.modal || ui.showNovaModal || ui.game.pendingEventModal || ui.game.monthReport || ui.game.smartphone?.isOpen) return;
   const v22 = ensureV22State(ui.game);
   if (!v22.tutorial.active || v22.tutorial.dismissed) return;
   const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
@@ -6141,6 +6181,7 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
     v22Start.tutorial.active = true;
     v22Start.tutorial.step = 0;
     v22Start.tutorial.dismissed = false;
+    ui.noraDockOpen = true;
   }
   ui.game.engagement.victoryGoal = ui.setup.victoryGoal || 'sandbox';
   applyDynastyBonusesToNewGame(ui.game, ui.dynasty);
@@ -7800,36 +7841,15 @@ document.addEventListener('click', async (e) => {
       playTone('click');
       render();
       break;
-    case 'ticker-prev':
-      if (ui.game) {
-        const mTmp = computeMetrics(ui.game);
-        mTmp.monthForecast = getMonthForecast(ui.game, mTmp);
-        const total = Math.max(1, getKontorTickerItems(ui.game, mTmp).length);
-        ui.tickerIndex = (ui.tickerIndex - 1 + total) % total;
-        ui.tickerCycleVersion += 1;
-        playTone('click');
-        updateKontorTickerInPlace();
-        resetKontorTickerInterval();
-      }
-      break;
-    case 'ticker-next':
-      if (ui.game) {
-        const mTmp = computeMetrics(ui.game);
-        mTmp.monthForecast = getMonthForecast(ui.game, mTmp);
-        const total = Math.max(1, getKontorTickerItems(ui.game, mTmp).length);
-        ui.tickerIndex = (ui.tickerIndex + 1) % total;
-        ui.tickerCycleVersion += 1;
-        playTone('click');
-        updateKontorTickerInPlace();
-        resetKontorTickerInterval();
-      }
+    case 'toggle-nora-dock':
+      playTone('click');
+      ui.noraDockOpen = !ui.noraDockOpen;
+      render();
       break;
     case 'ticker-toggle-pause':
       ui.tickerPaused = !ui.tickerPaused;
-      ui.tickerCycleVersion += 1;
       playTone('click');
-      updateKontorTickerInPlace();
-      resetKontorTickerInterval();
+      render();
       break;
     case 'ticker-open': {
       if (!ui.game) break;
@@ -7841,6 +7861,16 @@ document.addEventListener('click', async (e) => {
         const res = claimFlashDeal(ui.game);
         if (!res.ok) { playTone('warn'); showToast(res.message); }
         else { playTone('win'); spawnConfetti(); saveGame(); showToast(res.message); render(); }
+      } else if (kind === 'nora-direct-scout') {
+        const res = runAssistantDirectTask(ui.game, 'scout-customers');
+        playTone(res.ok ? 'win' : 'warn');
+        if (res.confetti) spawnConfetti();
+        if (res.message) showToast(res.message);
+        saveGame();
+        render();
+      } else if (kind === 'end-month') {
+        render();
+        document.querySelector('[data-action="end-month"]')?.click();
       } else if (kind === 'open-nova') {
         ui.showNovaModal = true;
         render();
@@ -8287,6 +8317,7 @@ document.addEventListener('click', async (e) => {
       v22.tutorial.step = 0;
       v22.tutorial.active = true;
       v22.tutorial.dismissed = false;
+      ui.noraDockOpen = true;
       ui.showNovaModal = false;
       ui.modal = null;
       ui.game.view = 'tower';
@@ -8905,7 +8936,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 render();
-resetKontorTickerInterval();
 
 // ==================== TASTATUR-SHORTCUTS (FLOW) ====================
 document.addEventListener('keydown', (e) => {

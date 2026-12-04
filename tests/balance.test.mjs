@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, getAssistantAdvice, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { buildDramaEventById, describeFx } from '../public/js/drama.js';
 import { computeCashVisualModel, renderCashForecastSVG } from '../public/js/charts.js';
-import { initEngagement, buildKontorLiveFeed, classifyNewsEntry } from '../public/js/engagement.js';
+import { initEngagement, buildKontorLiveFeed, classifyNewsEntry, getNoraCompanionGuide } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
 import { GUILD_CATALOG, TUTORIAL_STEPS, claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
@@ -392,4 +392,16 @@ test('Nora-Einweisung und kontextuelle Empfehlungen sind vollständig und sauber
   g.actionsLeft = 0;
   const endTips = getAssistantAdvice(g);
   assert.ok(endTips.some((t) => t.targetView === 'end-month'));
+
+  const endGuide = getNoraCompanionGuide(g, computeMetrics(g));
+  assert.equal(endGuide.actions[0].kind, 'end-month');
+
+  g.actionsLeft = 2;
+  g.view = 'lab';
+  const labGuide = getNoraCompanionGuide(g, computeMetrics(g));
+  assert.ok(labGuide.status.includes('Produktentwicklung'));
+
+  g.view = 'people';
+  const peopleGuide = getNoraCompanionGuide(g, computeMetrics(g));
+  assert.ok(peopleGuide.title.includes('+1 AP'));
 });

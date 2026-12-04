@@ -497,3 +497,186 @@ export function buildKontorLiveFeed(state, metrics, cycle) {
 
   return items.slice(0, 6);
 }
+
+/** Kontextbezogener Echtzeit-Wegweiser für den schwebenden Nora-Begleiter (auf jeder Ansicht). */
+export function getNoraCompanionGuide(state, metrics) {
+  if (!state) return null;
+  const m = metrics || computeMetrics(state);
+  const view = state.view || 'tower';
+  const ap = state.actionsLeft || 0;
+  const freeTaskReady = state.assistant?.directTaskUsedMonth !== state.month;
+  const lvl = state.assistant?.level || 1;
+  const actions = [];
+
+  if (state.pendingHackRisk || state.pendingVibeRisk) {
+    return {
+      status: 'Achtung · Technik-Risiko',
+      tone: 'bad',
+      title: 'Schwachstelle vor Monatsende beheben',
+      text: 'Im Produkt liegt ein offenes Risiko. Öffne die Produktentwicklung und behebe es vor dem Monatswechsel.',
+      actions: [
+        { kind: 'enter-room', room: 'lab', floor: 2, label: 'Zur Produktentwicklung', primary: true },
+        { kind: 'open-nova', label: 'Noras Büro', primary: false }
+      ]
+    };
+  }
+
+  if (view === 'lab') {
+    return {
+      status: `Produktentwicklung · ${ap} AP frei`,
+      tone: 'info',
+      title: ap > 0 ? 'Produktstufe gezielt ausbauen' : 'Alle AP für diesen Monat genutzt',
+      text:
+        ap > 0
+          ? 'Saubere Architektur senkt Kündigungen dauerhaft und sammelt 25 % Forschungszulage fürs Finanzamt. Meide riskante Abkürzungen ohne Puffer.'
+          : 'Du hast deine Aktionspunkte verbraucht. Schließe den Monat ab oder kehre in die Zentrale zurück.',
+      actions:
+        ap > 0
+          ? [
+              ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Gratis-Auftrag (0 AP)', primary: false }] : []),
+              { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+            ]
+          : [
+              { kind: 'end-month', label: 'Monat beenden', primary: true },
+              { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+            ]
+    };
+  }
+
+  if (view === 'hype') {
+    return {
+      status: `Marketing · ${ap} AP frei`,
+      tone: 'info',
+      title: state.customers === 0 ? 'Erste zahlende Kunden gewinnen' : 'Kundenzulauf stabil halten',
+      text:
+        ap > 0
+          ? 'Kampagnen füllen deinen Interessenten-Trichter. Beim Monatswechsel werden daraus neue Kunden. Unten kannst du zusätzlich Kanäle feinjustieren.'
+          : 'Die Aktionen für diesen Monat sind durch. Schließe den Monat ab, um die neuen Abschlüsse im Monatsbericht zu sehen.',
+      actions:
+        ap > 0
+          ? [
+              ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Gratis-Kunden (0 AP)', primary: false }] : []),
+              { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+            ]
+          : [{ kind: 'end-month', label: 'Monat beenden', primary: true }]
+    };
+  }
+
+  if (view === 'people') {
+    return {
+      status: `Team & Bewerbungen · ${state.employees.length} Team`,
+      tone: 'good',
+      title: state.employees.length === 0 ? 'Erste Verstärkung bringt +1 AP' : 'Team weiterbilden und entlasten',
+      text:
+        state.employees.length === 0
+          ? 'Ein Werkstudium ist günstig im Unterhalt, erhöht sofort deine Aktionspunkte auf 3 pro Monat und steigert die Betreuungskapazität.'
+          : 'Klicke auf eine Personalakte für Weiterbildungen und Beförderungen. Achte auf freie Büroplätze und niedrigen Stress.',
+      actions: [
+        ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Top-Bewerbung anwerben (0 AP)', primary: false }] : []),
+        { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+      ]
+    };
+  }
+
+  if (view === 'bank') {
+    return {
+      status: 'Kasse & Verträge',
+      tone: 'info',
+      title: 'Steuern, Kapital und Büros steuern',
+      text: 'Wechsle oben zwischen Steuern & Rechtsform (Forschungszulage abrufen!), Finanzierung und Bürostandorten, wenn deine Plätze knapp werden.',
+      actions: [
+        { kind: 'open-view', view: 'costs', label: 'Ausgaben & 3-M.-Kurve', primary: false },
+        { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+      ]
+    };
+  }
+
+  if (view === 'costs') {
+    return {
+      status: 'Ausgaben & Prognose',
+      tone: (m?.monthForecast?.net ?? 0) < 0 ? 'warn' : 'good',
+      title: (m?.monthForecast?.net ?? 0) < 0 ? 'Monatsminus gezielt verkleinern' : 'Kasse wächst im Plus',
+      text:
+        (m?.monthForecast?.net ?? 0) < 0
+          ? 'Der 3-Monats-Graph zeigt deinen Puffer. Gewinne neue Kunden im Marketing oder senke Fixkosten direkt in den Karten unten.'
+          : 'Deine Einnahmen decken alle laufenden Ausgaben. Nutze den Überschuss für Team-Aufbau oder Produktqualität.',
+      actions: [
+        { kind: 'enter-room', room: 'hype', floor: 2, label: 'Zum Marketing', primary: true },
+        { kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }
+      ]
+    };
+  }
+
+  if (view === 'privatelife') {
+    return {
+      status: 'Privatleben & Rücklagen',
+      tone: m.privateRunwayMonths < 3 ? 'warn' : 'info',
+      title: m.privateRunwayMonths < 3 ? 'Privates Polster absichern' : 'Geschäftsführergehalt & Balance',
+      text:
+        m.privateRunwayMonths < 3
+          ? 'Deine privaten Ersparnisse reichen weniger als 3 Monate. Prüfe dein Geschäftsführergehalt oder senke private Fixkosten.'
+          : 'Achte auf Zufriedenheit und ausreichendes Privatpolster, damit du langfristig entspannt gründen kannst.',
+      actions: [{ kind: 'open-view', view: 'tower', label: 'Zur Zentrale', primary: false }]
+    };
+  }
+
+  // Zentrale (tower) Standard-Wegweiser
+  if (ap === 0) {
+    return {
+      status: `Monat ${state.month} bereit`,
+      tone: 'good',
+      title: 'Alle AP genutzt: Monat abschließen',
+      text: freeTaskReady
+        ? 'Du hast noch Noras kostenlosen 0-AP-Auftrag frei. Danach schließt „Monat beenden“ den Monat ab und zeigt deinen Monatsbericht.'
+        : 'Alle Aktionspunkte sind eingesetzt. Schließe jetzt den Monat ab, um Einnahmen, neue Kunden und deinen Monatsbericht zu erhalten.',
+      actions: [
+        { kind: 'end-month', label: 'Monat beenden', primary: true },
+        ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Gratis-Auftrag (0 AP)', primary: false }] : [])
+      ]
+    };
+  }
+
+  if (freeTaskReady && state.customers === 0 && !state.isRealEstateStartup) {
+    return {
+      status: `Monat ${state.month} · ${ap} AP frei`,
+      tone: 'good',
+      title: 'Start-Tipp: Erst Gratis-Auftrag, dann Kampagne',
+      text: `Hol dir zuerst kostenlos +${3 + lvl * 2} Kunden über mich (0 AP) und setze deine ${ap} AP danach in Marketing oder Produktentwicklung ein.`,
+      actions: [
+        { kind: 'nora-direct-scout', label: `Gratis +${3 + lvl * 2} Kunden (0 AP)`, primary: true },
+        { kind: 'enter-room', room: 'hype', floor: 2, label: 'Marketing', primary: false },
+        { kind: 'enter-room', room: 'lab', floor: 2, label: 'Produkt', primary: false }
+      ]
+    };
+  }
+
+  if (m.rndRefundAvailable >= 500) {
+    actions.push({ kind: 'open-bank-tab', bankTab: 'taxes', label: `Zulage (+${m.rndRefundAvailable.toLocaleString('de-DE')} €)`, primary: true });
+  }
+  if (state.employees.length === 0 && state.cash >= 7000 && state.customers >= 8) {
+    return {
+      status: `Wachstums-Chance · ${ap} AP frei`,
+      tone: 'good',
+      title: 'Erste Kraft im Team einstellen (+1 AP)',
+      text: 'Mit einem Werkstudium steigerst du deine Aktionspunkte dauerhaft auf 3 pro Monat und verhinderst Engpässe bei der Kundenbetreuung.',
+      actions: [
+        { kind: 'enter-room', room: 'people', floor: 2, label: 'Team öffnen', primary: true },
+        ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Gratis-Auftrag (0 AP)', primary: false }] : [])
+      ]
+    };
+  }
+
+  return {
+    status: `Monat ${state.month} · ${ap} AP frei`,
+    tone: 'info',
+    title: 'Nächster empfohlener Schritt',
+    text: freeTaskReady
+      ? `Du hast noch ${ap} AP und meinen Gratis-Auftrag (0 AP) frei. Baue Produkt, Marketing oder Team gezielt aus.`
+      : `Du hast noch ${ap} AP frei. Verbessere dein Produkt, starte eine Kampagne oder prüfe deine Kassenlage.`,
+    actions: [
+      ...actions,
+      { kind: 'enter-room', room: state.customers < 15 ? 'hype' : 'lab', floor: 2, label: state.customers < 15 ? 'Marketing' : 'Produkt', primary: actions.length === 0 },
+      ...(freeTaskReady ? [{ kind: 'open-nova', label: 'Gratis-Auftrag (0 AP)', primary: false }] : [{ kind: 'open-view', view: 'costs', label: 'Ausgaben', primary: false }])
+    ].slice(0, 3)
+  };
+}
