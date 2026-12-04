@@ -6,6 +6,8 @@ Gründe ein Unternehmen, finde erste Kunden und entscheide, wann du dir Verstär
 
 Der GründerWerk-Index multipliziert dein persönliches Gesamtvermögen mit dem Gemeinwohl-Faktor.
 
+Was gegenüber dem Original v22.0.0 neu hinzugefügt und verändert wurde (inklusive Begründung), steht im [CHANGELOG.md](CHANGELOG.md).
+
 ## Lokalen Stand im Browser starten
 
 Im Projektordner mit vorhandenem Node.js ab Version 18 ausführen.

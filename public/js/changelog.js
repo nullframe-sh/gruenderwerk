@@ -3,6 +3,18 @@ export const CURRENT_APP_VERSION = '22.0.0';
 
 export const RELEASE_NOTES = [
   {
+    version: '22.0 Kontor-Überarbeitung',
+    title: 'Kontor-Design, realistische Räume, grafische Kasse, Live-Ticker & Nora-Wegweiser',
+    highlights: [
+      'Realistische Altbau-Kontor-Raumbilder für alle 9 Räume (inkl. Entwickler mit horizontalem & vertikalem Monitor) statt verspielter Knet-Dioramen.',
+      'Grafische Kasse & Kassenprognose: Hauptbuch-Kassenkarte mit Zufluss-/Abfluss-Balken und SVG-Sparkline, anklickbares HUD-Kassen-Popover sowie 3-Monats-Verlauf in Ausgaben.',
+      'Live-Wirtschaftsticker unter dem HUD im Broadcast-Stil mit anklickbaren Durchsagen, Eilmeldungs-Status und filterbarem Mitteilungen-Dialog.',
+      'Schwebender Nora-Begleiter unten rechts mit automatischer 5-Stationen-Einweisung, blauem Doppelring-Spotlight, klarer 0-AP-Auftragsauswahl und Echtzeit-Wegweiser in jedem Raum.',
+      'Gemeinwohl als echter Zielkonflikt in Ereignissen, Phasen-Weggabelungen und Monatsbericht; eine gemeinsame Zahlenquelle mit 0 €/Monat Prognose-Abweichung.',
+      'Tageslicht- & Abend-Kontor (Dunkelmodus), 25 native Dialoge, mobiles 390-px-HUD und Umbenennung von „Gilde“ auf „Verband / Wirtschaftsverband“.'
+    ]
+  },
+  {
     version: '22.0.0',
     title: 'Einsteiger-Modus, Klartext, Roter Faden, Tutorial & Rivalen/Verbände',
     highlights: [
