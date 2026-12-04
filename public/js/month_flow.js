@@ -44,7 +44,7 @@ export function getMonthForecast(state, metrics = computeMetrics(state)) {
     { label: 'Sanierungsrate', amount: -renovation },
     { label: 'Wegzugssteuer', amount: -exitTax },
     { label: 'Automatische Forschungszulage', amount: automaticCredit },
-    { label: 'Gilde und Noras Steuer-Autopilot', amount: getV22MonthlyCash(state, m).total },
+    { label: 'Verband und Noras Steuer-Autopilot', amount: getV22MonthlyCash(state, m).total },
     { label: 'Vorteile und Synergien', amount: recurring.progression.total },
     { label: 'Branchenbetrieb', amount: getSectorOpsMonthlyCash(state).total },
     { label: 'Versicherung, Bonität und Tochterfirmen', amount: recurring.masterplan.total },

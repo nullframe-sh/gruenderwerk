@@ -4,14 +4,14 @@ export const CURRENT_APP_VERSION = '22.0.0';
 export const RELEASE_NOTES = [
   {
     version: '22.0.0',
-    title: '🌱 Einsteiger-Modus, Klartext, Roter Faden, Tutorial & ⚔️ Rivalen/Gilden',
+    title: 'Einsteiger-Modus, Klartext, Roter Faden, Tutorial & Rivalen/Verbände',
     highlights: [
-      '🌱 Einsteiger-/Fokus-Modus vs. ⚡ Profi-Ansicht (1 Klick oben): Gegen Reizüberflutung — neue Spieler sehen zuerst die klaren Kern-Bereiche.',
-      '📖 Klartext-Modus ohne Finanzchinesisch + 12-Begriffe-Wörterbuch in 1 Satz + 🤖 Nora-Steuer-Autopilot.',
-      '🧭 Roter Faden (10 Kapitel): Nora begleitet dich Schritt für Schritt mit 1-Klick-Sprungbutton & sofortigen Belohnungen.',
-      '🎓 Optionales 60-Sekunden-Tutorial (5 Schritte, jederzeit überspringbar oder über 🎓 neu startbar).',
-      '⚔️ Rivalen-Arena (Attack & Defend) + 🏰 Wirtschafts-Allianzen (3 Gilden mit Level 1–10 Dauer-Boni).',
-      '🛠️ Fix: Kein falscher „freeze-detected“-Alarm mehr nach Tab-Wechsel oder Ruhemodus.'
+      'Einsteiger-/Fokus-Modus vs. Profi-Ansicht (1 Klick oben): neue Spieler sehen zuerst die klaren Kern-Bereiche.',
+      'Klartext-Modus ohne Finanzchinesisch + 12-Begriffe-Wörterbuch in 1 Satz + Nora-Steuer-Autopilot.',
+      'Roter Faden (10 Kapitel): Nora begleitet dich Schritt für Schritt mit 1-Klick-Sprungbutton und sofortigen Belohnungen.',
+      'Optionales 60-Sekunden-Tutorial (5 Schritte, jederzeit überspringbar oder neu startbar).',
+      'Wettbewerb (Rivalen & Abwehr) + Wirtschaftsverbände (3 Verbände mit Stufen 1 bis 10 und Dauer-Boni).',
+      'Fix: Kein falscher „freeze-detected“-Alarm mehr nach Tab-Wechsel oder Ruhemodus.'
     ]
   },
   {

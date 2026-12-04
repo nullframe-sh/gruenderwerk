@@ -4252,7 +4252,7 @@ export function advanceMonth(state, opts = {}) {
     recordCash('Meilensteine und Marktrennen', state.cash - cashBeforeRewards);
     const cashBeforeRivals = state.cash;
     processV22Monthly(state, mBook || mNext);
-    recordCash('Gilde, Rivalen und Noras Steuer-Autopilot', state.cash - cashBeforeRivals);
+    recordCash('Verband, Rivalen und Noras Steuer-Autopilot', state.cash - cashBeforeRivals);
   }
   if (!deferredSettlement) recordSnapshot(state);
 

@@ -89,7 +89,7 @@ export const TUTORIAL_STEPS = [
   {
     title: 'Rivalen, Steuern und Wachstum',
     icon: '',
-    text: 'Unter dem Hauptbuch erreichst du direkt Rivalen und Gilde, Steuern, Mitteilungen und den Marktvergleich. Baue ein tragfähiges Team auf, sichere dein Privatkonto und wachse nachhaltig.'
+    text: 'Unter dem Hauptbuch erreichst du direkt Rivalen und Verband, Steuern, Mitteilungen und den Marktvergleich. Baue ein tragfähiges Team auf, sichere dein Privatkonto und wachse nachhaltig.'
   }
 ];
 
@@ -285,8 +285,8 @@ export const GUILD_CATALOG = [
     id: 'hanse-bund',
     icon: '⚓',
     name: 'Hanse-Bund',
-    tagline: 'Starke Handels-Allianz für stabile Einnahmen',
-    perkLabel: '+8 % Monats-Einnahmen & +15 % Abwehr (steigt mit Gilden-Level)',
+    tagline: 'Starker Handelsverband für stabile Einnahmen',
+    perkLabel: '+8 % Monats-Einnahmen & +15 % Abwehr (steigt mit Verbandsstufe)',
     incomeBonus: 0.08,
     costReduction: 0,
     attackBonus: 0.05,
@@ -296,8 +296,8 @@ export const GUILD_CATALOG = [
     id: 'innovations-pakt',
     icon: '🚀',
     name: 'Innovations-Pakt',
-    tagline: 'Offensiv-Gilde für schnelle Eroberer',
-    perkLabel: '+18 % Angriffs-Erfolg & +5 % Einnahmen (steigt mit Gilden-Level)',
+    tagline: 'Offensiver Wirtschaftsverband für schnelles Wachstum',
+    perkLabel: '+18 % Angriffs-Erfolg & +5 % Einnahmen (steigt mit Verbandsstufe)',
     incomeBonus: 0.05,
     costReduction: 0,
     attackBonus: 0.18,
@@ -305,10 +305,10 @@ export const GUILD_CATALOG = [
   },
   {
     id: 'mittelstands-gilde',
-    icon: '🏰',
-    name: 'Mittelstands-Gilde',
-    tagline: 'Festung gegen Krisen & Rivalen',
-    perkLabel: '+25 % Schutzschild & -8 % feste Ausgaben (steigt mit Gilden-Level)',
+    icon: '🏛️',
+    name: 'Mittelstands-Verband',
+    tagline: 'Starker Rückhalt gegen Krisen und Konkurrenz',
+    perkLabel: '+25 % Schutzschild & -8 % feste Ausgaben (steigt mit Verbandsstufe)',
     incomeBonus: 0.03,
     costReduction: 0.08,
     attackBonus: 0.06,
@@ -501,7 +501,7 @@ export function runRivalAttack(g, rivalId, attackId) {
     msg = `🏆 Sieg gegen ${rival.name}! +${custGain} Kunden, +${cashGain.toLocaleString('de-DE')} € Beute, +${repGain} Ruf (Rivale geschwächt).`;
   } else {
     v.rivals.losses = (v.rivals.losses || 0) + 1;
-    msg = `🛡️ ${rival.name} hat deine ${atk.name} abgewehrt! Tipp: Stärke dein Team, tritt einer Gilde bei oder wähle erst einen leichteren Rivalen.`;
+    msg = `${rival.name} hat deine ${atk.name} abgewehrt! Tipp: Stärke dein Team, tritt einem Wirtschaftsverband bei oder wähle erst einen leichteren Rivalen.`;
   }
   v.rivals.log.unshift({ month: g.month || 1, won, text: msg });
   v.rivals.log = v.rivals.log.slice(0, 12);
@@ -531,17 +531,17 @@ export function activateRivalDefense(g, defenseId) {
 export function joinGuild(g, guildId) {
   const v = ensureV22State(g);
   const def = GUILD_CATALOG.find((x) => x.id === guildId);
-  if (!def) return { ok: false, message: 'Gilde nicht gefunden.' };
+  if (!def) return { ok: false, message: 'Verband nicht gefunden.' };
   v.guild.id = def.id;
   if (!v.guild.level) v.guild.level = 1;
-  return { ok: true, message: `🏰 Willkommen in der Gilde „${def.name}“! Deine Dauer-Boni sind ab sofort aktiv.` };
+  return { ok: true, message: `Willkommen im Verband „${def.name}“! Deine Dauer-Boni sind ab sofort aktiv.` };
 }
 
 export function contributeGuildProject(g) {
   const v = ensureV22State(g);
-  if (!v.guild.id) return { ok: false, message: 'Tritt zuerst einer Gilde bei!' };
+  if (!v.guild.id) return { ok: false, message: 'Tritt zuerst einem Verband bei!' };
   const cost = 3500 + (v.guild.level || 1) * 2000;
-  if ((g.cash || 0) < cost) return { ok: false, message: `Du brauchst ${cost.toLocaleString('de-DE')} € für das Gilden-Projekt.` };
+  if ((g.cash || 0) < cost) return { ok: false, message: `Du brauchst ${cost.toLocaleString('de-DE')} € für das Verbandsprojekt.` };
 
   g.cash = Math.round((g.cash || 0) - cost);
   v.guild.contributions = (v.guild.contributions || 0) + 1;
@@ -559,12 +559,12 @@ export function contributeGuildProject(g) {
     ok: true,
     leveledUp,
     message: leveledUp
-      ? `🎉 Gilden-Level ${v.guild.level} erreicht! Alle deine Gilden-Boni wurden verstärkt (+2 Ruf)!`
-      : `🏰 Gilden-Projekt gefördert (+50 Gilden-XP, +2 Ruf)!`
+      ? `Verbandsstufe ${v.guild.level} erreicht! Alle deine Verbands-Boni wurden verstärkt (+2 Ruf)!`
+      : `Verbandsprojekt gefördert (+50 Verbands-XP, +2 Ruf)!`
   };
 }
 
-/** Gilden-Bonus und Nora-Steuer-Autopilot des nächsten Monatsabschlusses, ohne Nebenwirkung (für die Monatsprognose). */
+/** Verbands-Bonus und Nora-Steuer-Autopilot des nächsten Monatsabschlusses, ohne Nebenwirkung (für die Monatsprognose). */
 export function getV22MonthlyCash(g, m) {
   const empty = { guild: 0, noraTax: 0, total: 0 };
   const v = g?.v22;

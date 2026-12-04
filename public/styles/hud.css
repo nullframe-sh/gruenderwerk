@@ -100,6 +100,68 @@
   font-variant-numeric: tabular-nums;
 }
 
+.hud-popover-anchor--treasury {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.hud-treasury-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 2px 7px 3px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid rgb(247 239 226 / 0.14);
+  background: rgb(255 255 255 / 0.05);
+  color: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.hud-treasury-btn:hover,
+.hud-treasury-btn.is-active {
+  background: var(--gw-hud-surface);
+  border-color: var(--gw-hud-gold);
+}
+
+.hud-treasury-btn__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .hud-treasury-btn__row {
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+}
+
+.hud-treasury-meter {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(247 239 226 / 0.14);
+  overflow: hidden;
+}
+
+.hud-treasury-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+
+.hud-treasury-meter__fill.is-good { background: var(--gw-hud-good); }
+.hud-treasury-meter__fill.is-info { background: var(--gw-hud-gold); }
+.hud-treasury-meter__fill.is-warn { background: var(--gw-hud-gold); }
+.hud-treasury-meter__fill.is-bad { background: var(--gw-hud-bad); }
+
 .tycoon-hud__cash {
   color: var(--gw-hud-gold);
   display: inline-flex;
@@ -284,6 +346,12 @@ body.dark-mode .hud-world-btn.is-active {
 
 .hud-popover--speed {
   width: 224px;
+}
+
+.hud-popover--treasury {
+  left: 0;
+  right: auto;
+  width: min(320px, calc(100vw - 24px));
 }
 
 .hud-popover__section-lbl {
@@ -810,6 +878,307 @@ button.live-wire__status {
   .live-wire__bar.is-running {
     width: 100%;
     opacity: 0.35;
+  }
+}
+
+/* ---------- 2b. GRAFISCHE KASSENKARTE, GELDFLUSS-BALKEN & PROGNOSE-KURVE ---------- */
+.ledger-treasury {
+  padding: 11px 12px 10px;
+  border-bottom: 1px solid var(--gw-line);
+  background: var(--gw-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ledger-treasury.is-alert {
+  background: var(--gw-bad-soft);
+}
+
+.ledger-treasury__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ledger-treasury__eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gw-ink-3);
+}
+
+.ledger-treasury__cash {
+  display: block;
+  font-family: var(--gw-font-display);
+  font-size: 1.26rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--gw-ink);
+}
+
+.treasury-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid transparent;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.treasury-delta.is-pos {
+  background: var(--gw-good-soft);
+  color: var(--gw-good-ink);
+  border-color: var(--gw-good-border);
+}
+
+.treasury-delta.is-neg {
+  background: var(--gw-bad-soft);
+  color: var(--gw-bad-ink);
+  border-color: var(--gw-bad-border);
+}
+
+.ledger-treasury__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--gw-ink-2);
+}
+
+.treasury-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--gw-radius-xs);
+  border: 1px solid transparent;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.treasury-pill--good {
+  background: var(--gw-good-soft);
+  color: var(--gw-good-ink);
+  border-color: var(--gw-good-border);
+}
+
+.treasury-pill--warn {
+  background: var(--gw-warn-soft);
+  color: var(--gw-warn-ink);
+  border-color: var(--gw-warn-border);
+}
+
+.treasury-pill--bad {
+  background: var(--gw-bad-soft);
+  color: var(--gw-bad-ink);
+  border-color: var(--gw-bad-border);
+}
+
+.treasury-pill--info {
+  background: var(--gw-info-soft);
+  color: var(--gw-info-ink);
+  border-color: var(--gw-info-border);
+}
+
+.cash-flow-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cash-flow-bars--compact {
+  gap: 4px;
+}
+
+.cash-flow-bars__row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.cash-flow-bars__lbl {
+  color: var(--gw-ink-3);
+  font-weight: 700;
+}
+
+.cash-flow-bars__track {
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: var(--gw-surface-sunk);
+  border: 1px solid var(--gw-line);
+  overflow: hidden;
+}
+
+.cash-flow-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.25s ease;
+}
+
+.cash-flow-bars__fill--in { background: var(--gw-good); }
+.cash-flow-bars__fill--out { background: var(--gw-bad); }
+
+.cash-flow-bars__val {
+  font-size: 0.73rem;
+  font-weight: 800;
+  min-width: 62px;
+  text-align: right;
+}
+
+.ledger-treasury__spark {
+  padding-top: 6px;
+  border-top: 1px dashed var(--gw-line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cash-spark-svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.cash-spark-svg--compact {
+  height: auto;
+  max-height: 76px;
+}
+
+.cash-spark-svg--lg {
+  height: 164px;
+}
+
+.ledger-treasury__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cash-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gw-ink-3);
+}
+
+.cash-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cash-legend__line {
+  display: inline-block;
+  width: 14px;
+  height: 0;
+  border-top: 2px solid var(--gw-ink);
+}
+
+.cash-legend__line--proj {
+  border-top-style: dashed;
+}
+
+.cash-legend__line--proj.is-pos { border-top-color: var(--gw-good); }
+.cash-legend__line--proj.is-neg { border-top-color: var(--gw-bad); }
+
+.ledger-treasury__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: var(--gw-radius-xs);
+  color: var(--gw-accent-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ledger-treasury__link:hover {
+  background: var(--gw-accent-soft);
+}
+
+.treasury-pop-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-surface-sunk);
+  border: 1px solid var(--gw-line);
+  margin-bottom: 8px;
+}
+
+.treasury-pop-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.treasury-pop-summary__end {
+  text-align: right;
+}
+
+.treasury-pop-summary strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--gw-ink);
+}
+
+.treasury-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gw-line);
+}
+
+.treasury-entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--gw-ink-2);
+}
+
+.treasury-entry-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treasury-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .treasury-overview-grid {
+    grid-template-columns: 1fr;
   }
 }
 

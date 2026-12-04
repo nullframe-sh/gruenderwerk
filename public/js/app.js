@@ -172,7 +172,7 @@ import {
   renderClayDioramaBanner,
   getSeasonTheme
 } from './scenes.js';
-import { renderCapTablePieSVG, renderHistoryChartSVG } from './charts.js';
+import { renderCapTablePieSVG, renderHistoryChartSVG, computeCashVisualModel, renderCashForecastSVG } from './charts.js';
 import { playTone, isSoundEnabled, toggleSound } from './audio.js';
 import {
   ONBOARDING_STEPS,
@@ -430,6 +430,7 @@ const ui = {
   tickerCycleVersion: 0,
   hudMenuOpen: false,
   speedMenuOpen: false,
+  treasuryMenuOpen: false,
   glossaryKey: 'startup',
   leaderboardEntries: [],
   scoreSubmitted: false,
@@ -1414,20 +1415,86 @@ function renderTopGameBar(g, m) {
             <span class="tycoon-hud__company">${esc(hasBigCo ? g.companyName : g.founderName)}</span>
             <span class="tycoon-hud__meta" title="${esc(stripEmojis(era.name))}: ${esc(stripEmojis(era.bonus))}">${yr} · Mon. ${g.month} · ${founderAge} J.</span>
           </div>
-          <div class="tycoon-hud__treasury">
-            <span class="tycoon-hud__cash" title="Verfügbares Guthaben">
-              ${icon('cash', 14)}
-              <span>${plain ? 'Kasse: ' : ''}${formatEUR(hasBigCo ? g.cash : g.privateLife.savings)}</span>
-            </span>
-            ${
-              hasBigCo
-                ? `<span class="tycoon-hud__flow ${netFlow >= 0 ? 'is-pos' : 'is-neg'}" title="Erwartete Kassenänderung beim nächsten Monatsabschluss">
-                    ${icon(netFlow >= 0 ? 'trendUp' : 'trendDown', 13)}
-                    <span>${netFlow > 0 ? '+' : ''}${formatEUR(netFlow)}/M.</span>
-                  </span>`
-                : ''
-            }
-          </div>
+          ${
+            hasBigCo
+              ? (() => {
+                  const vm = computeCashVisualModel(g.cash, m.monthForecast || { inflow: 0, outflow: 0, net: netFlow, entries: [] });
+                  const statusLabel =
+                    vm.net >= 0
+                      ? `Im Plus · ${vm.coveragePct} % Deckung`
+                      : `Puffer ca. ${String(vm.runwayMonths ?? 0).replace('.', ',')} Mon.`;
+                  return `<div class="hud-popover-anchor hud-popover-anchor--treasury">
+                    <button
+                      type="button"
+                      class="tycoon-hud__treasury hud-treasury-btn ${ui.treasuryMenuOpen ? 'is-active' : ''}"
+                      data-action="toggle-treasury-menu"
+                      aria-expanded="${ui.treasuryMenuOpen ? 'true' : 'false'}"
+                      aria-label="Kasse und erwartete Kassenänderung öffnen"
+                      title="Kasse, Geldfluss und Prognose im Detail anzeigen"
+                    >
+                      <span class="hud-treasury-btn__row">
+                        <span class="tycoon-hud__cash">
+                          ${icon('cash', 14)}
+                          <span>${plain ? 'Kasse: ' : ''}${formatEUR(g.cash)}</span>
+                        </span>
+                        <span class="tycoon-hud__flow ${netFlow >= 0 ? 'is-pos' : 'is-neg'}">
+                          ${icon(netFlow >= 0 ? 'trendUp' : 'trendDown', 13)}
+                          <span>${netFlow > 0 ? '+' : ''}${formatEUR(netFlow)}/M.</span>
+                        </span>
+                      </span>
+                      <span class="hud-treasury-meter" aria-hidden="true">
+                        <span class="hud-treasury-meter__fill is-${vm.healthTone}" style="width:${vm.statusBarPct}%;"></span>
+                      </span>
+                    </button>
+                    ${
+                      ui.treasuryMenuOpen
+                        ? `<div class="hud-popover hud-popover--treasury" role="region" aria-label="Kassenlage und Prognose">
+                            <div class="u-between u-mb-2">
+                              <span class="hud-popover__section-lbl u-m-0">Kassenlage &amp; Prognose</span>
+                              <span class="treasury-pill treasury-pill--${vm.healthTone}">${statusLabel}</span>
+                            </div>
+                            <div class="treasury-pop-summary">
+                              <div>
+                                <span class="u-text-xs txt-muted">Aktuell</span>
+                                <strong class="num">${formatEUR(vm.cash)}</strong>
+                              </div>
+                              <div class="treasury-pop-summary__end">
+                                <span class="u-text-xs txt-muted">Erwartet Monatsende</span>
+                                <strong class="num ${vm.projectedCash < 0 ? 'txt-bad' : vm.net >= 0 ? 'txt-good' : ''}">${formatEUR(vm.projectedCash)}</strong>
+                              </div>
+                            </div>
+                            ${renderCashFlowBars(vm)}
+                            ${
+                              vm.topEntries.length > 0
+                                ? `<div class="treasury-entries">
+                                    <div class="u-text-xs txt-muted u-fw-700">Größte erwartete Buchungen</div>
+                                    ${vm.topEntries
+                                      .slice(0, 4)
+                                      .map(
+                                        (ent) => `<div class="treasury-entry-row">
+                                          <span>${decisionText(ent.label)}</span>
+                                          <strong class="num ${ent.amount >= 0 ? 'txt-good' : 'txt-bad'}">${ent.amount > 0 ? '+' : ''}${formatEUR(ent.amount)}</strong>
+                                        </div>`
+                                      )
+                                      .join('')}
+                                  </div>`
+                                : ''
+                            }
+                            <button type="button" class="btn btn--secondary u-w-full u-mt-2" data-action="open-view" data-view="costs">
+                              Ausgaben &amp; Verlauf öffnen
+                            </button>
+                          </div>`
+                        : ''
+                    }
+                  </div>`;
+                })()
+              : `<div class="tycoon-hud__treasury">
+                  <span class="tycoon-hud__cash" title="Verfügbares Guthaben">
+                    ${icon('cash', 14)}
+                    <span>${plain ? 'Kasse: ' : ''}${formatEUR(g.privateLife.savings)}</span>
+                  </span>
+                </div>`
+          }
         </div>
       </div>
 
@@ -1528,7 +1595,7 @@ function renderTopGameBar(g, m) {
                     ${
                       hasBigCo
                         ? `<button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="rivals">
-                            <span class="hud-menu-item__left">${icon('rivals', 15)}<span>Rivalen &amp; Gilde</span></span>
+                            <span class="hud-menu-item__left">${icon('rivals', 15)}<span>Rivalen &amp; Verband</span></span>
                           </button>
                           <button type="button" class="hud-menu-item" role="menuitem" data-action="open-modal" data-modal="legal-tax">
                             <span class="hud-menu-item__left">${icon('tax', 15)}<span>Rechtsform &amp; Steuern</span></span>
@@ -1920,6 +1987,66 @@ function resetKontorTickerInterval() {
   }, 6500);
 }
 
+function renderCashFlowBars(vm, { compact = false } = {}) {
+  return `
+    <div class="cash-flow-bars ${compact ? 'cash-flow-bars--compact' : ''}">
+      <div class="cash-flow-bars__row">
+        <span class="cash-flow-bars__lbl">Zuflüsse</span>
+        <span class="cash-flow-bars__track" aria-hidden="true">
+          <span class="cash-flow-bars__fill cash-flow-bars__fill--in" style="width:${vm.inflowPct}%;"></span>
+        </span>
+        <strong class="cash-flow-bars__val txt-good num">+${formatEUR(vm.inflow)}</strong>
+      </div>
+      <div class="cash-flow-bars__row">
+        <span class="cash-flow-bars__lbl">Abflüsse</span>
+        <span class="cash-flow-bars__track" aria-hidden="true">
+          <span class="cash-flow-bars__fill cash-flow-bars__fill--out" style="width:${vm.outflowPct}%;"></span>
+        </span>
+        <strong class="cash-flow-bars__val txt-bad num">-${formatEUR(vm.outflow)}</strong>
+      </div>
+    </div>
+  `;
+}
+
+function renderKontorTreasuryCard(g, m) {
+  const vm = computeCashVisualModel(g.cash, m.monthForecast);
+  const statusText =
+    vm.net >= 0
+      ? `Deckung ${vm.coveragePct} %`
+      : `Puffer ${String(vm.runwayMonths ?? 0).replace('.', ',')} Mon.`;
+  return `
+    <div class="ledger-treasury ${vm.healthTone === 'bad' ? 'is-alert' : ''}">
+      <div class="ledger-treasury__top">
+        <div>
+          <span class="ledger-treasury__eyebrow">Firmenkasse</span>
+          <strong class="ledger-treasury__cash num">${formatEUR(vm.cash)}</strong>
+        </div>
+        <span class="treasury-delta ${vm.net >= 0 ? 'is-pos' : 'is-neg'} num" title="Erwartete Kassenänderung beim nächsten Monatsabschluss">
+          ${icon(vm.net >= 0 ? 'trendUp' : 'trendDown', 12)}
+          <span>${vm.net > 0 ? '+' : ''}${formatEUR(vm.net)}/M.</span>
+        </span>
+      </div>
+      <div class="ledger-treasury__meta">
+        <span class="num">Monatsende: <strong class="${vm.projectedCash < 0 ? 'txt-bad' : ''}">${formatEUR(vm.projectedCash)}</strong></span>
+        <span class="treasury-pill treasury-pill--${vm.healthTone}">${statusText}</span>
+      </div>
+      ${renderCashFlowBars(vm, { compact: true })}
+      <div class="ledger-treasury__spark">
+        ${renderCashForecastSVG(g.history, g.cash, vm.net, { compact: true, currentMonth: g.month })}
+        <div class="ledger-treasury__foot">
+          <span class="cash-legend">
+            <span class="cash-legend__item"><i class="cash-legend__line cash-legend__line--actual" aria-hidden="true"></i>Verlauf</span>
+            <span class="cash-legend__item"><i class="cash-legend__line cash-legend__line--proj ${vm.net >= 0 ? 'is-pos' : 'is-neg'}" aria-hidden="true"></i>Prognose</span>
+          </span>
+          <button type="button" class="ledger-treasury__link" data-action="open-view" data-view="costs">
+            <span>Ausgaben</span>${icon('chevronRight', 12)}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderTowerOverview(g, m) {
   const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
   const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
@@ -1944,15 +2071,7 @@ function renderTowerOverview(g, m) {
               <span>${legalBadge ? esc(legalBadge) : 'Gründung'}</span>
             </div>
 
-            <div class="ledger-row ${cashRunway != null && cashRunway < 4 ? 'is-alert' : ''}">
-              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Firmenkasse</span></span>
-              <span class="ledger-row__val">${formatEUR(g.cash)}</span>
-            </div>
-
-            <div class="ledger-row">
-              <span class="ledger-row__lbl">${icon('cash', 14)}<span>Kassenprognose</span></span>
-              <span class="ledger-row__val ${forecast.net >= 0 ? 'txt-good' : 'txt-bad'}">${forecast.net > 0 ? '+' : ''}${formatEUR(forecast.net)}</span>
-            </div>
+            ${renderKontorTreasuryCard(g, m)}
 
             ${
               g.isRealEstateStartup
@@ -2016,7 +2135,7 @@ function renderTowerOverview(g, m) {
           <div class="kontor-shortcuts" role="group" aria-label="Schnellzugriffe">
             <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="rivals">
               ${icon('rivals', 14)}
-              <span>Rivalen &amp; Gilde</span>
+              <span>Rivalen &amp; Verband</span>
             </button>
             <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="legal-tax">
               ${icon('tax', 14)}
@@ -3434,6 +3553,7 @@ function renderApAndCostRdPanel(g, m) {
 function renderCostsView(g, m) {
   const cb = m.costBreakdown;
   const forecast = m.monthForecast;
+  const vm = computeCashVisualModel(g.cash, forecast);
   const totalOut = Math.max(1, cb.totalCashOutflow);
   const pct = (v) => +((v / totalOut) * 100).toFixed(1);
 
@@ -3442,6 +3562,10 @@ function renderCostsView(g, m) {
   const esgTotal = cb.esgTotalCost + cb.co2Tax;
   const debtTotal = cb.bankLoanInterest + cb.silentMezzanineFee + cb.mortgageInterest + cb.mortgagePrincipal;
   const taxTotal = cb.advisorCost + cb.estimatedMonthlyTax;
+  const statusText =
+    vm.net >= 0
+      ? `Im Plus · Deckung ${vm.coveragePct} %`
+      : `Puffer ca. ${String(vm.runwayMonths ?? 0).replace('.', ',')} Mon.`;
 
   return `
     <div class="play-shell">
@@ -3456,6 +3580,59 @@ function renderCostsView(g, m) {
             </span>
           </div>
           <button type="button" class="btn-soft" data-action="back-to-tower">${icon('arrowLeft', 14)}<span>Zentrale</span></button>
+        </div>
+
+        <div class="treasury-overview-grid u-mb-3">
+          <section class="white-panel u-stack-sm" aria-label="Kassenverlauf und 3-Monats-Prognose">
+            <div class="u-between">
+              <div>
+                <h3 class="u-m-0">Kassenverlauf &amp; 3-Monats-Prognose</h3>
+                <span class="u-text-xs txt-muted">Entwicklung bei aktuellem Monatskurs (${vm.net > 0 ? '+' : ''}${formatEUR(vm.net)}/M.)</span>
+              </div>
+              <span class="treasury-pill treasury-pill--${vm.healthTone}">${statusText}</span>
+            </div>
+            ${renderCashForecastSVG(g.history, g.cash, vm.net, { compact: false, currentMonth: g.month })}
+            <div class="cash-legend">
+              <span class="cash-legend__item"><i class="cash-legend__line cash-legend__line--actual" aria-hidden="true"></i>Bisheriger Verlauf</span>
+              <span class="cash-legend__item"><i class="cash-legend__line cash-legend__line--proj ${vm.net >= 0 ? 'is-pos' : 'is-neg'}" aria-hidden="true"></i>Erwarteter Trend (+1 bis +3 Mon.)</span>
+            </div>
+          </section>
+
+          <section class="white-panel u-stack-sm" aria-label="Kasse und Monatsfluss">
+            <div class="u-between">
+              <h3 class="u-m-0">Kasse &amp; Monatsfluss</h3>
+              <span class="treasury-delta ${vm.net >= 0 ? 'is-pos' : 'is-neg'} num">
+                ${icon(vm.net >= 0 ? 'trendUp' : 'trendDown', 12)}
+                <span>${vm.net > 0 ? '+' : ''}${formatEUR(vm.net)}/M.</span>
+              </span>
+            </div>
+            <div class="treasury-pop-summary">
+              <div>
+                <span class="u-text-xs txt-muted">Aktuelle Kasse</span>
+                <strong class="num">${formatEUR(vm.cash)}</strong>
+              </div>
+              <div class="treasury-pop-summary__end">
+                <span class="u-text-xs txt-muted">Nach Monatsabschluss</span>
+                <strong class="num ${vm.projectedCash < 0 ? 'txt-bad' : vm.net >= 0 ? 'txt-good' : ''}">${formatEUR(vm.projectedCash)}</strong>
+              </div>
+            </div>
+            ${renderCashFlowBars(vm)}
+            ${
+              vm.topEntries.length > 0
+                ? `<div class="treasury-entries">
+                    <div class="u-text-xs txt-muted u-fw-700">Wichtigste geplante Buchungen</div>
+                    ${vm.topEntries
+                      .map(
+                        (ent) => `<div class="treasury-entry-row">
+                          <span>${decisionText(ent.label)}</span>
+                          <strong class="num ${ent.amount >= 0 ? 'txt-good' : 'txt-bad'}">${ent.amount > 0 ? '+' : ''}${formatEUR(ent.amount)}</strong>
+                        </div>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </section>
         </div>
 
         <div class="white-panel u-mb-3">
@@ -5304,8 +5481,8 @@ function renderOverlays() {
     return `<dialog class="modal-box modal-box--lg game-dialog" id="rivals-dialog" data-game-dialog="optional" aria-labelledby="rivals-title">
       <header class="modal-head">
         <div>
-          <h2 id="rivals-title">Rivalen und Gilden</h2>
-          <span class="u-text-xs txt-muted">Wettbewerb, Schutzmaßnahmen und Wirtschafts-Allianz</span>
+          <h2 id="rivals-title">Rivalen und Verbände</h2>
+          <span class="u-text-xs txt-muted">Wettbewerb, Schutzmaßnahmen und Wirtschaftsverbände</span>
         </div>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Rivalen schließen">${icon('close', 16)}</button>
       </header>
@@ -5315,7 +5492,7 @@ function renderOverlays() {
         <span class="gw-badge">Kasse: <strong>${formatEUR(g.cash)}</strong></span>
         <span class="gw-badge ${rv.defenseMonths > 0 ? 'gw-badge--good' : ''}">Schutz: <strong>${rv.defenseMonths > 0 ? `+${rv.defenseShield} % (${rv.defenseMonths} Mon.)` : 'Keiner aktiv'}</strong></span>
         <span class="gw-badge">Bilanz: <strong>${rv.wins || 0} Siege / ${rv.losses || 0} abgewehrt</strong></span>
-        <span class="gw-badge ${gb.def ? 'gw-badge--accent' : ''}">${gb.def ? `${decisionText(gb.def.name)} · Stufe ${gb.level}` : 'Noch keine Gilde'}</span>
+        <span class="gw-badge ${gb.def ? 'gw-badge--accent' : ''}">${gb.def ? `${decisionText(gb.def.name)} · Stufe ${gb.level}` : 'Noch kein Verband'}</span>
       </div>
 
       <h3 class="modal-section-lbl u-mt-0">1. Rivalen angreifen</h3>
@@ -5344,7 +5521,7 @@ function renderOverlays() {
         </article>`).join('')}
       </div>
 
-      <h3 class="modal-section-lbl">3. Wirtschafts-Allianz (Gilde)</h3>
+      <h3 class="modal-section-lbl">3. Wirtschaftsverband</h3>
       <div class="u-grid-auto u-mb-3">
         ${GUILD_CATALOG.map((guild) => {
           const isMine = v22.guild.id === guild.id;
@@ -5353,7 +5530,7 @@ function renderOverlays() {
             <p class="u-text-xs txt-muted u-m-0">${decisionText(guild.tagline)}</p>
             <div class="u-text-xs u-fw-700 txt-accent">${decisionText(guild.perkLabel)}</div>
             ${isMine
-              ? `<button type="button" class="btn btn--primary u-w-full u-mt-2" data-action="guild-contribute" ${g.cash < guildCost ? 'disabled' : ''}>Gilden-Projekt fördern (${formatEUR(guildCost)} · XP ${v22.guild.xp || 0}/${(v22.guild.level || 1) * 100})</button>`
+              ? `<button type="button" class="btn btn--primary u-w-full u-mt-2" data-action="guild-contribute" ${g.cash < guildCost ? 'disabled' : ''}>Verbandsprojekt fördern (${formatEUR(guildCost)} · XP ${v22.guild.xp || 0}/${(v22.guild.level || 1) * 100})</button>`
               : `<button type="button" class="btn btn--secondary u-w-full u-mt-2" data-action="guild-join" data-guild="${guild.id}">Beitreten (kostenlos)</button>`}
           </article>`;
         }).join('')}
@@ -5734,6 +5911,7 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
   ui.scoreSubmitted = false;
   ui.hudMenuOpen = false;
   ui.speedMenuOpen = false;
+  ui.treasuryMenuOpen = false;
   ui.tickerIndex = 0;
   ui.tickerPaused = false;
   ui.tickerCycleVersion += 1;
@@ -5744,30 +5922,41 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) {
-    if ((ui.hudMenuOpen || ui.speedMenuOpen) && !e.target.closest('.hud-popover')) {
+    if ((ui.hudMenuOpen || ui.speedMenuOpen || ui.treasuryMenuOpen) && !e.target.closest('.hud-popover')) {
       ui.hudMenuOpen = false;
       ui.speedMenuOpen = false;
+      ui.treasuryMenuOpen = false;
       render();
     }
     return;
   }
   const act = el.dataset.action;
-  if (act !== 'toggle-hud-menu' && act !== 'toggle-speed-menu') {
+  if (act !== 'toggle-hud-menu' && act !== 'toggle-speed-menu' && act !== 'toggle-treasury-menu') {
     ui.hudMenuOpen = false;
     ui.speedMenuOpen = false;
+    ui.treasuryMenuOpen = false;
   }
   try {
   switch (act) {
     case 'toggle-hud-menu':
       playTone('click');
       ui.speedMenuOpen = false;
+      ui.treasuryMenuOpen = false;
       ui.hudMenuOpen = !ui.hudMenuOpen;
       render();
       break;
     case 'toggle-speed-menu':
       playTone('click');
       ui.hudMenuOpen = false;
+      ui.treasuryMenuOpen = false;
       ui.speedMenuOpen = !ui.speedMenuOpen;
+      render();
+      break;
+    case 'toggle-treasury-menu':
+      playTone('click');
+      ui.hudMenuOpen = false;
+      ui.speedMenuOpen = false;
+      ui.treasuryMenuOpen = !ui.treasuryMenuOpen;
       render();
       break;
     case 'install-pwa':
@@ -8363,6 +8552,7 @@ document.addEventListener('keydown', (e) => {
     }
     ui.hudMenuOpen = false;
     ui.speedMenuOpen = false;
+    ui.treasuryMenuOpen = false;
     ui.showNovaModal = false;
     ui.showQuitConfirmModal = false;
     ui.selectedEmpId = null;

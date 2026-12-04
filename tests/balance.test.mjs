@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
 import { buildDramaEventById, describeFx } from '../public/js/drama.js';
+import { computeCashVisualModel, renderCashForecastSVG } from '../public/js/charts.js';
 import { initEngagement, buildKontorLiveFeed, classifyNewsEntry } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
-import { claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
+import { GUILD_CATALOG, claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
 import { computeTargetPhaseIndex } from '../public/js/progression.js';
 import { runBalanceScenarios } from '../tools/balance-sim.mjs';
 
@@ -335,4 +336,37 @@ test('Live-Marktdraht: liefert bereinigte, priorisierte und anklickbare Meldunge
   const taxInfo = classifyNewsEntry({ sender: 'Finanzamt', text: 'Quartalszahlung fällig' });
   assert.equal(taxInfo.group, 'finance');
   assert.equal(taxInfo.action.modal, 'legal-tax');
+});
+
+test('Kassen-Grafikmodell, Prognose-SVG und Verbands-Begriffe sind konsistent', () => {
+  const vmNeg = computeCashVisualModel(16500, {
+    inflow: 1200,
+    outflow: 4800,
+    net: -3600,
+    entries: [
+      { label: 'Büromiete', amount: -650 },
+      { label: 'Privatentnahme', amount: -2400 },
+      { label: 'Kundenumsatz', amount: 1200 }
+    ]
+  });
+  assert.equal(vmNeg.projectedCash, 12900);
+  assert.equal(vmNeg.coveragePct, 25);
+  assert.equal(vmNeg.runwayMonths, 4.6);
+  assert.equal(vmNeg.healthTone, 'warn');
+  assert.equal(vmNeg.topEntries[0].label, 'Privatentnahme');
+
+  const vmPos = computeCashVisualModel(20000, { inflow: 6000, outflow: 4000, net: 2000, entries: [] });
+  assert.equal(vmPos.coveragePct, 150);
+  assert.equal(vmPos.runwayMonths, null);
+  assert.equal(vmPos.healthTone, 'good');
+
+  const svgCompact = renderCashForecastSVG([{ month: 1, cash: 18000 }, { month: 2, cash: 16500 }], 16500, -3600, { compact: true, currentMonth: 2 });
+  const svgLarge = renderCashForecastSVG([{ month: 1, cash: 18000 }, { month: 2, cash: 16500 }], 16500, -3600, { compact: false, currentMonth: 2 });
+  assert.ok(svgCompact.includes('<svg') && svgCompact.includes('stroke-dasharray="4 3"'));
+  assert.ok(svgLarge.includes('Jetzt') && svgLarge.includes('+3 M.'));
+  assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(svgLarge));
+
+  for (const org of GUILD_CATALOG) {
+    assert.ok(!/gilde/i.test(`${org.name} ${org.tagline} ${org.perkLabel}`));
+  }
 });

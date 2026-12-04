@@ -315,12 +315,12 @@ export function classifyNewsEntry(entry) {
       action: { kind: 'open-modal', modal: 'legal-tax', label: 'Steuern' }
     };
   }
-  if (/(konjunktur|markt|rival|konkurrenz|gilde|rennen|kampagne|hype|presse|flash|deal|boom|krise)/i.test(hay)) {
+  if (/(konjunktur|markt|rival|konkurrenz|verband|allianz|gilde|rennen|kampagne|hype|presse|flash|deal|boom|krise)/i.test(hay)) {
     return {
       group: 'market',
-      icon: /(rival|konkurrenz|gilde|rennen)/i.test(hay) ? 'rivals' : 'trendUp',
+      icon: /(rival|konkurrenz|verband|allianz|gilde|rennen)/i.test(hay) ? 'rivals' : 'trendUp',
       tone: /(krise|angriff|verloren)/i.test(hay) ? 'bad' : /(boom|gewonnen|bonus|rekord)/i.test(hay) ? 'good' : 'info',
-      action: /(rival|konkurrenz|gilde|rennen)/i.test(hay)
+      action: /(rival|konkurrenz|verband|allianz|gilde|rennen)/i.test(hay)
         ? { kind: 'open-modal', modal: 'rivals', label: 'Rivalen' }
         : { kind: 'open-modal', modal: 'news', label: 'Lagebild' }
     };
