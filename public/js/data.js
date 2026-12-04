@@ -935,7 +935,7 @@ export const TOWER_ROOMS = [
     pillColor: '#2563eb',
     icon: '🧭',
     image: './assets/room_chef.jpg',
-    cropPos: '50% 54%',
+    cropPos: '50% 42%',
     leadName: 'Klara Kante',
     leadRole: 'Preis- & Strategie-Leitung',
     leadKey: 'stratege',
@@ -943,8 +943,8 @@ export const TOWER_ROOMS = [
     leadBg: '#dbeafe',
     quote: 'Umsatz streichelt das Ego, aber Deckungsbeitrag und Nachsteuer-Gewinn sichern unsere Unabhängigkeit!',
     hotspots: [
-      { emoji: '💻', x: 38, y: 52, tip: 'Live-Kalkulation: Schon +10 % Preis heben den Kundenwert (LTV) oft enorm an!' },
-      { emoji: '🌿', x: 70, y: 48, tip: 'Ein gesunder Standort mit fairem Gewerbesteuer-Hebesatz spart im Gewinnfall zehntausende Euro.' }
+      { emoji: '💻', x: 52, y: 54, tip: 'Live-Kalkulation: Schon +10 % Preis heben den Kundenwert (LTV) oft enorm an!' },
+      { emoji: '🌿', x: 78, y: 46, tip: 'Ein gesunder Standort mit fairem Gewerbesteuer-Hebesatz spart im Gewinnfall zehntausende Euro.' }
     ]
   },
   {
@@ -955,16 +955,16 @@ export const TOWER_ROOMS = [
     pillColor: '#059669',
     icon: '🌐',
     image: './assets/room_scale.jpg',
-    cropPos: '50% 50%',
+    cropPos: '50% 48%',
     leadName: 'Tariq Tal',
     leadRole: 'Wachstums-Direktor',
     leadKey: 'expansion',
     leadEmoji: '🌐',
     leadBg: '#d1fae5',
-    quote: 'Neue Ländermärkte vervielfachen den Zustrom — vergiss aber nie, Server- und Bürokapazitäten rechtzeitig mitzubauen!',
+    quote: 'Neue Ländermärkte vervielfachen den Zustrom. Vergiss aber nie, Server- und Bürokapazitäten rechtzeitig mitzubauen!',
     hotspots: [
-      { emoji: '🗺️', x: 35, y: 38, tip: 'Jeder erschlossene Auslandsmarkt erhöht dein organisches Nachfrage-Potenzial dauerhaft.' },
-      { emoji: '🖧', x: 76, y: 54, tip: 'Server-Hardware lässt sich steuerlich abschreiben (AfA) und mindert deine Steuerlast!' }
+      { emoji: '🗺️', x: 50, y: 34, tip: 'Jeder erschlossene Auslandsmarkt erhöht dein organisches Nachfrage-Potenzial dauerhaft.' },
+      { emoji: '🖧', x: 86, y: 54, tip: 'Server-Hardware lässt sich steuerlich abschreiben (AfA) und mindert deine Steuerlast!' }
     ]
   },
   {
@@ -975,16 +975,16 @@ export const TOWER_ROOMS = [
     pillColor: '#7c3aed',
     icon: '🎬',
     image: './assets/room_studio.jpg',
-    cropPos: '50% 52%',
+    cropPos: '50% 44%',
     leadName: 'Nora Blitz',
     leadRole: 'Show- & PR-Produzentin',
     leadKey: 'medien',
     leadEmoji: '🎬',
     leadBg: '#ffe4e6',
-    quote: 'Wer wagt, gewinnt Schlagzeilen: 50 % viraler Volltreffer, 30 % solider Pressebericht — 20 % charmantes Pannen-Risiko!',
+    quote: 'Wer wagt, gewinnt Schlagzeilen: 50 % viraler Volltreffer, 30 % solider Pressebericht, 20 % charmantes Pannen-Risiko!',
     hotspots: [
-      { emoji: '🎥', x: 46, y: 52, tip: 'Große Live-Aktionen bringen für schmales Budget oft mehr Marken-Strahlkraft als klassische Werbung.' },
-      { emoji: '🚁', x: 78, y: 28, tip: 'Unsere Live-Drohne überträgt direkt auf ClipStrom und TrendFunk!' }
+      { emoji: '🎥', x: 46, y: 54, tip: 'Große Live-Aktionen bringen für schmales Budget oft mehr Marken-Strahlkraft als klassische Werbung.' },
+      { emoji: '🎬', x: 84, y: 40, tip: 'Unsere Studio-Kamera überträgt Interviews und Produkt-Ankündigungen direkt an Presse und Kanäle.' }
     ]
   },
 
@@ -997,7 +997,7 @@ export const TOWER_ROOMS = [
     pillColor: '#0284c7',
     icon: '⚙️',
     image: './assets/room_lab.jpg',
-    cropPos: '50% 56%',
+    cropPos: '50% 46%',
     leadName: 'Prof. Leo Funke',
     leadRole: 'Chef-Entwickler (CTO)',
     leadKey: 'technik',
@@ -1005,8 +1005,8 @@ export const TOWER_ROOMS = [
     leadBg: '#dcd7fe',
     quote: 'Jede Produktstufe senkt die Kündigungsrate! Und denk dran: Für F&E-Ausgaben kannst du in der Kanzlei 25 % Forschungszulage vom Finanzamt holen!',
     hotspots: [
-      { emoji: '🔮', x: 48, y: 46, tip: 'Forschungs-Ausgaben fließen in deinen Fördertopf für die steuerfreie Forschungszulage!' },
-      { emoji: '🤖', x: 70, y: 56, tip: 'KI-Paarprogrammierung spart massiv Zeit — mit gut geschulten KI-Spezialist:innen sinkt auch das Fehlerrisiko.' }
+      { emoji: '💻', x: 34, y: 46, tip: 'Forschungs-Ausgaben fließen in deinen Fördertopf für die steuerfreie Forschungszulage!' },
+      { emoji: '⚙️', x: 68, y: 44, tip: 'KI-Paarprogrammierung spart massiv Zeit. Mit gut geschulten KI-Spezialist:innen sinkt auch das Fehlerrisiko.' }
     ]
   },
   {
@@ -1017,7 +1017,7 @@ export const TOWER_ROOMS = [
     pillColor: '#0ea5e9',
     icon: '📡',
     image: './assets/room_hype.jpg',
-    cropPos: '50% 52%',
+    cropPos: '50% 44%',
     leadName: 'Mila Welle',
     leadRole: 'Marken-Chefin (CMO)',
     leadKey: 'reichweite',
@@ -1025,8 +1025,8 @@ export const TOWER_ROOMS = [
     leadBg: '#fae8ff',
     quote: 'Aufmerksamkeit kühlt jeden Monat um 10 Punkte ab. Gut ausgebildete Marketing-Profis im Team verstärken jede einzelne Kampagne!',
     hotspots: [
-      { emoji: '💡', x: 35, y: 48, tip: 'Hohe Marken-Strahlkraft verbessert sowohl den Kundenzulauf als auch deine Firmenbewertung.' },
-      { emoji: '📺', x: 66, y: 42, tip: 'Interessenten im Trichter verwandeln sich beim Monatswechsel in zahlende Abonnent:innen.' }
+      { emoji: '💡', x: 52, y: 28, tip: 'Hohe Marken-Strahlkraft verbessert sowohl den Kundenzulauf als auch deine Firmenbewertung.' },
+      { emoji: '📺', x: 56, y: 50, tip: 'Interessenten im Trichter verwandeln sich beim Monatswechsel in zahlende Abonnent:innen.' }
     ]
   },
   {
@@ -1037,7 +1037,7 @@ export const TOWER_ROOMS = [
     pillColor: '#d97706',
     icon: '🤝',
     image: './assets/room_people.jpg',
-    cropPos: '50% 54%',
+    cropPos: '50% 44%',
     leadName: 'Samir Herz',
     leadRole: 'Personal- & Kultur-Leiter',
     leadKey: 'kultur',
@@ -1045,8 +1045,8 @@ export const TOWER_ROOMS = [
     leadBg: '#fef3c7',
     quote: 'Hier ist niemand nur eine Nummer! Wähle Bewerber:innen gezielt aus, führe 1-on-1-Gespräche, bilde sie weiter und befördere sie bis zur Direktion!',
     hotspots: [
-      { emoji: '🌱', x: 50, y: 36, tip: 'Weiterbildungen heben den individuellen Skill — ab Stufe Senior und Team-Lead steigt der gesamte Abteilungs-Bonus!' },
-      { emoji: '🛋️', x: 76, y: 44, tip: 'Achte auf freie Schreibtische in deiner Immobilie (oder nutze Remote-/Hybrid-Modelle)!' }
+      { emoji: '🌱', x: 46, y: 46, tip: 'Weiterbildungen heben den individuellen Skill. Ab Stufe Senior und Team-Lead steigt der gesamte Abteilungs-Bonus!' },
+      { emoji: '🛋️', x: 74, y: 46, tip: 'Achte auf freie Schreibtische in deiner Immobilie (oder nutze Remote-/Hybrid-Modelle)!' }
     ]
   },
 
@@ -1059,16 +1059,16 @@ export const TOWER_ROOMS = [
     pillColor: '#b45309',
     icon: '☕',
     image: './assets/room_cafe.jpg',
-    cropPos: '50% 54%',
+    cropPos: '50% 44%',
     leadName: 'Matteo Bohne',
     leadRole: 'Gastgeber & Kunden-Flüsterer',
     leadKey: 'roesterei',
     leadEmoji: '☕',
     leadBg: '#ffedd5',
-    quote: 'Ein ehrliches Gespräch bei frisch geröstetem Espresso kostet 0 € — und liefert dir sofort echte Erstkunden und wertvolles Marktwissen!',
+    quote: 'Ein ehrliches Gespräch bei frisch geröstetem Espresso kostet 0 € und liefert dir sofort echte Erstkunden und wertvolles Marktwissen!',
     hotspots: [
-      { emoji: '☕', x: 38, y: 56, tip: 'Gerade in den ersten Monaten der schnellste Weg zu den ersten 10 Kunden.' },
-      { emoji: '🥐', x: 64, y: 60, tip: 'Zufriedene Gäste erzählen im ganzen Viertel von eurer Idee.' }
+      { emoji: '☕', x: 28, y: 48, tip: 'Gerade in den ersten Monaten der schnellste Weg zu den ersten 10 Kunden.' },
+      { emoji: '🥐', x: 72, y: 54, tip: 'Zufriedene Gäste erzählen im ganzen Viertel von eurer Idee.' }
     ]
   },
   {
@@ -1079,7 +1079,7 @@ export const TOWER_ROOMS = [
     pillColor: '#15803d',
     icon: '🌿',
     image: './assets/room_impact.jpg',
-    cropPos: '50% 54%',
+    cropPos: '50% 42%',
     leadName: 'Linnea Grün',
     leadRole: 'Nachhaltigkeits-Leiterin',
     leadKey: 'gemeinwohl',
@@ -1087,8 +1087,8 @@ export const TOWER_ROOMS = [
     leadBg: '#dcfce7',
     quote: 'Dein GründerWerk-Index berechnet sich aus Vermögen × Gemeinwohl! Saubere Energie und faire Lieferketten sparen CO₂-Abgaben und heben deinen Multiplikator.',
     hotspots: [
-      { emoji: '☀️', x: 42, y: 44, tip: 'Kombiniere grüne Betriebs-Standards mit einer energetisch sanierten eigenen Immobilie!' },
-      { emoji: '🐝', x: 68, y: 60, tip: 'Hohe Gemeinwohl-Werte begeistern auch sinnorientierte Fachkräfte im Recruiting.' }
+      { emoji: '☀️', x: 24, y: 44, tip: 'Kombiniere grüne Betriebs-Standards mit einer energetisch sanierten eigenen Immobilie!' },
+      { emoji: '🌿', x: 64, y: 52, tip: 'Hohe Gemeinwohl-Werte begeistern auch sinnorientierte Fachkräfte im Recruiting.' }
     ]
   },
   {
@@ -1099,7 +1099,7 @@ export const TOWER_ROOMS = [
     pillColor: '#4338ca',
     icon: '🏛️',
     image: './assets/room_bank.jpg',
-    cropPos: '50% 54%',
+    cropPos: '50% 42%',
     leadName: 'Dr. Henrik Thaler',
     leadRole: 'Finanz-, Steuer- & Immobilienkanzlei',
     leadKey: 'kanzlei',
