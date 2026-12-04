@@ -163,6 +163,7 @@ export function getProductStageName(lvl, ideaId = '') {
 }
 
 export function getNextStageInfo(lvl, ideaId = '') {
+  if (lvl >= SCALING_CAPS.productLevel) return 'Höchste Produktstufe erreicht.';
   if (isRealEstateSector(ideaId)) {
     if (lvl <= 1) return '🧱 Sanierungs-Standard ab Stufe 2';
     if (lvl <= 10) return '☀️ EH-55-Systembau ab Stufe 11';
@@ -2373,6 +2374,16 @@ export function getIntroCampaignCost(state) {
   return clamp(Math.round(idea.fairPrice / 2) * 50, 900, 2000);
 }
 
+export function getDevelopmentCosts(metrics) {
+  const cost = metrics.baseDevCost;
+  return {
+    'quick-hack': Math.round(cost * 0.7),
+    'solid-build': cost,
+    research: Math.round(cost * 1.5),
+    vibecoding: Math.round(cost * 0.45)
+  };
+}
+
 function getCustomerIntake(current, requested, metrics) {
   const capacity = Math.min(metrics.maxCapacity, Math.floor(metrics.supportCapacity * 1.35));
   const spare = Math.max(0, capacity - current);
@@ -2423,19 +2434,21 @@ export function executeRoomAction(state, roomId, actionId) {
     if (state.productLevel >= SCALING_CAPS.productLevel) {
       return { ok: false, message: `Maximale Produkt-Stufe (${SCALING_CAPS.productLevel}/${SCALING_CAPS.productLevel}) erreicht! Skaliere weiter über M&A & Weltkarte.` };
     }
-    const costMap = {
-      'quick-hack': Math.round(m.baseDevCost * 0.7),
-      'solid-build': m.baseDevCost,
-      research: Math.round(m.baseDevCost * 1.5),
-      vibecoding: Math.round(m.baseDevCost * 0.45)
-    };
-    const cost = costMap[actionId];
+    const cost = getDevelopmentCosts(m)[actionId];
     if (cost === undefined || state.cash < cost) return { ok: false, message: `${(cost || 0).toLocaleString('de-DE')} € benötigt.` };
     state.cash -= cost;
     state.actionsLeft -= 1;
     state.taxes.rndPoolSpend += cost;
+    if (state.developmentRiskMonth !== state.month) {
+      state.pendingHackRisk = false;
+      state.pendingVibeRisk = false;
+      state.developmentRiskMonth = state.month;
+    }
     let lvlGain = 1;
-    if (actionId === 'quick-hack') state.pendingHackRisk = nextRandom(state) < 0.24;
+    if (actionId === 'quick-hack') {
+      const needsRework = nextRandom(state) < 0.24;
+      state.pendingHackRisk ||= needsRework;
+    }
     else if (actionId === 'solid-build') { state.pendingHackRisk = false; state.pendingVibeRisk = false; }
     else if (actionId === 'research') {
       const roll = nextRandom(state);
@@ -2444,7 +2457,8 @@ export function executeRoomAction(state, roomId, actionId) {
       else { lvlGain = 0; state.knowledge += 2; }
     } else if (actionId === 'vibecoding') {
       state.hype = clamp(state.hype + 6, 0, 100);
-      state.pendingVibeRisk = nextRandom(state) < (m.rolePower.ai >= 0.8 ? 0.1 : 0.25);
+      const qualityIssue = nextRandom(state) < (m.rolePower.ai >= 0.8 ? 0.1 : 0.25);
+      state.pendingVibeRisk ||= qualityIssue;
     }
     state.productLevel = Math.min(SCALING_CAPS.productLevel, state.productLevel + lvlGain);
     const afterM = computeMetrics(state);
@@ -3944,6 +3958,24 @@ export function advanceMonth(state, opts = {}) {
     }
     recordCash('Automatische Maßnahmen', state.cash - beforeAutopilots);
 
+    if (state.developmentRiskMonth === state.month) {
+      const qualityNotes = [];
+      if (state.pendingHackRisk) {
+        state.productLevel = Math.max(1, state.productLevel - 1);
+        qualityNotes.push('Ein Schnellschuss musste nachgebessert werden. Die Produktstufe sinkt um eins.');
+      }
+      if (state.pendingVibeRisk) {
+        state.customerSatisfaction = Math.max(5, state.customerSatisfaction - 10);
+        qualityNotes.push('Fehler aus der KI-Paarprogrammierung kosten zehn Punkte Kundenzufriedenheit.');
+      }
+      for (const note of qualityNotes) {
+        pushNews(state, 'Produktentwicklung', note);
+        ledger?.notes?.push(note);
+      }
+      state.pendingHackRisk = false;
+      state.pendingVibeRisk = false;
+    }
+
     const mBefore = computeMetrics(state);
     const idea = STARTUP_IDEAS.find((i) => i.id === state.ideaId) || STARTUP_IDEAS[0];
 
@@ -4291,42 +4323,30 @@ export function advanceMonth(state, opts = {}) {
   return { ok: true, gameOver: false };
 }
 
-export function advanceMonthsBatch(state, count = 3, finishMonth = advanceMonth) {
+export function advanceMonthsBatch(state, count = 3, { finishMonth = advanceMonth, pauseForAllChoices = false } = {}) {
   const steps = clamp(Math.round(Number(count) || 1), 1, 120);
   const isYearlyJump = steps >= 12;
   let monthsAdvanced = 0;
-  let stoppedForEvent = false;
-  let lastRes = { ok: true, gameOver: false };
+  const needsDecision = () => {
+    if (state.pendingIllnessChoice) return true;
+    if (!isYearlyJump || pauseForAllChoices) return Boolean(state.pendingEventModal || state.pendingInvestorModal);
+    const event = state.pendingEventModal;
+    return Boolean(event && (event.id?.startsWith('fork-') || (state.lifecycle?.enabled && !state.lifecycle.hasBigCompany)));
+  };
 
   for (let i = 0; i < steps; i++) {
-    if (state.gameOver || state.pendingIllnessChoice) {
-      stoppedForEvent = Boolean(state.pendingIllnessChoice);
-      break;
-    }
-    if ((!isYearlyJump && (state.pendingEventModal || state.pendingInvestorModal)) || state.pendingEventModal?.id?.startsWith('fork-')) {
-      stoppedForEvent = true;
-      break;
-    }
-    lastRes = finishMonth(state, { suppressMinorEvents: isYearlyJump });
+    if (state.gameOver || needsDecision()) break;
+    const result = finishMonth(state, { suppressMinorEvents: isYearlyJump });
+    if (!result.ok) break;
     monthsAdvanced += 1;
-    if (lastRes.gameOver || state.pendingIllnessChoice) {
-      stoppedForEvent = Boolean(state.pendingIllnessChoice);
-      break;
-    }
-    if (!isYearlyJump && (state.pendingEventModal || state.pendingInvestorModal)) {
-      stoppedForEvent = true;
-      break;
-    }
-    // Bei Jahres-Vorspulen nur bei echten Lebens-Meilensteinen (Schulabschluss) stoppen
-    if (isYearlyJump && state.pendingEventModal && (
-      state.lifecycle?.enabled && !state.lifecycle.hasBigCompany ||
-      state.pendingEventModal.id?.startsWith('fork-')
-    )) {
-      stoppedForEvent = true;
-      break;
-    }
   }
-  return { ok: true, monthsAdvanced, stoppedForEvent, gameOver: Boolean(state.gameOver), reason: state.gameOverReason };
+  return {
+    ok: true,
+    monthsAdvanced,
+    stoppedForEvent: !state.gameOver && needsDecision(),
+    gameOver: Boolean(state.gameOver),
+    reason: state.gameOverReason
+  };
 }
 
 export function resolveWorldEvent(state, choiceIdx) {

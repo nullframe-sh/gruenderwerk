@@ -151,6 +151,15 @@ test('Vorspulen lässt eine offene strategische Weggabelung zur Entscheidung ste
   assert.equal(result.report, null);
 });
 
+test('Jahres-Vorspulen hält an Entscheidungen aus den Nebensystemen', () => {
+  const game = makeMonthGame();
+  game.pendingEventModal = { id: 'drama-water-damage-5' };
+  const result = endMonths(game, 12);
+  assert.equal(result.monthsAdvanced, 0);
+  assert.equal(result.stoppedForEvent, true);
+  assert.equal(result.report, null);
+});
+
 test('Kapitelstart übernimmt den aktuellen Kundenstand als Ausgangspunkt', () => {
   const game = makeMonthGame();
   game.month = 3;
@@ -205,6 +214,24 @@ test('Ein alter Aktionsdialog wird nach dem Laden zur Rückmeldung im Raum', () 
   assert.ok(executeRoomAction(game, 'lab', 'solid-build').ok);
   assert.equal(game.lastRoomAction.month, game.month);
   assert.notEqual(game.lastRoomAction.title, 'Altes Ergebnis');
+});
+
+test('Entwicklungsfehler werden beim Monatsabschluss wirksam oder vorher behoben', () => {
+  const game = makeMonthGame();
+  game.productLevel = 5;
+  game.developmentRiskMonth = game.month;
+  game.pendingHackRisk = true;
+  const result = endMonth(game);
+  assert.equal(game.productLevel, 4);
+  assert.match(result.report.notes[0], /Schnellschuss/);
+  assert.equal(game.pendingHackRisk, false);
+
+  game.developmentRiskMonth = game.month;
+  game.pendingHackRisk = true;
+  assert.ok(executeRoomAction(game, 'lab', 'solid-build').ok);
+  const repaired = endMonth(game);
+  assert.equal(game.productLevel, 5);
+  assert.deepEqual(repaired.report.notes, []);
 });
 
 test('Werkstudium verbessert Betreuung und erhöht das AP-Kontingent zum angezeigten Preis', () => {

@@ -720,14 +720,18 @@ pre {
   flex-wrap: wrap;
 }
 
+.room-scene {
+  position: relative;
+  margin-bottom: 16px;
+}
+
 .room-panorama {
   position: relative;
   height: 310px;
   border-radius: var(--gw-radius-lg);
   overflow: hidden;
   border: 2px solid var(--gw-line-strong);
-  margin-bottom: 16px;
-  background: #192420;
+  background: var(--gw-plaque);
 }
 
 .room-panorama-img {
@@ -748,8 +752,9 @@ pre {
 
 .hotspot-btn {
   position: absolute;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
   border-radius: var(--gw-radius-sm);
   background: var(--gw-plaque);
   color: var(--gw-plaque-ink);
@@ -785,6 +790,8 @@ pre {
   overflow: hidden;
   border: 2px solid var(--gw-line-strong);
   background: var(--gw-surface-sunk);
+  padding: 0;
+  cursor: pointer;
   flex-shrink: 0;
   pointer-events: auto;
 }
@@ -798,6 +805,19 @@ pre {
   box-shadow: var(--gw-shadow-2);
   max-width: 650px;
   pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  .room-panorama { height: 190px; }
+  .room-panorama-img { transform: none; }
+  .room-character-overlay {
+    position: static;
+    align-items: flex-start;
+    margin-top: 8px;
+    gap: 8px;
+  }
+  .room-char-portrait { width: 48px; height: 48px; }
+  .room-speech-bubble { padding: 8px 12px; }
 }
 
 .room-columns {
@@ -953,6 +973,10 @@ pre {
 @media (max-width: 540px) { .method-grid-2 { grid-template-columns: 1fr; } }
 
 .method-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   background: var(--gw-surface-sunk);
   color: var(--gw-ink);
   border: 1.5px solid var(--gw-line);
@@ -968,7 +992,7 @@ pre {
 }
 
 .method-card:disabled { opacity: 0.55; }
-.method-cost { color: var(--gw-bad); font-weight: 800; font-size: var(--gw-text-sm); margin: 3px 0 5px; font-variant-numeric: tabular-nums; }
+.method-cost { color: var(--gw-bad); font-weight: 800; font-size: var(--gw-text-sm); margin: 0; font-variant-numeric: tabular-nums; }
 .method-cost.free { color: var(--gw-good); }
 
 /* Imperium / Penthouse & Diagramme */

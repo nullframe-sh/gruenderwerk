@@ -63,7 +63,7 @@ export function endMonth(state, options) {
   const openingMetrics = computeMetrics(state);
   const forecast = getMonthForecast(state, openingMetrics);
   const hadCompany = !state.lifecycle?.enabled || state.lifecycle.hasBigCompany;
-  const ledger = { entries: [], operatingCash: 0, customersGained: 0, customersLost: 0 };
+  const ledger = { entries: [], notes: [], operatingCash: 0, customersGained: 0, customersLost: 0 };
   const result = advanceMonth(state, { ...options, ledger, openingMetrics, deferSettlement: true });
   const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries, forecast.recurring);
   if (hadCompany && !state.gameOver && state.cash < 0) {
@@ -107,11 +107,14 @@ export function endMonth(state, options) {
 export function endMonths(state, count) {
   const reports = [];
   const engagements = [];
-  const result = advanceMonthsBatch(state, count, (game, options) => {
-    const month = endMonth(game, options);
-    if (month.report) reports.push(month.report);
-    if (month.engagement) engagements.push(month.engagement);
-    return month;
+  const result = advanceMonthsBatch(state, count, {
+    pauseForAllChoices: true,
+    finishMonth(game, options) {
+      const month = endMonth(game, options);
+      if (month.report) reports.push(month.report);
+      if (month.engagement) engagements.push(month.engagement);
+      return month;
+    }
   });
   if (reports.length > 1) {
     const first = reports[0];
@@ -134,8 +137,10 @@ export function endMonths(state, count) {
       savingsBefore: first.savingsBefore,
       customersGained: reports.reduce((sum, report) => sum + report.customersGained, 0),
       customersLost: reports.reduce((sum, report) => sum + report.customersLost, 0),
+      notes: reports.flatMap((report) => report.notes.map((note) => `Monat ${report.lastMonth} · ${note}`)),
       entries: [...totals].map(([label, amount]) => ({ label, amount })).filter((entry) => entry.amount !== 0)
     };
   }
+  if (reports.length && result.stoppedForEvent) state.monthReport.pausedForDecision = true;
   return { ...result, engagements, report: reports.length ? state.monthReport : null };
 }
