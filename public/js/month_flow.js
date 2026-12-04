@@ -61,6 +61,7 @@ export function endMonth(state, options) {
   const before = snapshotForEngagement(state);
   const savingsBefore = state.privateLife.savings;
   const openingMetrics = computeMetrics(state);
+  const impactBefore = state.monthReport?.impactAfter ?? openingMetrics.impactMultiplier;
   const forecast = getMonthForecast(state, openingMetrics);
   const hadCompany = !state.lifecycle?.enabled || state.lifecycle.hasBigCompany;
   const ledger = { entries: [], notes: [], operatingCash: 0, customersGained: 0, customersLost: 0 };
@@ -71,6 +72,7 @@ export function endMonth(state, options) {
     state.gameOverReason = 'bankrupt';
   }
   recordSnapshot(state);
+  const closingMetrics = computeMetrics(state);
   const cashDelta = state.cash - before.cash;
   const unlisted = cashDelta - sumEntries(ledger.entries);
   if (Math.abs(unlisted) >= 0.01) ledger.entries.push({ label: 'Weitere Buchungen', amount: unlisted });
@@ -92,9 +94,11 @@ export function endMonth(state, options) {
     forecast: forecast.net,
     customersBefore: before.customers,
     customersAfter: state.customers,
+    impactBefore,
+    impactAfter: closingMetrics.impactMultiplier,
     savingsBefore,
     savingsAfter: state.privateLife.savings,
-    privateRunway: state.gameOver ? null : computeMetrics(state).privateRunwayMonths,
+    privateRunway: state.gameOver ? null : closingMetrics.privateRunwayMonths,
     ...ledger
   };
   state.monthReport = report;
@@ -134,6 +138,7 @@ export function endMonths(state, count) {
       forecast: reports.reduce((sum, report) => sum + report.forecast, 0),
       operatingCash: reports.reduce((sum, report) => sum + report.operatingCash, 0),
       customersBefore: first.customersBefore,
+      impactBefore: first.impactBefore,
       savingsBefore: first.savingsBefore,
       customersGained: reports.reduce((sum, report) => sum + report.customersGained, 0),
       customersLost: reports.reduce((sum, report) => sum + report.customersLost, 0),

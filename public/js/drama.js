@@ -71,6 +71,7 @@ const DRAMA_EVENTS = [
         description: 'Ein Rohr ist geplatzt. Technik und Unterlagen sind in Gefahr.',
         choices: [
           { label: `Sofort Notdienst rufen (-${eur(cost)})`, text: 'Schnell gehandelt, Schaden begrenzt.', fx: { cash: -cost, knowledge: 1 } },
+          ...(cost > 0 ? [{ label: `Selbst trockenlegen und provisorisch abdichten (-${eur(Math.round(cost * 0.28))})`, text: 'Ein langes Wochenende mit Eimern und Bautrocknern, aber die Kasse bleibt stabil.', fx: { cash: -Math.round(cost * 0.28), happiness: -6, hype: -4 } }] : []),
           { label: 'Auf die Versicherung warten (Risiko)', gamble: { chance: 0.5,
             win: { text: 'Die Versicherung zahlt alles. Glück gehabt!', fx: { happiness: 3 } },
             lose: { text: 'Die Versicherung lehnt ab, der Schaden ist inzwischen größer.', fx: { cash: -Math.round(cost * 2.2), happiness: -8 } } } }
@@ -328,6 +329,122 @@ const DRAMA_EVENTS = [
     })
   },
   {
+    id: 'common-good-supplier',
+    kind: 'dilemma',
+    when: (s) => hasBigCo(s) && s.month >= 6,
+    build: (s) => {
+      const bonus = money(s, 5500);
+      const cost = money(s, 2200);
+      return {
+        emoji: '',
+        category: 'Gemeinwohl und Gewinn',
+        title: 'Lieferkette: Billig-Zulieferer oder faire Produktion?',
+        description: 'Ein Großhändler bietet deutlich niedrigere Einkaufspreise, allerdings ohne geprüfte Arbeits- und Umweltstandards. Ein regionaler Partner verlangt mehr, liefert aber zertifiziert fair.',
+        choices: [
+          {
+            label: `Günstigen Zulieferer nutzen (+${eur(bonus)})`,
+            text: 'Die Marge springt kurzfristig an, der Gemeinwohl-Faktor sinkt jedoch spürbar.',
+            fx: { cash: bonus, impactAdd: -0.1, hype: -3 }
+          },
+          {
+            label: `Regionalen Partner beauftragen (-${eur(cost)})`,
+            text: 'Die Mehrkosten zahlen sich über Vertrauen, neue Kundschaft und Gemeinwohl aus.',
+            fx: { cash: -cost, impactAdd: 0.14, customersAdd: 4, fame: 10 }
+          },
+          {
+            label: 'Bestehenden Vertrag beibehalten',
+            text: 'Kein Risiko bei der Kasse und keine Verschlechterung der Standards.',
+            fx: { knowledge: 1 }
+          }
+        ]
+      };
+    }
+  },
+  {
+    id: 'common-good-data-broker',
+    kind: 'dilemma',
+    when: (s) => hasBigCo(s) && s.month >= 6 && (s.customers || 0) >= 30,
+    build: (s) => {
+      const payout = money(s, 8000);
+      return {
+        emoji: '',
+        category: 'Gemeinwohl und Gewinn',
+        title: 'Datenangebot: Nutzungsprofile weiterverkaufen?',
+        description: 'Ein Werbenetzwerk zahlt sofort für aggregierte Nutzungs- und Kontaktdaten deiner Kundschaft. Rechtlich wäre es über eine Klausel machbar, öffentlich aber umstritten.',
+        choices: [
+          {
+            label: `Datenpaket verkaufen (+${eur(payout)})`,
+            text: 'Sofortiger Geldzufluss, aber spürbarer Vertrauens- und Gemeinwohlverlust.',
+            fx: { cash: payout, impactAdd: -0.14, happiness: -5 }
+          },
+          {
+            label: 'Ablehnen und Datenschutz öffentlich zusichern',
+            text: 'Du verzichtest auf schnelles Geld. Kundschaft und Öffentlichkeit honorieren die klare Linie.',
+            fx: { impactAdd: 0.12, hype: 8, fame: 10 }
+          }
+        ]
+      };
+    }
+  },
+  {
+    id: 'common-good-apprentice',
+    kind: 'dilemma',
+    when: (s) => hasBigCo(s) && s.month >= 6 && (s.employees?.length || 0) >= 1,
+    build: (s) => {
+      const cost = money(s, 2800);
+      const bonus = money(s, 3200);
+      return {
+        emoji: '',
+        category: 'Gemeinwohl und Gewinn',
+        title: 'Ausbildungsplatz im Betrieb einrichten?',
+        description: 'Die Kammer fragt an, ob dein Betrieb einen Ausbildungsplatz anbietet. Die Betreuung bindet Mittel, stärkt aber Fachwissen und gesellschaftlichen Beitrag.',
+        choices: [
+          {
+            label: `Ausbildungsplatz schaffen (-${eur(cost)})`,
+            text: 'Dein Team wächst an der Aufgabe. Fachwissen und Gemeinwohl steigen deutlich.',
+            fx: { cash: -cost, impactAdd: 0.15, knowledge: 2, fame: 12 }
+          },
+          {
+            label: `Mittel stattdessen in Direktvertrieb lenken (+${eur(bonus)})`,
+            text: 'Kurzfristig mehr Geld in der Kasse, aber verpasster Beitrag für die Region.',
+            fx: { cash: bonus, impactAdd: -0.06 }
+          },
+          {
+            label: 'Anfrage fürs nächste Jahr vormerken',
+            text: 'Du hältst die Kasse zusammen und prüfst das Angebot später erneut.',
+            fx: { knowledge: 1 }
+          }
+        ]
+      };
+    }
+  },
+  {
+    id: 'common-good-tax-haven',
+    kind: 'dilemma',
+    when: (s) => hasBigCo(s) && s.month >= 8,
+    build: (s) => {
+      const payout = money(s, 10000);
+      return {
+        emoji: '',
+        category: 'Gemeinwohl und Gewinn',
+        title: 'Steuerkonstrukt über ausländische Lizenzfirma?',
+        description: 'Ein Berater schlägt vor, Markenrechte ins Niedrigsteuer-Ausland zu verlagern. Das spart sofort Geld, schwächt aber deinen Gemeinwohl-Standortbeitrag.',
+        choices: [
+          {
+            label: `Lizenzmodell nutzen (+${eur(payout)})`,
+            text: 'Die Kasse wächst sofort, dein Gemeinwohl-Faktor fällt jedoch deutlich ab.',
+            fx: { cash: payout, impactAdd: -0.16, happiness: -4 }
+          },
+          {
+            label: 'Ablehnen und regulär am Standort versteuern',
+            text: 'Du stärkst deine Glaubwürdigkeit und deinen Gemeinwohl-Faktor langfristig.',
+            fx: { impactAdd: 0.14, happiness: 5, fame: 10 }
+          }
+        ]
+      };
+    }
+  },
+  {
     id: 'lucky-find',
     kind: 'luck',
     when: (s) => !hasBigCo(s),
@@ -341,6 +458,12 @@ const DRAMA_EVENTS = [
     })
   }
 ];
+
+export function buildDramaEventById(state, id) {
+  const def = DRAMA_EVENTS.find((ev) => ev.id === id);
+  if (!def) return null;
+  return { id: `drama-${def.id}-${state.month}`, ...def.build(state) };
+}
 
 function maybeTriggerDrama(state, report) {
   const e = state.engagement;
@@ -540,7 +663,8 @@ const FX_LABELS = {
   health: ['❤️', (v) => `Gesundheit ${v > 0 ? '+' : ''}${v}`],
   trust: ['👪', (v) => `Vertrauen ${v > 0 ? '+' : ''}${v}`],
   rivalCustomersPct: ['⚔️', (v) => `Rivale ${v > 0 ? '+' : ''}${Math.round(v * 100)} %`],
-  fame: ['🏆', (v) => `Ruhm +${v}`],
+  fame: ['🏆', (v) => `Ruhm ${v > 0 ? '+' : ''}${v}`],
+  impactAdd: ['', (v) => `Gemeinwohl ${v > 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')}×`],
   gradesDelta: ['🎒', (v) => `Noten ${v > 0 ? 'schlechter' : 'besser'}`],
   grantPerk: ['🃏', () => 'Dauerhafter Perk'],
   empMorale: ['😊', (v) => `Team-Moral ${v > 0 ? '+' : ''}${v}`],

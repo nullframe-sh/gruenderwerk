@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
+import { createNewGame, advanceMonth, computeMetrics, executeRoomAction, getAutomationSprint, getApplicantContracts, hireApplicant, resolveWorldEvent, runAutomationApSprint, updateEmployeeProfile } from '../public/js/engine.js';
+import { buildDramaEventById, describeFx } from '../public/js/drama.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { endMonth, endMonths, getMonthForecast } from '../public/js/month_flow.js';
 import { claimStoryChapter, getCurrentStoryChapter, getRoomUnlockChapter, runRivalAttack, processV22Monthly } from '../public/js/v22_onboarding_rivals.js';
@@ -271,4 +272,35 @@ test('Frühe Einstellungen schlagen Solo-Läufe in Gaming, Software und Immobili
       if (ideaId !== 'immo-bestand') assert.ok(idle.rows.at(-1).month <= 12, scenario);
     }
   }
+});
+
+test('B12: Gemeinwohl-Entscheidungen zeigen Vorschau und verändern Gemeinwohl-Faktor und Monatsbericht', () => {
+  const posFx = describeFx({ impactAdd: 0.14 });
+  const negFx = describeFx({ impactAdd: -0.1 });
+  assert.deepEqual(posFx.map((x) => [x.text, x.good]), [['Gemeinwohl +0,14×', true]]);
+  assert.deepEqual(negFx.map((x) => [x.text, x.good]), [['Gemeinwohl -0,10×', false]]);
+
+  const fairGame = makeMonthGame('B12-FAIR');
+  const cheapGame = makeMonthGame('B12-CHEAP');
+  endMonth(fairGame);
+  endMonth(cheapGame);
+  const startImpact = computeMetrics(fairGame).impactMultiplier;
+
+  fairGame.pendingEventModal = buildDramaEventById(fairGame, 'common-good-supplier');
+  cheapGame.pendingEventModal = buildDramaEventById(cheapGame, 'common-good-supplier');
+  assert.ok(fairGame.pendingEventModal && cheapGame.pendingEventModal);
+
+  resolveWorldEvent(cheapGame, 0);
+  resolveWorldEvent(fairGame, 1);
+
+  assert.ok(cheapGame.cash > fairGame.cash);
+  assert.ok(computeMetrics(fairGame).impactMultiplier > startImpact);
+  assert.ok(computeMetrics(cheapGame).impactMultiplier < startImpact);
+
+  const fairReport = endMonth(fairGame).report;
+  const cheapReport = endMonth(cheapGame).report;
+  assert.equal(fairReport.impactBefore, startImpact);
+  assert.ok(fairReport.impactAfter > fairReport.impactBefore);
+  assert.equal(cheapReport.impactBefore, startImpact);
+  assert.ok(cheapReport.impactAfter < cheapReport.impactBefore);
 });

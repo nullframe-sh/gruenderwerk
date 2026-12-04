@@ -41,14 +41,14 @@ const PHASE_FORKS = {
         fx: { cash: 4000, knowledge: 2, fame: 15, grantPerk: 'cost_fox', mentorTag: 'cautious' }
       },
       {
-        label: '📣 Wachstums-Turbo (Perk: Social-Booster)',
-        text: 'Volle Sichtbarkeit! Die Branche spricht über euch.',
-        fx: { hype: 14, funnelAdd: 25, fame: 15, grantPerk: 'social_boost', mentorTag: 'bold' }
+        label: 'Wachstums-Turbo (Vorteil: Social-Booster)',
+        text: 'Maximale Sichtbarkeit mit hohem Druck. Das Wachstum zieht an, der Gemeinwohl-Faktor gibt leicht nach.',
+        fx: { hype: 14, funnelAdd: 25, impactAdd: -0.06, fame: 15, grantPerk: 'social_boost', mentorTag: 'bold' }
       },
       {
-        label: '⚙️ Produkt-Meisterschaft (Perk: Code-Schmiede)',
-        text: 'Qualität spricht sich herum. Euer Produkt setzt Maßstäbe.',
-        fx: { knowledge: 4, customersAdd: 8, fame: 15, grantPerk: 'code_forge', mentorTag: 'craft' }
+        label: 'Produkt-Meisterschaft und Verantwortung (Vorteil: Code-Schmiede)',
+        text: 'Qualität und Verlässlichkeit sprechen sich herum. Produkt und Gemeinwohl wachsen gemeinsam.',
+        fx: { knowledge: 4, customersAdd: 8, impactAdd: 0.1, fame: 15, grantPerk: 'code_forge', mentorTag: 'craft' }
       }
     ]
   },
@@ -60,18 +60,18 @@ const PHASE_FORKS = {
     description: 'Die nächste Stufe entscheidet über deine Marktstellung. Wähle deinen Schwerpunkt für die Skalierungsphase.',
     choices: [
       {
-        label: '⚔️ Marktführer-Offensive (Perk: Kampagnen-Profi)',
-        text: 'Ihr geht in die Offensive und nehmt dem Rivalen Marktanteile ab.',
-        fx: { hype: 12, rivalCustomersPct: -0.1, fame: 25, grantPerk: 'campaign_pro', mentorTag: 'bold' }
+        label: 'Marktführer-Offensive (Vorteil: Kampagnen-Profi)',
+        text: 'Ihr drängt den Mitbewerber zurück. Harte Markttaktik kostet etwas Gemeinwohl.',
+        fx: { hype: 12, rivalCustomersPct: -0.1, impactAdd: -0.08, fame: 25, grantPerk: 'campaign_pro', mentorTag: 'bold' }
       },
       {
-        label: '🌟 Team-Kultur & Talente (Perk: Talent-Magnet)',
-        text: 'Die besten Köpfe wollen zu euch. Die Stimmung im Team steigt.',
-        fx: { happiness: 10, fame: 25, grantPerk: 'talent_magnet', mentorTag: 'people' }
+        label: 'Team-Kultur und Gemeinwohl (Vorteil: Talent-Magnet)',
+        text: 'Gute Arbeitsbedingungen und gesellschaftliche Verantwortung ziehen starke Talente an.',
+        fx: { happiness: 10, impactAdd: 0.12, fame: 25, grantPerk: 'talent_magnet', mentorTag: 'people' }
       },
       {
-        label: '📊 Plattform-Effizienz (Perk: Cashflow-Motor)',
-        text: 'Wiederkehrende Einnahmen und saubere Prozesse sichern starke Margen.',
+        label: 'Plattform-Effizienz (Vorteil: Cashflow-Motor)',
+        text: 'Wiederkehrende Einnahmen und saubere Prozesse sichern stabile Margen.',
         fx: { cash: 10000, knowledge: 2, fame: 25, grantPerk: 'cashflow_engine', mentorTag: 'cautious' }
       }
     ]
@@ -81,22 +81,22 @@ const PHASE_FORKS = {
     emoji: '🧭',
     category: 'Weggabelung · Phase 4: Konzern',
     title: 'An der Spitze: was soll dein Vermächtnis sein?',
-    description: 'Du hast ein echtes Schwergewicht aufgebaut. Welche DNA soll deinen Konzern prägen?',
+    description: 'Du hast ein großes Unternehmen aufgebaut. Welche Ausrichtung soll deinen Konzern prägen?',
     choices: [
       {
-        label: '🔔 Börsen-Kurs (Perk: Kapitalmarkt-Profi)',
-        text: 'Transparenz, starke Zahlen und maximale Bewertung.',
-        fx: { cash: 25000, fame: 40, grantPerk: 'capital_pro', mentorTag: 'bold' }
+        label: 'Börsen-Kurs (Vorteil: Kapitalmarkt-Profi)',
+        text: 'Fokus auf maximale Kapitalrendite. Hoher Geldzufluss, aber geringerer Gemeinwohl-Faktor.',
+        fx: { cash: 25000, impactAdd: -0.08, fame: 40, grantPerk: 'capital_pro', mentorTag: 'bold' }
       },
       {
-        label: '🏡 Familien-Imperium (Perk: Werte-Kompass)',
-        text: 'Langfristige Stabilität, zufriedene Menschen und unabhängige Entscheidungen.',
+        label: 'Familien-Imperium (Vorteil: Werte-Kompass)',
+        text: 'Langfristige Stabilität, zufriedene Menschen und hoher gesellschaftlicher Beitrag.',
         fx: { happiness: 15, impactAdd: 0.15, fame: 40, grantPerk: 'values_compass', mentorTag: 'people' }
       },
       {
-        label: '🔬 Innovations-Konzern (Perk: F&E-Labor)',
-        text: 'Ihr erfindet die nächste Generation eurer Branche.',
-        fx: { knowledge: 6, customersPct: 0.08, fame: 40, grantPerk: 'rd_lab', mentorTag: 'craft' }
+        label: 'Innovations-Konzern (Vorteil: F&E-Labor)',
+        text: 'Forschung für nachhaltige Lösungen stärkt Produkt, Kundschaft und Gemeinwohl.',
+        fx: { knowledge: 6, customersPct: 0.08, impactAdd: 0.06, fame: 40, grantPerk: 'rd_lab', mentorTag: 'craft' }
       }
     ]
   }

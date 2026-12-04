@@ -4188,6 +4188,10 @@ function renderMonthReport(report) {
     <dt>${esc(label)}</dt><dd class="${amount < 0 ? 'txt-bad' : 'txt-good'}">${signedMoney(amount)}</dd>
   </div>`;
   const savingsDelta = report.savingsAfter - report.savingsBefore;
+  const impactDelta = report.impactAfter != null && report.impactBefore != null
+    ? +(report.impactAfter - report.impactBefore).toFixed(2)
+    : 0;
+  const formatImpact = (value) => `${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`;
   const companyResult = `
     <dl class="month-report__summary">
       <div><dt>Kasse vorher</dt><dd>${formatEUR(report.cashBefore)}</dd></div>
@@ -4201,6 +4205,10 @@ function renderMonthReport(report) {
       Kundschaft: ${formatNumber(report.customersBefore)} vorher, ${formatNumber(report.customersAfter)} nachher.
       Im laufenden Betrieb: ${formatNumber(report.customersGained)} gewonnen, ${formatNumber(report.customersLost)} verloren.
     </p>
+    ${Math.abs(impactDelta) >= 0.01 ? `<p class="month-report__comparison">
+      Gemeinwohl-Faktor: ${formatImpact(report.impactBefore)} vorher, ${formatImpact(report.impactAfter)} nachher
+      (<strong class="${impactDelta > 0 ? 'txt-good' : 'txt-bad'}">${impactDelta > 0 ? '+' : ''}${formatImpact(impactDelta)}</strong>).
+    </p>` : ''}
     ${entries.length ? `<h3 class="modal-section-lbl">Größte Buchungen</h3>
       <dl class="month-report__book">${entries.slice(0, 3).map(({ label, amount }) => renderEntry(label, amount)).join('')}</dl>` : ''}
     ${entries.length > 3 ? `<details class="month-report__details"><summary>Weitere Buchungen</summary>
