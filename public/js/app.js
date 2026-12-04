@@ -4230,32 +4230,31 @@ function closeMonthReport() {
   report.close();
   ui.modal = null;
   render();
-  (document.querySelector('.overlay-backdrop button') ?? document.querySelector('.hud-end-month-btn, [data-modal="month-report"]'))?.focus();
+  (document.querySelector('dialog[data-game-dialog] button, .overlay-backdrop button') ?? document.querySelector('.hud-end-month-btn, [data-modal="month-report"]'))?.focus();
 }
 
 function renderOverlays() {
   const g = ui.game;
 
-  // -1) SCHWERE KRANKHEIT MIT KIND -> WAHL: THERAPIE, ALS KIND WEITERSPIELEN ODER NEUES SPIEL!
   if (ui.screen === 'play' && g?.pendingIllnessChoice) {
     const ill = g.pendingIllnessChoice;
     const roster = ensureChildrenRoster(g);
     const childName = roster[0]?.name || g.lifecycle?.childrenProfiles?.[0]?.name || `${g.founderName} Jr.`;
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:560px;text-align:center;">
-          <div style="font-size:2.4rem;">🏥</div>
-          <h2 style="margin:6px 0 8px;color:#8e2d20;">${esc(ill.title)}</h2>
-          <p style="font-size:0.9rem;color:var(--text-body);margin-bottom:16px;">
-            Dein Gesundheitszustand ist kritisch (<strong>${ill.health}%</strong>). Da du ein Kind (<strong>${esc(childName)}</strong>) hast, kannst du jetzt frei entscheiden:
-          </p>
-          <div style="display:flex;flex-direction:column;gap:9px;">
-            <button type="button" class="btn-primary" data-action="illness-treat">🩺 Intensiv-Therapie &amp; weiterkämpfen (+30 % Gesundheit · -1.200 €)</button>
-            <button type="button" class="btn-cta" style="margin:0;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="illness-play-child">👶 Als dein Kind (${esc(childName)}) weiterspielen</button>
-            <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="restart-fresh">🆕 Komplett neues Spiel starten</button>
-          </div>
+      <dialog class="modal-box modal-box--sm game-dialog" data-game-dialog="required" aria-labelledby="illness-title">
+        <header class="u-stack-xs">
+          <span class="u-text-xs txt-bad u-fw-700">Gesundheitskrise</span>
+          <h2 id="illness-title" class="u-m-0">${decisionText(ill.title)}</h2>
+        </header>
+        <p class="txt-body">
+          Dein Gesundheitszustand ist kritisch (<strong>${ill.health} %</strong>). Da du ein Kind (<strong>${esc(childName)}</strong>) hast, kannst du jetzt entscheiden:
+        </p>
+        <div class="u-stack-sm">
+          <button type="button" class="btn btn--primary" data-action="illness-treat">Intensiv-Therapie starten (+30 % Gesundheit · -1.200 €)</button>
+          <button type="button" class="btn btn--secondary btn--good" data-action="illness-play-child">Als ${esc(childName)} weiterspielen</button>
+          <button type="button" class="btn btn--secondary btn--bad" data-action="restart-fresh">Komplett neues Spiel starten</button>
         </div>
-      </div>
+      </dialog>
     `;
   }
 
@@ -4315,30 +4314,31 @@ function renderOverlays() {
     `;
   }
 
-  // 0b) KÜNDIGUNGS-BESTÄTIGUNG FÜR HAUPTBERUF (WIE IM ORIGINAL MIT SPERRZEIT & GRÜNDUNGSZUSCHUSS!)
   if (ui.showQuitConfirmModal && g) {
     const priv = computeMetrics(g).priv;
     const monthsPrivateRunway = Math.max(1, Math.floor(g.privateLife.savings / Math.max(1, priv.totalPrivateOutflow)));
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:580px;">
-          <span style="font-size:0.78rem;font-weight:800;color:#92400e;text-transform:uppercase;">💼 Schritt in die Vollzeit-Selbstständigkeit</span>
-          <h2 style="margin:6px 0 10px;">Hauptberuf wirklich kündigen?</h2>
-          <ul style="padding-left:18px;color:var(--text-body);font-size:0.88rem;display:flex;flex-direction:column;gap:7px;">
-            <li>Du gewinnst ab sofort <strong>+1 vollen Aktionspunkt pro Monat</strong> fürs eigene Unternehmen, erhältst aber kein Angestellten-Gehalt mehr.</li>
-            <li>Deine privaten Lebenshaltungskosten (aktuell <strong>${formatEUR(priv.totalPrivateOutflow)}/Monat</strong>) gehen von deinem Ersparten (<strong>${formatEUR(g.privateLife.savings)}</strong> ≈ <strong>${monthsPrivateRunway} Monate</strong> Puffer) ab — danach muss deine Firma dir ein Geschäftsführer-Gehalt zahlen!</li>
-            <li>Mit gutem Konzept (Note A/B) überbrückt der steuerfreie ${lex('gruendungszuschuss', 'Gründungszuschuss')} (6 Monate je +1.500 €) die Startphase nach der Eigenkündigung!</li>
-          </ul>
-          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
-            <button type="button" class="btn-soft" data-action="close-quit-modal">Noch angestellt bleiben</button>
-            <button type="button" class="btn-cta" style="margin:0;max-width:260px;" data-action="confirm-quit-job">🚀 Ja, kündigen &amp; durchstarten!</button>
+      <dialog class="modal-box modal-box--sm game-dialog" data-game-dialog="optional" aria-labelledby="quit-job-title">
+        <header class="modal-head">
+          <div>
+            <span class="u-text-xs txt-warn u-fw-700">Wechsel in die Vollzeit-Selbstständigkeit</span>
+            <h2 id="quit-job-title">Hauptberuf wirklich kündigen?</h2>
           </div>
+          <button type="button" class="icon-btn" data-action="close-quit-modal" aria-label="Dialog schließen">${icon('close', 16)}</button>
+        </header>
+        <ul class="compact-list txt-body">
+          <li>Du gewinnst ab sofort <strong>+1 Aktionspunkt pro Monat</strong> für dein Unternehmen, erhältst aber kein Angestellten-Gehalt mehr.</li>
+          <li>Deine privaten Ausgaben (<strong>${formatEUR(priv.totalPrivateOutflow)}/Monat</strong>) gehen vom Ersparten ab (<strong>${formatEUR(g.privateLife.savings)}</strong>, etwa <strong>${monthsPrivateRunway} Monate</strong> Reserve). Danach muss dir die Firma ein Geschäftsführer-Gehalt zahlen.</li>
+          <li>Mit starkem Konzept (Note A oder B) überbrückt der steuerfreie ${lex('gruendungszuschuss', 'Gründungszuschuss')} (6 Monate je +1.500 €) die Startphase nach der Eigenkündigung.</li>
+        </ul>
+        <div class="month-report__footer u-row">
+          <button type="button" class="btn btn--secondary" data-action="close-quit-modal">Noch angestellt bleiben</button>
+          <button type="button" class="btn btn--primary" data-action="confirm-quit-job">Hauptberuf kündigen</button>
         </div>
-      </div>
+      </dialog>
     `;
   }
 
-  // 1) MITARBEITER-PERSONALAKTE (INKL. STUNDEN, ZIELFOKUS, WUNSCH & C-LEVEL-BEFÖRDERUNG!)
   if (ui.selectedEmpId && g) {
     const emp = g.employees.find((e) => e.id === ui.selectedEmpId);
     if (emp) {
@@ -4350,86 +4350,101 @@ function renderOverlays() {
       const pwr = getEmployeePower(emp);
 
       return `
-        <div class="overlay-backdrop" role="dialog" aria-modal="true">
-          <div class="modal-box" style="max-width:780px;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-              <div style="display:flex;gap:14px;align-items:center;">
-                <div style="width:72px;height:72px;border-radius:18px;overflow:hidden;border:3px solid #f3dccf;flex-shrink:0;">
-                  ${renderCharacterAvatar(emp.avatarSeed, roleObj.emoji, '#f3dccf')}
-                </div>
-                <div>
-                  <span class="rank-badge">${esc(senObj.title)} · Wirkkraft ${pwr}x</span>
-                  <h2 style="margin:3px 0 2px;">${esc(emp.name)}</h2>
-                  <div style="font-size:0.8rem;color:${emp.wishFulfilled ? '#2e7d57' : 'var(--brand-indigo)'};font-weight:700;">
-                    ${emp.wishFulfilled ? '💚 Persönlicher Wunsch erfüllt (+Loyalitäts-Bonus aktiv!)' : `💭 Persönlicher Wunsch: ${esc(emp.wishText || 'Gute Zusammenarbeit')}`}
-                  </div>
+        <dialog class="modal-box modal-box--lg game-dialog" id="emp-dossier-dialog" data-game-dialog="optional" aria-labelledby="emp-dossier-title">
+          <header class="modal-head">
+            <div class="u-row">
+              <div class="avatar-frame">
+                ${renderCharacterAvatar(emp.avatarSeed)}
+              </div>
+              <div class="u-stack-xs">
+                <span class="gw-badge">${esc(senObj.title)} · Wirkkraft ${pwr}x</span>
+                <h2 id="emp-dossier-title">${esc(emp.name)}</h2>
+                <div class="u-text-xs u-fw-700 ${emp.wishFulfilled ? 'txt-good' : 'txt-accent'}">
+                  ${emp.wishFulfilled ? 'Persönlicher Wunsch erfüllt (Loyalitäts-Bonus aktiv)' : `Persönlicher Wunsch: ${decisionText(emp.wishText || 'Gute Zusammenarbeit')}`}
                 </div>
               </div>
-              <button type="button" class="btn-soft" data-action="close-emp-dossier">✕ Schließen</button>
             </div>
+            <button type="button" class="icon-btn" data-action="close-emp-dossier" aria-label="Personalakte schließen">${icon('close', 16)}</button>
+          </header>
 
-            <div class="report-kpi-grid" style="margin:11px 0;">
-              <div class="report-kpi-box"><div style="font-size:0.72rem;color:var(--text-muted);">Skill</div><strong style="color:var(--brand-indigo);">${emp.skill} / 100</strong><div class="mini-progress"><span style="width:${emp.skill}%;background:var(--brand-indigo);"></span></div></div>
-              <div class="report-kpi-box"><div style="font-size:0.72rem;color:var(--text-muted);">Zufriedenheit</div><strong style="color:var(--emerald);">${emp.morale} / 100</strong><div class="mini-progress"><span style="width:${emp.morale}%;background:var(--emerald);"></span></div></div>
-              <div class="report-kpi-box"><div style="font-size:0.72rem;color:var(--text-muted);">Belastung</div><strong style="color:${emp.stress > 70 ? 'var(--coral)' : 'inherit'};">${emp.stress} / 100</strong><div class="mini-progress"><span style="width:${emp.stress}%;background:${emp.stress > 70 ? 'var(--coral)' : '#f59e0b'};"></span></div></div>
+          <dl class="month-report__summary u-mb-3">
+            <div>
+              <dt>Fachkraft-Wert</dt>
+              <dd class="txt-accent">${emp.skill} / 100</dd>
+              <div class="mini-progress u-mt-1"><span class="mini-progress__fill" style="width:${emp.skill}%;"></span></div>
             </div>
+            <div>
+              <dt>Zufriedenheit</dt>
+              <dd class="txt-good">${emp.morale} / 100</dd>
+              <div class="mini-progress u-mt-1"><span class="mini-progress__fill mini-progress__fill--good" style="width:${emp.morale}%;"></span></div>
+            </div>
+            <div>
+              <dt>Belastung</dt>
+              <dd class="${emp.stress > 70 ? 'txt-bad' : ''}">${emp.stress} / 100</dd>
+              <div class="mini-progress u-mt-1"><span class="mini-progress__fill ${emp.stress > 70 ? 'mini-progress__fill--bad' : 'mini-progress__fill--warn'}" style="width:${emp.stress}%;"></span></div>
+            </div>
+          </dl>
 
-            <div style="background:var(--surface-soft);padding:12px;border-radius:15px;margin-bottom:11px;">
-              <strong style="font-size:0.84rem;display:block;margin-bottom:7px;">✏️ Vertrag, Arbeitszeit, Schwerpunkt &amp; Rolle individuell bearbeiten:</strong>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Name</label><input id="emp-inp-name" class="clean-input" style="padding:6px 8px;font-size:0.82rem;" value="${esc(emp.name)}" /></div>
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Titel</label><input id="emp-inp-title" class="clean-input" style="padding:6px 8px;font-size:0.82rem;" placeholder="${esc(sectorRoleName)}" value="${esc(emp.customTitle || '')}" /></div>
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Abteilung</label><select id="emp-sel-role" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${STAFF_ROLES.map((r) => `<option value="${r.id}" ${r.id === emp.role ? 'selected' : ''}>${r.emoji} ${esc(labels.roles?.[r.id]?.short || r.short)}</option>`).join('')}</select></div>
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Arbeitsmodell</label><select id="emp-sel-wm" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${WORK_MODELS.map((w) => `<option value="${w.id}" ${w.id === emp.workModel ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select></div>
-                <div><label for="emp-sel-hours" class="u-text-xs txt-muted">Stundenumfang</label>
-                  <select id="emp-sel-hours" class="clean-input" ${emp.contract === 'student' ? 'disabled' : ''}>
-                    ${emp.contract === 'student'
-                      ? '<option value="50">Werkstudium (50 %)</option>'
-                      : [100, 80, 60].map((value) => `<option value="${value}" ${(emp.hoursPct || 100) === value ? 'selected' : ''}>${value} % ${value === 100 ? 'Vollzeit' : 'Teilzeit'}</option>`).join('')}
-                  </select>
-                </div>
-                <div><label style="font-size:0.7rem;color:var(--text-muted);">Zielvereinbarung</label><select id="emp-sel-goal" class="clean-input" style="padding:6px 8px;font-size:0.82rem;">${EMPLOYEE_GOALS.map((gl) => `<option value="${gl.id}" ${gl.id === (emp.goalFocus || 'balanced') ? 'selected' : ''}>${esc(gl.label.split(' (')[0])}</option>`).join('')}</select></div>
+          <section class="gw-card gw-card--sunk u-stack-sm u-mb-3">
+            <h3 class="u-m-0 u-text-sm">Vertrag, Arbeitszeit und Rolle</h3>
+            <div class="form-field-grid">
+              <div><label for="emp-inp-name">Name</label><input id="emp-inp-name" class="clean-input" value="${esc(emp.name)}" /></div>
+              <div><label for="emp-inp-title">Titel</label><input id="emp-inp-title" class="clean-input" placeholder="${decisionText(sectorRoleName)}" value="${esc(emp.customTitle || '')}" /></div>
+              <div><label for="emp-sel-role">Abteilung</label><select id="emp-sel-role" class="clean-input">${STAFF_ROLES.map((r) => `<option value="${r.id}" ${r.id === emp.role ? 'selected' : ''}>${decisionText(labels.roles?.[r.id]?.short || r.short)}</option>`).join('')}</select></div>
+              <div><label for="emp-sel-wm">Arbeitsmodell</label><select id="emp-sel-wm" class="clean-input">${WORK_MODELS.map((w) => `<option value="${w.id}" ${w.id === emp.workModel ? 'selected' : ''}>${decisionText(w.label)}</option>`).join('')}</select></div>
+              <div><label for="emp-sel-hours">Stundenumfang</label>
+                <select id="emp-sel-hours" class="clean-input" ${emp.contract === 'student' ? 'disabled' : ''}>
+                  ${emp.contract === 'student'
+                    ? '<option value="50">Werkstudium (50 %)</option>'
+                    : [100, 80, 60].map((value) => `<option value="${value}" ${(emp.hoursPct || 100) === value ? 'selected' : ''}>${value} % ${value === 100 ? 'Vollzeit' : 'Teilzeit'}</option>`).join('')}
+                </select>
               </div>
-              <button type="button" class="btn-soft" style="margin-top:8px;border-color:var(--brand-indigo);color:var(--brand-indigo);" data-action="save-emp-profile" data-emp="${emp.id}">💾 Personalakte speichern</button>
+              <div><label for="emp-sel-goal">Zielvereinbarung</label><select id="emp-sel-goal" class="clean-input">${EMPLOYEE_GOALS.map((gl) => `<option value="${gl.id}" ${gl.id === (emp.goalFocus || 'balanced') ? 'selected' : ''}>${decisionText(gl.label.split(' (')[0])}</option>`).join('')}</select></div>
             </div>
+            <div><button type="button" class="btn-soft btn--accent" data-action="save-emp-profile" data-emp="${emp.id}">Personalakte speichern</button></div>
+          </section>
 
-            <div style="margin-bottom:11px;">
-              <strong style="font-size:0.84rem;display:block;margin-bottom:6px;">💚 Betreuen &amp; Wertschätzen (0 AP):</strong>
-              <div style="display:flex;gap:7px;flex-wrap:wrap;">
-                <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="coaching">💬 1-on-1 Gespräch (gratis)</button>
-                <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="sabbatical">🏖️ Erholungswoche (-600 €)</button>
-                <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="bonus">🎁 Prämie (-1.500 €)</button>
-                <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="raise">💶 +8 % Gehalt</button>
-                <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="esop">🤝 +0,5 % Firmenanteile</button>
-              </div>
+          <section class="u-mb-3">
+            <h3 class="modal-section-lbl u-mt-0">Betreuen und Wertschätzen (0 AP)</h3>
+            <div class="u-row-tight">
+              <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="coaching">1-on-1 Gespräch (gratis)</button>
+              <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="sabbatical">Erholungswoche (-600 €)</button>
+              <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="bonus">Prämie (-1.500 €)</button>
+              <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="raise">+8 % Gehalt</button>
+              <button type="button" class="btn-soft" data-action="emp-care" data-emp="${emp.id}" data-care="esop">+0,5 % Firmenanteile</button>
             </div>
+          </section>
 
-            <div class="mode-duo">
-              <div style="background:var(--surface-soft);padding:11px;border-radius:14px;">
-                <strong style="font-size:0.84rem;display:block;margin-bottom:6px;">🎓 Positions- &amp; Fach-Weiterbildungen (0 AP):</strong>
-                <div style="display:flex;flex-direction:column;gap:6px;">
-                  ${getTrainingCoursesForEmployee(emp, g.ideaId).map((c) => {
-                    const done = emp.coursesDone.includes(c.id);
-                    return `<button type="button" class="btn-soft" style="text-align:left;" data-action="emp-train" data-emp="${emp.id}" data-course="${c.id}" ${done || g.cash < c.cost ? 'disabled' : ''}><div style="display:flex;justify-content:space-between;gap:6px;"><strong>${esc(c.name)}</strong><strong>${done ? '✅' : `-${formatEUR(c.cost)}`}</strong></div><div style="font-size:0.71rem;color:var(--text-muted);font-weight:500;">${esc(c.desc)}</div></button>`;
-                  }).join('')}
-                </div>
+          <div class="mode-duo">
+            <section class="gw-card gw-card--sunk u-stack-sm">
+              <h3 class="u-m-0 u-text-sm">Fach-Weiterbildungen (0 AP)</h3>
+              <div class="u-stack-xs">
+                ${getTrainingCoursesForEmployee(emp, g.ideaId).map((c) => {
+                  const done = emp.coursesDone.includes(c.id);
+                  return `<button type="button" class="btn-soft u-w-full u-text-left u-stack-xs" data-action="emp-train" data-emp="${emp.id}" data-course="${c.id}" ${done || g.cash < c.cost ? 'disabled' : ''}>
+                    <span class="u-between u-w-full"><strong>${decisionText(c.name)}</strong><strong class="num">${done ? 'Erledigt' : `-${formatEUR(c.cost)}`}</strong></span>
+                    <span class="u-text-xs txt-muted">${decisionText(c.desc)}</span>
+                  </button>`;
+                }).join('')}
               </div>
+            </section>
 
-              <div style="background:#f8ece3;padding:11px;border-radius:14px;display:flex;flex-direction:column;justify-content:space-between;">
-                <div>
-                  <strong style="font-size:0.84rem;display:block;margin-bottom:5px;">🎖️ Karriereleiter (bis C-Level):</strong>
-                  ${
-                    nextSen
-                      ? `<p style="font-size:0.79rem;margin:0 0 8px;">Nächste Stufe: <strong>${esc(nextSen.title)}</strong> (${nextSen.outputMult}x) · ab Skill <strong>${nextSen.minSkill}</strong> · Prämie <strong>${formatEUR(nextSen.promoCost)}</strong></p>
-                         <button type="button" class="btn-cta" style="margin:0;padding:8px;" data-action="emp-promote" data-emp="${emp.id}" ${emp.skill < nextSen.minSkill || g.cash < nextSen.promoCost ? 'disabled' : ''}>🎖️ Zu „${esc(nextSen.title)}“ befördern</button>`
-                      : `<p style="font-size:0.8rem;color:var(--emerald);font-weight:700;">👑 Mitglied der Geschäftsleitung (C-Level)!</p>`
-                  }
-                </div>
-                <button type="button" class="btn-soft" style="margin-top:8px;color:var(--coral);" data-action="emp-dismiss" data-emp="${emp.id}">🚪 Trennung (${formatEUR(Math.round(emp.salary * 0.5))} Abfindung)</button>
+            <section class="gw-card gw-card--sunk u-stack-md">
+              <div class="u-stack-sm">
+                <h3 class="u-m-0 u-text-sm">Karriereleiter (bis Geschäftsleitung)</h3>
+                ${
+                  nextSen
+                    ? `<p class="u-text-xs txt-body u-m-0">Nächste Stufe: <strong>${esc(nextSen.title)}</strong> (${nextSen.outputMult}x) · ab Fachkraft-Wert <strong>${nextSen.minSkill}</strong> · Prämie <strong>${formatEUR(nextSen.promoCost)}</strong></p>
+                       <button type="button" class="btn btn--primary" data-action="emp-promote" data-emp="${emp.id}" ${emp.skill < nextSen.minSkill || g.cash < nextSen.promoCost ? 'disabled' : ''}>Zu „${esc(nextSen.title)}“ befördern</button>`
+                    : `<p class="u-text-sm txt-good u-fw-700 u-m-0">Mitglied der Geschäftsleitung (höchste Stufe erreicht).</p>`
+                }
               </div>
-            </div>
+              <div class="u-border-top">
+                <button type="button" class="btn-soft btn--bad u-w-full" data-action="emp-dismiss" data-emp="${emp.id}">Trennung (${formatEUR(Math.round(emp.salary * 0.5))} Abfindung)</button>
+              </div>
+            </section>
           </div>
-        </div>
+        </dialog>
       `;
     }
   }
@@ -4547,17 +4562,16 @@ function renderOverlays() {
     `;
   }
 
-  // 6) Lexikon / News / Races / Milestones / Leaderboard
   if (ui.modal === 'glossary') {
     // Term links (lex) also appear on the setup screens, so this dialog must work without a game.
     const item = ui.glossaryKey ? GLOSSARY[ui.glossaryKey] : null;
     const v22 = g ? ensureV22State(g) : null;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="lexicon-title"><div class="modal-box modal-box--md modal-box--scroll">
-      <div class="modal-head">
+    return `<dialog class="modal-box modal-box--md game-dialog" id="glossary-dialog" data-game-dialog="optional" aria-labelledby="lexicon-title">
+      <header class="modal-head">
         <h2 id="lexicon-title">Finanz-Lexikon</h2>
         <button type="button" class="icon-btn" data-action="close-modal" aria-label="Lexikon schließen">${icon('close', 16)}</button>
-      </div>
-      ${item ? `<div class="gw-callout gw-callout--accent"><strong>${esc(item.term)}</strong><p class="u-mt-1 u-mb-0">${esc(item.text)}</p></div>` : ''}
+      </header>
+      ${item ? `<div class="gw-callout gw-callout--accent"><strong>${esc(item.term)}</strong><p class="u-mt-1 u-mb-0">${decisionText(item.text)}</p></div>` : ''}
       ${
         v22
           ? `<h3 class="modal-section-lbl">Einstellungen</h3>
@@ -4575,40 +4589,51 @@ function renderOverlays() {
       }
       <h3 class="modal-section-lbl">Grundbegriffe in Klartext</h3>
       <div class="term-list">
-        ${FINANCE_GLOSSARY.map((t) => `<div class="term"><div class="term__name">${esc(t.term)} <span class="term__plain">= ${esc(t.plain)}</span></div><p class="term__desc">${esc(t.desc)}</p></div>`).join('')}
+        ${FINANCE_GLOSSARY.map((t) => `<div class="term"><div class="term__name">${esc(t.term)} <span class="term__plain">= ${esc(t.plain)}</span></div><p class="term__desc">${decisionText(t.desc)}</p></div>`).join('')}
       </div>
       <h3 class="modal-section-lbl">Fachbegriffe nachschlagen</h3>
       <div class="chip-row">
         ${Object.entries(GLOSSARY).map(([k, v]) => `<button type="button" class="chip" aria-pressed="${k === ui.glossaryKey}" data-action="open-lex" data-key="${k}">${esc(v.term)}</button>`).join('')}
       </div>
-    </div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'news' && g) {
     g.unreadNews = 0;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:640px;"><div style="display:flex;justify-content:space-between;align-items:center;background:var(--navy-dark);color:#fff;padding:11px 15px;border-radius:14px;margin-bottom:12px;"><strong>📱 #betriebs-ticker</strong><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;max-height:55vh;overflow-y:auto;">${g.newsFeed.map((n) => `<div style="padding:9px 12px;background:var(--surface-soft);border-radius:12px;"><div style="font-size:0.74rem;color:var(--text-muted);"><strong>${esc(n.sender)}</strong> · Monat ${n.month}</div><div style="font-size:0.86rem;">${esc(n.text)}</div></div>`).join('')}</div></div></div>`;
+    return `<dialog class="modal-box modal-box--md game-dialog" id="news-dialog" data-game-dialog="optional" aria-labelledby="news-title">
+      <header class="modal-head">
+        <div>
+          <h2 id="news-title">Mitteilungen</h2>
+          <span class="u-text-xs txt-muted">Betriebsprotokoll und Ereignisse</span>
+        </div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Mitteilungen schließen">${icon('close', 16)}</button>
+      </header>
+      ${
+        g.newsFeed.length === 0
+          ? '<p class="u-text-sm txt-muted">Noch keine Mitteilungen vorhanden.</p>'
+          : `<div class="u-stack-sm u-scroll-y-lg">${g.newsFeed.map((n) => `<article class="gw-card gw-card--sunk u-stack-xs"><div class="u-text-xs txt-muted"><strong>${decisionText(n.sender)}</strong> · Monat ${n.month}</div><div class="u-text-sm">${decisionText(n.text)}</div></article>`).join('')}</div>`
+      }
+    </dialog>`;
   }
   if (ui.modal === 'races' && g) {
     const m = computeMetrics(g);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="market-races-title">
-      <div class="modal-box modal-box--md modal-box--scroll">
-        <div class="modal-head">
-          <h2 id="market-races-title">Marktrennen gegen ${esc(g.rival.name)}</h2>
-          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Marktrennen schließen">${icon('close', 16)}</button>
-        </div>
-        ${RIVAL_RACES.map((race) => {
-          const result = g.raceResults[race.id];
-          const own = race.metric === 'valuation' ? m.valuation : g[race.metric];
-          const rival = g.rival.active ? g.rival[race.metric] : 0;
-          return `<div class="ledger-row">
-            <div class="u-stack-xs">
-              <strong>${esc(race.label)}</strong>
-              <span class="u-text-xs txt-muted">Du ${formatNumber(own)} · Konkurrenz ${formatNumber(rival)} · Ziel ${formatNumber(race.goal)}</span>
-            </div>
-            <div class="ledger-row__val">${result === 'won' ? 'Gewonnen' : result === 'lost' ? 'Zweiter Platz' : `+${race.rewardRep} Ruf bei Sieg`}</div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>`;
+    return `<dialog class="modal-box modal-box--md game-dialog" id="races-dialog" data-game-dialog="optional" aria-labelledby="market-races-title">
+      <header class="modal-head">
+        <h2 id="market-races-title">Marktrennen gegen ${esc(g.rival.name)}</h2>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Marktrennen schließen">${icon('close', 16)}</button>
+      </header>
+      ${RIVAL_RACES.map((race) => {
+        const result = g.raceResults[race.id];
+        const own = race.metric === 'valuation' ? m.valuation : g[race.metric];
+        const rival = g.rival.active ? g.rival[race.metric] : 0;
+        return `<div class="ledger-row">
+          <div class="u-stack-xs">
+            <strong>${decisionText(race.label)}</strong>
+            <span class="u-text-xs txt-muted">Du ${formatNumber(own)} · Konkurrenz ${formatNumber(rival)} · Ziel ${formatNumber(race.goal)}</span>
+          </div>
+          <div class="ledger-row__val">${result === 'won' ? 'Gewonnen' : result === 'lost' ? 'Zweiter Platz' : `+${race.rewardRep} Ruf bei Sieg`}</div>
+        </div>`;
+      }).join('')}
+    </dialog>`;
   }
   if (ui.modal === 'legal-tax' && g) {
     const to = ensureTaxOffice(g);
@@ -4616,290 +4641,314 @@ function renderOverlays() {
     const shieldLeft = Math.max(0, (to.shieldUntilMonth || 0) - g.month);
     const mTax = computeMetrics(g);
     const noraAdvice = getNoraLegalFormAdvice(g, mTax);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:960px;max-height:90vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    return `<dialog class="modal-box modal-box--xl game-dialog" id="legal-tax-dialog" data-game-dialog="optional" aria-labelledby="legal-tax-title">
+      <header class="modal-head">
         <div>
-          <h2 style="margin:0;">⚖️ Gesellschaftsformen &amp; Finanzamt</h2>
-          <span style="font-size:0.8rem;color:var(--text-muted);">Aktuelle Rechtsform: <strong>${curForm.emoji} ${esc(curForm.name)}</strong> · Kasse: <strong>${formatCompactEUR(g.cash)}</strong></span>
+          <h2 id="legal-tax-title">Gesellschaftsformen und Finanzamt</h2>
+          <span class="u-text-xs txt-muted">Aktuelle Rechtsform: <strong>${decisionText(curForm.name)}</strong> · Kasse: <strong>${formatEUR(g.cash)}</strong></span>
         </div>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
-      </div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Steuer-Dialog schließen">${icon('close', 16)}</button>
+      </header>
 
-      <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border-radius:14px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;margin:12px 0 10px;">
-        <div style="width:46px;height:46px;border-radius:12px;overflow:hidden;border:2px solid #d98e6b;flex-shrink:0;">${renderCharacterAvatar('nova-ai-chief', '🤖', '#e8c9b8')}</div>
-        <div style="font-size:0.79rem;line-height:1.45;">
-          <div style="font-weight:800;color:var(--brand-indigo);">🤖 ${esc(noraAdvice.title)}</div>
-          <div style="color:var(--text-body);margin-top:2px;">${esc(noraAdvice.reason)}</div>
-          <div style="font-size:0.73rem;color:var(--text-muted);margin-top:3px;">💡 ${esc(noraAdvice.alternative)}</div>
-        </div>
-      </div>
-
-      <div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#fffbeb,#eef2f7);border:1.5px solid #f59e0b;color:#2b2420;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <strong>🧾 Finanzamt &amp; Betriebsprüfungen</strong>
-          <span style="font-size:0.82rem;">Compliance: <strong style="color:${to.compliance >= 75 ? '#24654a' : to.compliance >= 50 ? '#b45309' : '#b23a2a'};">${to.compliance}%</strong>${shieldLeft > 0 ? ` · 🛡️ Rechtssicherheit: ${shieldLeft} Mon.` : ''}</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-soft" data-action="tax-office-act" data-op="self-audit">📋 Beleg- &amp; Vorab-Steuercheck (-600 € · +18 % Compliance)</button>
-          <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="tax-office-act" data-op="binding-ruling">⚖️ Verbindliche Auskunft (-1.500 € · 12 M. Schutz)</button>
-          <button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="tax-office-act" data-op="trigger-voluntary-audit">🧾 Finanzamt-Prüfung jetzt anstoßen</button>
-          <button type="button" class="btn-soft" data-action="quick-bank-tab" data-tab="taxes">📊 Steuer-Cockpit (AfA/IAB)</button>
+      <div class="nora-advice-card">
+        <div class="avatar-frame avatar-frame--sm">${renderCharacterAvatar('nova-ai-chief')}</div>
+        <div class="u-stack-xs u-text-sm">
+          <strong class="txt-accent">${decisionText(noraAdvice.title)}</strong>
+          <p class="u-m-0 txt-body">${decisionText(noraAdvice.reason)}</p>
+          <p class="u-m-0 u-text-xs txt-muted">${decisionText(noraAdvice.alternative)}</p>
         </div>
       </div>
 
-      <h3 style="margin:12px 0 8px;font-size:0.98rem;">🏛️ Alle 13 deutschen Gesellschaftsformen (mit allen Vor- &amp; Nachteilen)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:10px;">
+      <section class="gw-callout gw-callout--warn u-stack-sm u-mb-4">
+        <div class="u-between">
+          <strong>Finanzamt und Betriebsprüfungen</strong>
+          <span class="u-text-sm num">Compliance: <strong class="${to.compliance >= 75 ? 'txt-good' : to.compliance >= 50 ? 'txt-warn' : 'txt-bad'}">${to.compliance} %</strong>${shieldLeft > 0 ? ` · Rechtssicherheit: ${shieldLeft} Mon.` : ''}</span>
+        </div>
+        <div class="u-row-tight">
+          <button type="button" class="btn-soft" data-action="tax-office-act" data-op="self-audit">Beleg- und Vorab-Steuercheck (-600 € · +18 % Compliance)</button>
+          <button type="button" class="btn-soft btn--good" data-action="tax-office-act" data-op="binding-ruling">Verbindliche Auskunft (-1.500 € · 12 Mon. Schutz)</button>
+          <button type="button" class="btn-soft btn--warn" data-action="tax-office-act" data-op="trigger-voluntary-audit">Finanzamt-Prüfung jetzt anstoßen</button>
+          <button type="button" class="btn-soft" data-action="quick-bank-tab" data-tab="taxes">Steuer-Cockpit (AfA/IAB)</button>
+        </div>
+      </section>
+
+      <h3 class="modal-section-lbl u-mt-0">Alle 13 deutschen Gesellschaftsformen</h3>
+      <div class="legal-grid">
         ${LEGAL_FORMS_CATALOG.map((lf) => {
           const isCur = g.legalForm === lf.id;
           const isRec = noraAdvice.recommendedId === lf.id;
-          return `<div class="legal-card ${isCur ? 'current' : ''}" style="${isRec && !isCur ? 'border:2px solid #b4532f;background:#f8ece3;' : ''}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-              <strong>${lf.emoji} ${esc(lf.name)} ${isRec ? '<span class="rank-badge" style="background:#b4532f;color:#fff;">⭐ NORAS TIPP</span>' : ''}</strong>
-              ${isCur ? '<span class="focus-badge" style="background:#d6e9dc;color:#24654a;">AKTIV</span>' : `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.74rem;" data-action="switch-legal-form" data-form="${lf.id}">Wechseln (-${formatCompactEUR(lf.setupFee)})</button>`}
+          return `<article class="legal-card ${isCur ? 'current' : ''} ${isRec && !isCur ? 'legal-card--recommended' : ''}">
+            <div class="u-between u-mb-1">
+              <strong class="u-row-tight"><span>${decisionText(lf.name)}</span>${isRec ? '<span class="gw-badge gw-badge--accent">Noras Tipp</span>' : ''}</strong>
+              ${isCur ? '<span class="gw-badge gw-badge--good">Aktiv</span>' : `<button type="button" class="btn-soft btn--sm" data-action="switch-legal-form" data-form="${lf.id}">Wechseln (-${formatCompactEUR(lf.setupFee)})</button>`}
             </div>
-            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px;">
-              Mindestkapital: <strong>${formatCompactEUR(lf.minCash)}</strong> · Gebühren: <strong>${formatCompactEUR(lf.setupFee)}</strong> · Haftung: <strong>${esc(lf.liability)}</strong>
+            <div class="u-text-xs txt-muted u-mb-2 num">
+              Mindestkapital: <strong>${formatCompactEUR(lf.minCash)}</strong> · Gebühren: <strong>${formatCompactEUR(lf.setupFee)}</strong> · Haftung: <strong>${decisionText(lf.liability)}</strong>
             </div>
-            <div style="font-size:0.74rem;margin-bottom:4px;">
-              <strong style="color:#24654a;">✅ Vorteile:</strong>
-              <ul style="margin:2px 0 4px;padding-left:16px;">${lf.pros.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+            <div class="u-text-xs u-mb-1">
+              <strong class="txt-good">Vorteile:</strong>
+              <ul class="compact-list compact-list--xs">${lf.pros.map((x) => `<li>${decisionText(x)}</li>`).join('')}</ul>
             </div>
-            <div style="font-size:0.74rem;">
-              <strong style="color:#8e2d20;">⚠️ Nachteile:</strong>
-              <ul style="margin:2px 0 0;padding-left:16px;">${lf.cons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+            <div class="u-text-xs">
+              <strong class="txt-bad">Nachteile:</strong>
+              <ul class="compact-list compact-list--xs">${lf.cons.map((x) => `<li>${decisionText(x)}</li>`).join('')}</ul>
             </div>
-          </div>`;
+          </article>`;
         }).join('')}
       </div>
-    </div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'world-empire' && g) {
     const ge = ensureGlobalEmpire(g);
     const wTab = ui.worldTab || 'map';
     const { country: selCountry, city: selCity } = resolveCountryAndCity(ui.worldRegion, ui.worldCity);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:920px;max-height:92vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    return `<dialog class="modal-box modal-box--xl game-dialog" id="world-empire-dialog" data-game-dialog="optional" aria-labelledby="world-empire-title">
+      <header class="modal-head">
         <div>
-          <h2 style="margin:0;">🌍 Welt-Imperium: Immobilien-Weltkarte, M&amp;A &amp; Mega-Projekte</h2>
-          <span style="font-size:0.8rem;color:var(--text-muted);">Firma: <strong>${formatCompactEUR(g.cash)}</strong> · Privat: <strong>${formatCompactEUR(g.privateLife.savings)}</strong> · Konzern-Multiplikator: <strong>${ge.mergeMultiplier.toFixed(2)}x</strong></span>
+          <h2 id="world-empire-title">Welt-Imperium: Immobilien, Übernahmen und Großprojekte</h2>
+          <span class="u-text-xs txt-muted num">Firma: <strong>${formatCompactEUR(g.cash)}</strong> · Privat: <strong>${formatCompactEUR(g.privateLife.savings)}</strong> · Konzern-Multiplikator: <strong>${ge.mergeMultiplier.toFixed(2)}x</strong></span>
         </div>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
-      </div>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Welt-Imperium schließen">${icon('close', 16)}</button>
+      </header>
 
-      <div class="priv-tabs" style="margin-top:10px;">
-        <button type="button" class="seg-btn ${wTab === 'map' ? 'active' : ''}" data-action="world-tab" data-tab="map">🗺️ Weltkarte &amp; Immobilien (${ge.worldProps.length})</button>
-        <button type="button" class="seg-btn ${wTab === 'ma' ? 'active' : ''}" data-action="world-tab" data-tab="ma">🤝 Investieren, Aufkaufen &amp; Fusion</button>
-        <button type="button" class="seg-btn ${wTab === 'mega' ? 'active' : ''}" data-action="world-tab" data-tab="mega">🚀 Mega-Projekte (${ge.megaProjects.length}/${MEGA_PROJECTS.length})</button>
+      <div class="priv-tabs u-mb-3">
+        <button type="button" class="seg-btn ${wTab === 'map' ? 'active' : ''}" data-action="world-tab" data-tab="map">Weltkarte und Immobilien (${ge.worldProps.length})</button>
+        <button type="button" class="seg-btn ${wTab === 'ma' ? 'active' : ''}" data-action="world-tab" data-tab="ma">Beteiligungen und Fusion</button>
+        <button type="button" class="seg-btn ${wTab === 'mega' ? 'active' : ''}" data-action="world-tab" data-tab="mega">Großprojekte (${ge.megaProjects.length}/${MEGA_PROJECTS.length})</button>
       </div>
 
       ${wTab === 'map' ? `
         <div class="world-map-box">
-          <img src="./assets/world-map.svg" alt="Realistische Weltkarte" class="world-map-svg" />
+          <img src="./assets/world-map.svg" alt="Weltkarte" width="900" height="450" class="world-map-svg" />
           ${WORLD_COUNTRIES.map((c) => {
             const cnt = ge.worldProps.filter((p) => (p.countryId || p.regionId) === c.id).length;
-            return `<button type="button" class="map-pin ${c.id === selCountry.id ? 'active' : ''}" style="left:${c.x}%;top:${c.y}%;" data-action="world-region" data-region="${c.id}" title="${esc(c.name)} (${c.cities.length} Städte)">${c.emoji}${cnt ? ` <b>${cnt}</b>` : ''}</button>`;
+            return `<button type="button" class="map-pin ${c.id === selCountry.id ? 'active' : ''}" style="left:${c.x}%;top:${c.y}%;" data-action="world-region" data-region="${c.id}" aria-label="${esc(c.name)} (${c.cities.length} Städte)" title="${esc(c.name)} (${c.cities.length} Städte)">${esc(c.name.slice(0, 2).toUpperCase())}${cnt ? ` <b>${cnt}</b>` : ''}</button>`;
           }).join('')}
         </div>
 
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 6px;">
-          ${WORLD_COUNTRIES.map((c) => `<button type="button" class="btn-soft" style="padding:4px 9px;font-size:0.76rem;${c.id === selCountry.id ? 'background:#b4532f;color:#fff;border-color:#b4532f;' : ''}" data-action="world-region" data-region="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}
+        <div class="chip-row u-mt-3 u-mb-2">
+          ${WORLD_COUNTRIES.map((c) => `<button type="button" class="chip" aria-pressed="${c.id === selCountry.id}" data-action="world-region" data-region="${c.id}">${esc(c.name)}</button>`).join('')}
         </div>
 
-        <div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <div>
-              <strong style="font-size:0.95rem;">${selCountry.emoji} ${esc(selCountry.name)}</strong>
-              <span style="font-size:0.78rem;color:var(--text-muted);margin-left:6px;">${esc(selCountry.taxHint)}</span>
-            </div>
+        <section class="gw-card gw-card--sunk u-stack-sm u-mb-3">
+          <div class="u-between">
+            <strong>${esc(selCountry.name)}</strong>
+            <span class="u-text-xs txt-muted">${decisionText(selCountry.taxHint)}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
-            ${selCountry.cities.map((ct) => `<button type="button" class="btn-soft" style="padding:5px 11px;font-size:0.8rem;${ct.id === selCity.id ? 'background:#2e7d57;color:#fff;border-color:#2e7d57;' : ''}" data-action="world-city" data-city="${ct.id}">📍 ${esc(ct.name)}</button>`).join('')}
+          <div class="chip-row">
+            ${selCountry.cities.map((ct) => `<button type="button" class="chip" aria-pressed="${ct.id === selCity.id}" data-action="world-city" data-city="${ct.id}">${esc(ct.name)}</button>`).join('')}
           </div>
-          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px;">
-            <strong>📍 ${esc(selCity.name)}:</strong> ${esc(selCity.hint)} · Preis-Niveau <strong>${selCity.priceMult}x</strong> · Miet-Niveau <strong>${selCity.rentMult}x</strong>
-          </div>
+          <p class="u-text-xs txt-muted u-m-0 num">
+            <strong>${esc(selCity.name)}:</strong> ${decisionText(selCity.hint)} · Preis-Niveau <strong>${selCity.priceMult}x</strong> · Miet-Niveau <strong>${selCity.rentMult}x</strong>
+          </p>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:8px;">
+          <div class="u-grid-auto">
             ${WORLD_PROP_TYPES.map((t) => {
               const pr = Math.round(t.basePrice * selCity.priceMult);
               const rt = Math.round(t.baseRent * selCity.rentMult);
               const yieldPct = pr > 0 && rt > 0 ? ((rt * 12 / pr) * 100).toFixed(1) : '0.0';
-              const statusColor = t.initialStatus === 'rented' ? '#24654a' : t.initialStatus === 'vacant' ? '#b45309' : '#0369a1';
-              const statusBg = t.initialStatus === 'rented' ? '#e6f0e8' : t.initialStatus === 'vacant' ? '#fffbeb' : '#eef2f7';
-              return `<div class="world-prop-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                  <strong>${t.emoji} ${esc(t.name)}</strong>
-                  <strong style="color:#b4532f;">${formatCompactEUR(pr)}</strong>
+              const statusTone = t.initialStatus === 'rented' ? 'gw-badge--good' : t.initialStatus === 'vacant' ? 'gw-badge--warn' : 'gw-badge--info';
+              return `<article class="world-prop-card u-stack-xs">
+                <div class="u-between">
+                  <strong>${decisionText(t.name)}</strong>
+                  <strong class="txt-accent num">${formatCompactEUR(pr)}</strong>
                 </div>
-                <div style="margin:5px 0;padding:3px 8px;border-radius:8px;font-size:0.72rem;font-weight:700;background:${statusBg};color:${statusColor};">${esc(t.statusLabel)}</div>
-                <div style="font-size:0.75rem;margin-bottom:4px;">
-                  ${rt > 0 ? `💶 Miete: <strong>+${formatCompactEUR(rt)}/M.</strong> · 📊 Rendite: <strong>${yieldPct} % p.a.</strong>` : '🏗️ Nach Neubau: bis +15 % höhere Miete als Bestand!'}
+                <div><span class="gw-badge ${statusTone}">${decisionText(t.statusLabel)}</span></div>
+                <div class="u-text-xs num">
+                  ${rt > 0 ? `Miete: <strong>+${formatCompactEUR(rt)}/M.</strong> · Rendite: <strong>${yieldPct} % p.a.</strong>` : 'Nach Neubau: bis +15 % höhere Miete als Bestand.'}
                 </div>
-                <div style="font-size:0.72rem;color:#5c4f46;margin-bottom:6px;"><strong>Mehrwert:</strong> ${esc(t.benefit)}</div>
-                <div style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px;">
-                  ${(t.options || []).map((opt) => `<span style="font-size:0.67rem;padding:2px 6px;border-radius:999px;background:#efe6d6;color:#4a3f37;border:1px solid #d9cbb5;">${esc(opt)}</span>`).join('')}
+                <div class="u-text-xs txt-body"><strong>Mehrwert:</strong> ${decisionText(t.benefit)}</div>
+                <div class="u-row-tight">
+                  ${(t.options || []).map((opt) => `<span class="gw-badge">${decisionText(opt)}</span>`).join('')}
                 </div>
-                <div style="display:flex;gap:5px;margin-top:auto;">
-                  <button type="button" class="btn-soft" style="flex:1;padding:5px 6px;font-size:0.74rem;" data-action="world-buy" data-region="${selCountry.id}" data-city="${selCity.id}" data-type="${t.id}" data-owner="company">🏢 Firma kaufen</button>
-                  <button type="button" class="btn-soft" style="flex:1;padding:5px 6px;font-size:0.74rem;" data-action="world-buy" data-region="${selCountry.id}" data-city="${selCity.id}" data-type="${t.id}" data-owner="private">🏡 Privat kaufen</button>
+                <div class="u-row-tight u-mt-2">
+                  <button type="button" class="btn-soft u-flex-1" data-action="world-buy" data-region="${selCountry.id}" data-city="${selCity.id}" data-type="${t.id}" data-owner="company">Firma kaufen</button>
+                  <button type="button" class="btn-soft u-flex-1" data-action="world-buy" data-region="${selCountry.id}" data-city="${selCity.id}" data-type="${t.id}" data-owner="private">Privat kaufen</button>
                 </div>
-              </div>`;
+              </article>`;
             }).join('')}
           </div>
-        </div>
+        </section>
 
-        <h3 style="margin:12px 0 6px;font-size:0.95rem;">🏗️ Dein globales Immobilien-Portfolio (${ge.worldProps.length})</h3>
+        <h3 class="modal-section-lbl u-mt-0">Globales Immobilien-Portfolio (${ge.worldProps.length})</h3>
         ${ge.worldProps.length === 0
-          ? `<p style="font-size:0.82rem;color:var(--text-muted);">Wähle oben ein Land und eine Stadt, um dein erstes Grundstück oder Gebäude zu kaufen!</p>`
-          : `<div style="display:flex;flex-direction:column;gap:8px;">${ge.worldProps.map((p) => `<div style="padding:10px 12px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                <strong>${p.regionEmoji} ${p.emoji} ${esc(p.name)} <span class="focus-badge">${p.owner === 'private' ? '🏡 Privat' : '🏢 Firma'}</span> <span class="focus-badge" style="background:${p.typeId === 'plot' ? '#eef2f7' : p.rented ? '#e6f0e8' : '#fffbeb'};color:${p.typeId === 'plot' ? '#0369a1' : p.rented ? '#24654a' : '#b45309'};">${p.typeId === 'plot' ? '🌿 Unbebaut' : p.rented ? '🔑 Vermietet' : '🚪 Leerstand'}</span> ${p.renovated ? '<span class="focus-badge">A+</span>' : ''}</strong>
-                <span style="font-size:0.8rem;">Wert: <strong>${formatCompactEUR(p.value)}</strong> · Miete: <strong>${p.rented ? `+${formatCompactEUR(p.monthlyRent)}/M.` : '0 €/M.'}</strong></span>
+          ? '<p class="u-text-sm txt-muted">Wähle oben ein Land und eine Stadt, um ein Grundstück oder Gebäude zu kaufen.</p>'
+          : `<div class="u-stack-sm">${ge.worldProps.map((p) => `<article class="gw-card gw-card--sunk u-stack-xs">
+              <div class="u-between">
+                <strong class="u-row-tight">
+                  <span>${decisionText(p.name)}</span>
+                  <span class="gw-badge">${p.owner === 'private' ? 'Privat' : 'Firma'}</span>
+                  <span class="gw-badge ${p.typeId === 'plot' ? 'gw-badge--info' : p.rented ? 'gw-badge--good' : 'gw-badge--warn'}">${p.typeId === 'plot' ? 'Unbebaut' : p.rented ? 'Vermietet' : 'Leerstand'}</span>
+                  ${p.renovated ? '<span class="gw-badge gw-badge--good">A+</span>' : ''}
+                </strong>
+                <span class="u-text-xs num">Wert: <strong>${formatCompactEUR(p.value)}</strong> · Miete: <strong>${p.rented ? `+${formatCompactEUR(p.monthlyRent)}/M.` : '0 €/M.'}</strong></span>
               </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <div class="u-row-tight">
                 ${p.typeId === 'plot'
-                  ? `<button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="mfh">🏗️ Neubau MFH</button>
-                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="office">🏙️ Neubau Wolkenkratzer</button>
-                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="datacenter">⚡ Neubau Rechenzentrum</button>`
-                  : `<button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="toggle-rent">${p.rented ? '🚪 Leerstand setzen' : '🔑 Jetzt vermieten'}</button>
-                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="renovate" ${p.renovated ? 'disabled' : ''}>🔧 Sanieren</button>
-                     <button type="button" class="btn-soft" style="border-color:#b23a2a;color:#8e2d20;" data-action="world-manage" data-uid="${p.uid}" data-op="demolish">💥 Abreißen</button>`}
-                <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="transfer">${p.owner === 'private' ? '🏢 In Firma übertragen' : '🏡 Ins Private übertragen'}</button>
-                <button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="world-manage" data-uid="${p.uid}" data-op="sell">💶 Verkaufen (${formatCompactEUR(Math.round(p.value * 0.96))})</button>
+                  ? `<button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="mfh">Neubau MFH</button>
+                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="office">Neubau Hochhaus</button>
+                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="rebuild" data-build="datacenter">Neubau Rechenzentrum</button>`
+                  : `<button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="toggle-rent">${p.rented ? 'Leerstand setzen' : 'Jetzt vermieten'}</button>
+                     <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="renovate" ${p.renovated ? 'disabled' : ''}>Sanieren</button>
+                     <button type="button" class="btn-soft btn--bad" data-action="world-manage" data-uid="${p.uid}" data-op="demolish">Abreißen</button>`}
+                <button type="button" class="btn-soft" data-action="world-manage" data-uid="${p.uid}" data-op="transfer">${p.owner === 'private' ? 'In Firma übertragen' : 'Ins Private übertragen'}</button>
+                <button type="button" class="btn-soft btn--good" data-action="world-manage" data-uid="${p.uid}" data-op="sell">Verkaufen (${formatCompactEUR(Math.round(p.value * 0.96))})</button>
               </div>
-            </div>`).join('')}</div>`}
+            </article>`).join('')}</div>`}
       ` : wTab === 'ma' ? `
-        <p style="font-size:0.82rem;color:var(--text-muted);margin:6px 0 10px;">Investiere in andere Unternehmen für laufende Dividenden, kaufe sie zu 100 % auf oder <strong>fusioniere</strong> sie für einen dauerhaften Konzern-Multiplikator!</p>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <p class="u-text-sm txt-muted u-mt-0">Investiere in andere Unternehmen für laufende Dividenden, kaufe sie vollständig auf oder fusioniere sie für einen dauerhaften Konzern-Multiplikator.</p>
+        <div class="u-stack-sm">
           ${TARGET_COMPANIES.map((tc) => {
             const rec = ge.investments[tc.id] || { stakePct: 0, merged: false };
-            return `<div style="padding:11px 13px;border-radius:12px;background:${rec.merged ? '#e6f0e8' : 'var(--surface-soft)'};border:1.5px solid ${rec.merged ? '#3f9a6e' : 'var(--border-light)'};">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                <strong>${tc.emoji} ${esc(tc.name)} <span style="font-size:0.75rem;color:var(--text-muted);">(${esc(tc.sector)})</span></strong>
-                <span style="font-size:0.8rem;">Wert: <strong>${formatCompactEUR(tc.baseVal)}</strong> · Gewinn: <strong>+${formatCompactEUR(tc.baseProfit)}/M.</strong> · Dein Anteil: <strong>${rec.stakePct}%</strong></span>
+            return `<article class="gw-card ${rec.merged ? 'gw-callout--good' : 'gw-card--sunk'} u-stack-xs">
+              <div class="u-between">
+                <strong>${decisionText(tc.name)} <span class="u-text-xs txt-muted">(${decisionText(tc.sector)})</span></strong>
+                <span class="u-text-xs num">Wert: <strong>${formatCompactEUR(tc.baseVal)}</strong> · Gewinn: <strong>+${formatCompactEUR(tc.baseProfit)}/M.</strong> · Anteil: <strong>${rec.stakePct} %</strong></span>
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <div class="u-row-tight">
                 ${rec.merged
-                  ? '<span class="perk-owned-badge">⚡ Erfolgreich mit deinem Konzern fusioniert (+0,45x Multiplikator)</span>'
-                  : `${rec.stakePct < 100 ? `<button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="10">📈 +10 % (${formatCompactEUR(Math.round(tc.baseVal * 0.1))})</button>
-                     <button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="25">📈 +25 % (${formatCompactEUR(Math.round(tc.baseVal * 0.25))})</button>
-                     <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="ma-invest" data-id="${tc.id}" data-pct="100">🏛️ Komplett aufkaufen (${formatCompactEUR(Math.round(tc.baseVal * ((100 - rec.stakePct) / 100)))})</button>` : `<button type="button" class="btn-primary" data-action="ma-merge" data-id="${tc.id}">⚡ Jetzt mit Konzern fusionieren (+0,45x Multiplikator!)</button>`}`}
+                  ? '<span class="gw-badge gw-badge--good">Mit dem Konzern fusioniert (+0,45x Multiplikator)</span>'
+                  : `${rec.stakePct < 100 ? `<button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="10">+10 % (${formatCompactEUR(Math.round(tc.baseVal * 0.1))})</button>
+                     <button type="button" class="btn-soft" data-action="ma-invest" data-id="${tc.id}" data-pct="25">+25 % (${formatCompactEUR(Math.round(tc.baseVal * 0.25))})</button>
+                     <button type="button" class="btn-soft btn--accent" data-action="ma-invest" data-id="${tc.id}" data-pct="100">Komplett aufkaufen (${formatCompactEUR(Math.round(tc.baseVal * ((100 - rec.stakePct) / 100)))})</button>` : `<button type="button" class="btn btn--primary" data-action="ma-merge" data-id="${tc.id}">Mit Konzern fusionieren (+0,45x Multiplikator)</button>`}`}
               </div>
-            </div>`;
+            </article>`;
           }).join('')}
         </div>
       ` : `
-        <p style="font-size:0.82rem;color:var(--text-muted);margin:6px 0 10px;">Visionäre Zukunfts-Projekte katapultieren deinen Konzern von Millionen über Milliarden und Billionen bis in die <strong>Billiarde</strong>!</p>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <p class="u-text-sm txt-muted u-mt-0">Großprojekte erhöhen den laufenden Ertrag und den Konzern-Multiplikator dauerhaft.</p>
+        <div class="u-stack-sm">
           ${MEGA_PROJECTS.map((mp) => {
             const done = ge.megaProjects.includes(mp.id);
-            return `<div style="padding:11px 13px;border-radius:12px;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};border:1.5px solid ${done ? '#3f9a6e' : '#e7a384'};display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <div>
-                <strong>${mp.emoji} ${esc(mp.name)}</strong>
-                <div style="font-size:0.78rem;color:var(--text-muted);">${esc(mp.desc)}</div>
-                <div style="font-size:0.78rem;margin-top:3px;">Ertrag: <strong style="color:#2e7d57;">+${formatCompactEUR(mp.monthlyIncome)}/M.</strong> · Multiplikator: <strong>+${mp.multAdd}x</strong></div>
+            return `<article class="gw-card ${done ? 'gw-callout--good' : 'gw-card--sunk'} u-between">
+              <div class="u-stack-xs">
+                <strong>${decisionText(mp.name)}</strong>
+                <span class="u-text-xs txt-muted">${decisionText(mp.desc)}</span>
+                <span class="u-text-xs num">Ertrag: <strong class="txt-good">+${formatCompactEUR(mp.monthlyIncome)}/M.</strong> · Multiplikator: <strong>+${mp.multAdd}x</strong></span>
               </div>
-              ${done ? '<span class="perk-owned-badge">✅ Aktiv im Betrieb</span>' : `<button type="button" class="btn-primary" data-action="mega-fund" data-id="${mp.id}">🚀 Bauen (${formatCompactEUR(mp.cost)})</button>`}
-            </div>`;
+              ${done ? '<span class="gw-badge gw-badge--good">Aktiv im Betrieb</span>' : `<button type="button" class="btn btn--primary" data-action="mega-fund" data-id="${mp.id}">Bauen (${formatCompactEUR(mp.cost)})</button>`}
+            </article>`;
           }).join('')}
         </div>
       `}
-    </div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'changelog') {
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:660px;max-height:86vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h2 style="margin:0;">✨ Was ist neu in GründerWerk?</h2>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
-        ${RELEASE_NOTES.map((rn, idx) => `<div style="padding:12px 14px;border-radius:14px;background:${idx === 0 ? 'linear-gradient(135deg,#f6e1d5,#e6f0e8)' : 'var(--surface-soft)'};border:1.5px solid ${idx === 0 ? '#b4532f' : 'var(--border-light)'};">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:0.95rem;color:#3a2a21;">v${esc(rn.version)} — ${esc(rn.title)}</strong>
-            ${idx === 0 ? '<span class="focus-badge">AKTUELL</span>' : ''}
+    return `<dialog class="modal-box modal-box--md game-dialog" id="changelog-dialog" data-game-dialog="optional" aria-labelledby="changelog-title">
+      <header class="modal-head">
+        <h2 id="changelog-title">Was ist neu in GründerWerk?</h2>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Änderungsprotokoll schließen">${icon('close', 16)}</button>
+      </header>
+      <div class="u-stack-md">
+        ${RELEASE_NOTES.map((rn, idx) => `<article class="gw-card ${idx === 0 ? 'gw-card--selected' : 'gw-card--sunk'} u-stack-xs">
+          <div class="u-between">
+            <strong>v${esc(rn.version)}: ${decisionText(rn.title)}</strong>
+            ${idx === 0 ? '<span class="gw-badge gw-badge--accent">Aktuell</span>' : ''}
           </div>
-          <ul style="margin:0;padding-left:18px;font-size:0.84rem;display:flex;flex-direction:column;gap:4px;">
-            ${rn.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}
+          <ul class="compact-list">
+            ${rn.highlights.map((h) => `<li>${decisionText(h)}</li>`).join('')}
           </ul>
-        </div>`).join('')}
+        </article>`).join('')}
       </div>
-      <div style="margin-top:14px;text-align:right;">
-        <button type="button" class="btn-primary" data-action="close-modal">🚀 Los geht’s!</button>
+      <div class="month-report__footer">
+        <button type="button" class="btn btn--primary" data-action="close-modal">Schließen</button>
       </div>
-    </div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'multiplayer') {
     const mp = ui.mp;
     if (!mp.user) {
       const isReg = mp.authMode === 'register';
-      return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:520px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <h2 style="margin:0;">🌐 Multiplayer-Konto</h2>
-          <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+      return `<dialog class="modal-box modal-box--sm game-dialog" id="multiplayer-dialog" data-game-dialog="optional" aria-labelledby="mp-title">
+        <header class="modal-head">
+          <h2 id="mp-title">Mehrspieler-Konto</h2>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Mehrspieler schließen">${icon('close', 16)}</button>
+        </header>
+        <div class="gw-card gw-card--sunk u-between u-mb-3 u-text-xs">
+          <span>${mp.mode === 'online' ? '<strong class="txt-good">Online-Server verbunden</strong>' : '<strong>Lokaler Mehrspieler-Modus</strong> (ohne Server nutzbar)'}</span>
+          <span class="u-row-tight">
+            <label for="mp-server-url" class="sr-only">Server-Adresse</label>
+            <input id="mp-server-url" class="clean-input" value="${esc(mp.serverUrl || '')}" placeholder="Optional: http://IP:4173" />
+            <button type="button" class="btn-soft btn--sm" data-action="mp-save-server">Verbinden</button>
+          </span>
         </div>
-        <div style="font-size:0.78rem;padding:7px 10px;border-radius:10px;background:var(--surface-soft);margin:8px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span>${mp.mode === 'online' ? '🟢 <strong>Online-Server verbunden</strong>' : '🟡 <strong>Lokaler Mehrspieler-Modus</strong> (funktioniert sofort ohne Server!)'}</span>
-          <span style="display:flex;gap:4px;align-items:center;"><input id="mp-server-url" value="${esc(mp.serverUrl || '')}" placeholder="Optional: http://IP:4173" style="padding:3px 7px;border-radius:8px;border:1px solid var(--border-light);font-size:0.74rem;width:155px;" /><button type="button" class="btn-soft" style="padding:3px 7px;font-size:0.72rem;" data-action="mp-save-server">Verbinden</button></span>
+        <p class="u-text-sm txt-muted u-mt-0">Mit einem Konto gründest du gemeinsame Koop-Unternehmen, chattest im GründerPhone und sicherst deinen Namen in der Bestenliste.</p>
+        <div class="chip-row u-mb-3">
+          <button type="button" class="chip" aria-pressed="${!isReg}" data-action="mp-switch-auth" data-mode="login">Einloggen</button>
+          <button type="button" class="chip" aria-pressed="${isReg}" data-action="mp-switch-auth" data-mode="register">Neu registrieren</button>
         </div>
-        <p style="font-size:0.82rem;color:var(--text-muted);margin:0 0 10px;">Mit einem Nutzerkonto kannst du gemeinsame Koop-Unternehmen gründen, im GründerPhone chatten und deinen Namen in der Bestenliste sichern.</p>
-        <div style="display:flex;gap:6px;margin-bottom:12px;">
-          <button type="button" class="btn-soft" style="${!isReg ? 'background:#b4532f;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="login">🔑 Einloggen</button>
-          <button type="button" class="btn-soft" style="${isReg ? 'background:#b4532f;color:#fff;' : ''}" data-action="mp-switch-auth" data-mode="register">✨ Neu registrieren</button>
+        ${mp.error ? `<div class="gw-callout gw-callout--bad u-mb-3">${esc(mp.error)}</div>` : ''}
+        <div class="u-stack-sm">
+          <label class="field">
+            <span class="field__label">Benutzername</span>
+            <input id="mp-auth-user" class="field__input" placeholder="Mindestens 3 Zeichen" maxlength="22" />
+          </label>
+          <label class="field">
+            <span class="field__label">Passwort</span>
+            <input id="mp-auth-pw" class="field__input" type="password" placeholder="Mindestens 4 Zeichen" maxlength="40" />
+          </label>
+          ${isReg ? `<label class="field">
+            <span class="field__label">Kürzel oder Zeichen</span>
+            <input id="mp-auth-avatar" class="field__input" value="GW" placeholder="z. B. GW" maxlength="4" />
+          </label>` : ''}
+          <button type="button" class="btn btn--primary" data-action="mp-submit-auth">${isReg ? 'Konto erstellen' : 'Einloggen'}</button>
         </div>
-        ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#f7e3de;color:#8e2d20;font-size:0.82rem;margin-bottom:10px;">⚠️ ${esc(mp.error)}</div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <input id="mp-auth-user" class="clean-input" placeholder="Benutzername (mind. 3 Zeichen)" maxlength="22" />
-          <input id="mp-auth-pw" class="clean-input" type="password" placeholder="Passwort (mind. 4 Zeichen)" maxlength="40" />
-          ${isReg ? `<input id="mp-auth-avatar" class="clean-input" value="🚀" placeholder="Avatar-Emoji (z. B. 🚀, 🦁, 🦊)" maxlength="4" />` : ''}
-          <button type="button" class="btn-primary" data-action="mp-submit-auth">${isReg ? '✨ Konto erstellen & starten' : '🔑 Einloggen'}</button>
-        </div>
-      </div></div>`;
+      </dialog>`;
     }
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:740px;max-height:88vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h2 style="margin:0;">🌐 Multiplayer &amp; Gemeinsame Unternehmen</h2>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <span class="eng-chip eng-goal">${esc(mp.user.avatar)} ${esc(mp.user.displayName)}</span>
+    return `<dialog class="modal-box modal-box--lg game-dialog" id="multiplayer-dialog" data-game-dialog="optional" aria-labelledby="mp-title">
+      <header class="modal-head">
+        <h2 id="mp-title">Mehrspieler und Koop-Unternehmen</h2>
+        <div class="u-row-tight">
+          <span class="gw-badge gw-badge--accent">${esc(mp.user.displayName)}</span>
           <button type="button" class="btn-soft" data-action="mp-logout">Abmelden</button>
-          <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Mehrspieler schließen">${icon('close', 16)}</button>
         </div>
-      </div>
-      ${mp.error ? `<div style="padding:8px 10px;border-radius:10px;background:#f7e3de;color:#8e2d20;font-size:0.82rem;margin-top:8px;">⚠️ ${esc(mp.error)}</div>` : ''}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px;">
-        <div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <strong style="display:block;margin-bottom:6px;">🤝 Gemeinsames Unternehmen gründen</strong>
-          <input id="mp-coop-name" class="clean-input" placeholder="Firmenname (z. B. Allianz Tech)" maxlength="36" style="margin-bottom:6px;" />
-          <select id="mp-coop-idea" class="clean-input" style="margin-bottom:8px;">
-            ${STARTUP_IDEAS.map((id) => `<option value="${id.id}">${id.emoji} ${esc(id.name)}</option>`).join('')}
-          </select>
-          <button type="button" class="btn-primary" style="width:100%;" data-action="mp-create-coop">🚀 Koop-Firma gründen (+10k €)</button>
-        </div>
-        <div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <strong style="display:block;margin-bottom:6px;">🔑 Bestehender Firma beitreten</strong>
-          <p style="font-size:0.78rem;color:var(--text-muted);margin:0 0 8px;">Gib den Beitritts-Code deiner Mitgründer ein (z. B. COOP-4821):</p>
-          <input id="mp-coop-code" class="clean-input" placeholder="COOP-1234" maxlength="16" style="margin-bottom:8px;text-transform:uppercase;" />
-          <button type="button" class="btn-soft" style="width:100%;border-color:#b4532f;color:#9c4626;" data-action="mp-join-coop">🤝 Als Co-Founder beitreten</button>
-        </div>
+      </header>
+      ${mp.error ? `<div class="gw-callout gw-callout--bad u-mb-3">${esc(mp.error)}</div>` : ''}
+      <div class="u-grid-2 u-mb-4">
+        <section class="gw-card gw-card--sunk u-stack-sm">
+          <strong class="u-text-sm">Gemeinsames Unternehmen gründen</strong>
+          <label class="field">
+            <span class="field__label">Firmenname</span>
+            <input id="mp-coop-name" class="field__input" placeholder="z. B. Allianz Tech" maxlength="36" />
+          </label>
+          <label class="field">
+            <span class="field__label">Branche</span>
+            <select id="mp-coop-idea" class="clean-input">
+              ${STARTUP_IDEAS.map((id) => `<option value="${id.id}">${decisionText(id.name)}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" class="btn btn--primary u-w-full" data-action="mp-create-coop">Koop-Firma gründen (+10.000 €)</button>
+        </section>
+        <section class="gw-card gw-card--sunk u-stack-sm">
+          <strong class="u-text-sm">Bestehender Firma beitreten</strong>
+          <p class="u-text-xs txt-muted u-m-0">Gib den Beitritts-Code deiner Mitgründer ein (z. B. COOP-4821).</p>
+          <label class="field">
+            <span class="field__label">Beitritts-Code</span>
+            <input id="mp-coop-code" class="field__input" placeholder="COOP-1234" maxlength="16" />
+          </label>
+          <button type="button" class="btn btn--secondary u-w-full" data-action="mp-join-coop">Als Mitgründer beitreten</button>
+        </section>
       </div>
 
-      <h3 style="margin:14px 0 6px;font-size:0.95rem;">🏢 Deine gemeinsamen Unternehmen (${mp.coops.length})</h3>
+      <h3 class="modal-section-lbl u-mt-0">Gemeinsame Unternehmen (${mp.coops.length})</h3>
       ${mp.coops.length === 0
-        ? `<p style="font-size:0.83rem;color:var(--text-muted);">Noch keine Koop-Firma — gründe oben eine oder tritt per Code bei!</p>`
-        : `<div style="display:flex;flex-direction:column;gap:10px;">${mp.coops.map((c) => `<div style="padding:12px;border-radius:14px;background:var(--surface-soft);border:1.5px solid #e7a384;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-              <strong>🏢 ${esc(c.name)} <span class="focus-badge">CODE: ${esc(c.joinCode)}</span></strong>
-              <span style="font-size:0.82rem;font-weight:700;">💶 Kasse ${formatEUR(c.cash)} · 📈 Wert ${formatEUR(c.valuation)} · 🤝 ${c.customers} Kunden</span>
+        ? '<p class="u-text-sm txt-muted">Noch keine Koop-Firma vorhanden. Gründe oben eine oder tritt per Code bei.</p>'
+        : `<div class="u-stack-sm">${mp.coops.map((c) => `<article class="gw-card gw-card--sunk u-stack-xs">
+            <div class="u-between">
+              <strong class="u-row-tight"><span>${esc(c.name)}</span><span class="gw-badge">Code: ${esc(c.joinCode)}</span></strong>
+              <span class="u-text-xs u-fw-700 num">Kasse ${formatEUR(c.cash)} · Wert ${formatEUR(c.valuation)} · ${c.customers} Kunden</span>
             </div>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin:5px 0 8px;">Mitgründer (${c.members.length}): ${c.members.map((m) => `${esc(m.avatar)} ${esc(m.displayName)}`).join(', ')}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="deposit">💶 +5.000 € einzahlen</button>
-              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="campaign">📣 Koop-Kampagne (-8k €)</button>
-              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="upgrade">🚀 Ausbau Stufe ${c.level + 1} (-15k €)</button>
-              <button type="button" class="btn-soft" style="border-color:#b4532f;color:#9c4626;" data-action="mp-open-coop-chat" data-coop="${c.id}">💬 Firmen-Chat im Handy</button>
+            <div class="u-text-xs txt-muted">Mitgründer (${c.members.length}): ${c.members.map((m) => esc(m.displayName)).join(', ')}</div>
+            <div class="u-row-tight">
+              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="deposit">+5.000 € einzahlen</button>
+              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="campaign">Koop-Kampagne (-8.000 €)</button>
+              <button type="button" class="btn-soft" data-action="mp-coop-act" data-coop="${c.id}" data-act="upgrade">Ausbau Stufe ${c.level + 1} (-15.000 €)</button>
+              <button type="button" class="btn-soft btn--accent" data-action="mp-open-coop-chat" data-coop="${c.id}">Firmen-Chat im Handy</button>
             </div>
-            <div style="font-size:0.74rem;color:var(--text-muted);">${(c.log || []).slice(0, 3).map((l) => `<div>• ${esc(l.text)}</div>`).join('')}</div>
-          </div>`).join('')}</div>`}
-    </div></div>`;
+            ${(c.log || []).length ? `<div class="u-text-xs txt-muted">${(c.log || []).slice(0, 3).map((l) => `<div>· ${decisionText(l.text)}</div>`).join('')}</div>` : ''}
+          </article>`).join('')}</div>`}
+    </dialog>`;
   }
   if (ui.modal === 'dynasty') {
     const dyn = ui.dynasty;
@@ -4908,57 +4957,61 @@ function renderOverlays() {
     const gotTrophies = new Set(dyn.album?.trophies || []);
     const gotPerks = new Set(dyn.album?.perks || []);
     const gotIdeas = new Set(dyn.album?.ideas || []);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:780px;max-height:88vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h2 style="margin:0;">🏛️ Dynastie, Hall of Fame &amp; Sammelalbum</h2>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="eng-chip eng-streak">✨ ${dyn.legacyPoints || 0} Vermächtnispunkte</span>
-          <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+    return `<dialog class="modal-box modal-box--lg game-dialog" id="dynasty-dialog" data-game-dialog="optional" aria-labelledby="dynasty-title">
+      <header class="modal-head">
+        <h2 id="dynasty-title">Dynastie, Chronik und Sammelalbum</h2>
+        <div class="u-row-tight">
+          <span class="gw-badge gw-badge--accent num">${dyn.legacyPoints || 0} Vermächtnispunkte</span>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Dynastie schließen">${icon('close', 16)}</button>
         </div>
-      </div>
+      </header>
 
-      <h3 style="margin:14px 0 6px;font-size:0.95rem;">✨ Vermächtnis-Shop (dauerhafte Boni für jedes neue Spiel)</h3>
-      <div class="perk-grid">
+      <h3 class="modal-section-lbl u-mt-0">Vermächtnis-Boni (für künftige Partien)</h3>
+      <div class="perk-grid u-mb-4">
         ${LEGACY_UPGRADES.map((u) => {
           const has = unlocked.has(u.id);
           const canBuy = !has && (dyn.legacyPoints || 0) >= u.cost;
-          return `<div class="perk-card ${has ? 'owned' : ''}">
-            <div class="perk-top"><strong>${u.icon} ${esc(u.name)}</strong></div>
-            <div style="font-size:0.78rem;color:var(--text-body);margin:4px 0 8px;">${esc(u.desc)}</div>
-            ${has ? `<span class="perk-owned-badge">✅ Dauerhaft aktiv</span>` : `<button type="button" class="btn-soft perk-buy-btn" data-action="buy-legacy" data-upgrade="${u.id}" ${canBuy ? '' : 'disabled'}>✨ ${u.cost} Punkte</button>`}
-          </div>`;
+          return `<article class="perk-card ${has ? 'owned' : ''} u-stack-xs">
+            <div class="perk-top"><strong>${decisionText(u.name)}</strong></div>
+            <p class="u-text-xs txt-body u-m-0">${decisionText(u.desc)}</p>
+            ${has ? '<span class="gw-badge gw-badge--good">Dauerhaft aktiv</span>' : `<button type="button" class="btn-soft perk-buy-btn" data-action="buy-legacy" data-upgrade="${u.id}" ${canBuy ? '' : 'disabled'}>${u.cost} Punkte</button>`}
+          </article>`;
         }).join('')}
       </div>
 
-      <h3 style="margin:16px 0 6px;font-size:0.95rem;">📖 Sammelalbum (${st.done}/${st.total} · ${st.pct} %)</h3>
+      <h3 class="modal-section-lbl">Sammelalbum (${st.done}/${st.total} · ${st.pct} %)</h3>
       <div class="album-bar"><div class="album-bar-fill" style="width:${st.pct}%;"></div></div>
-      <div class="album-section-title">🏆 Trophäen (${gotTrophies.size}/${ALBUM_TROPHIES.length})</div>
+      <div class="album-section-title">Trophäen (${gotTrophies.size}/${ALBUM_TROPHIES.length})</div>
       <div class="album-grid">
         ${ALBUM_TROPHIES.map((t) => {
           const has = gotTrophies.has(t.id);
-          return `<div class="album-slot ${has ? 'got' : 'locked'}" title="${esc(t.hint)}"><span>${has ? t.icon : '🔒'}</span><div><strong>${has ? esc(t.name) : '???'}</strong><small>${esc(t.hint)}</small></div></div>`;
+          return `<div class="album-slot ${has ? 'got' : 'locked'}" title="${decisionText(t.hint)}"><div><strong>${has ? decisionText(t.name) : 'Noch offen'}</strong><small>${decisionText(t.hint)}</small></div></div>`;
         }).join('')}
       </div>
-      <div class="album-section-title">🃏 Entdeckte Perks (${gotPerks.size}/${PERK_CATALOG.length})</div>
+      <div class="album-section-title">Entdeckte Vorteile (${gotPerks.size}/${PERK_CATALOG.length})</div>
       <div class="album-pills">
-        ${PERK_CATALOG.map((pk) => `<span class="album-pill ${gotPerks.has(pk.id) ? 'got' : 'locked'}">${gotPerks.has(pk.id) ? `${pk.icon} ${esc(pk.name)}` : '🔒 ???'}</span>`).join('')}
+        ${PERK_CATALOG.map((pk) => `<span class="album-pill ${gotPerks.has(pk.id) ? 'got' : 'locked'}">${gotPerks.has(pk.id) ? decisionText(pk.name) : 'Offen'}</span>`).join('')}
       </div>
-      <div class="album-section-title">🏢 Gespielte Branchen (${gotIdeas.size}/${STARTUP_IDEAS.length})</div>
+      <div class="album-section-title">Gespielte Branchen (${gotIdeas.size}/${STARTUP_IDEAS.length})</div>
       <div class="album-pills">
-        ${STARTUP_IDEAS.map((id) => `<span class="album-pill ${gotIdeas.has(id.id) ? 'got' : 'locked'}">${gotIdeas.has(id.id) ? `${id.emoji} ${esc(id.name)}` : '🔒 ???'}</span>`).join('')}
+        ${STARTUP_IDEAS.map((id) => `<span class="album-pill ${gotIdeas.has(id.id) ? 'got' : 'locked'}">${gotIdeas.has(id.id) ? decisionText(id.name) : 'Offen'}</span>`).join('')}
       </div>
 
-      <h3 style="margin:16px 0 6px;font-size:0.95rem;">🌳 Familien-Stammbaum über Jahrhunderte (${(dyn.familyTree || []).length} Generationen)</h3>
+      <h3 class="modal-section-lbl">Familien-Stammbaum (${(dyn.familyTree || []).length} Generationen)</h3>
       ${(dyn.familyTree || []).length === 0
-        ? `<p style="font-size:0.82rem;color:var(--text-muted);">Starte im Ultimativen Lebensweg und gib dein Erbe an Generation 2, 3, 4… weiter — hier wächst deine Jahrhundert-Chronik von 2026 bis 2200+!</p>`
-        : `<div class="family-tree-list">${dyn.familyTree.map((ft) => `<div class="family-tree-item"><strong>Gen. ${ft.generation} · ${esc(ft.founderName)}</strong> <span class="ft-years">${ft.eraIcon} ${esc(ft.years)}</span><div style="font-size:0.78rem;color:var(--text-muted);">${esc(ft.companyName)} · ${esc(ft.eraName)} · Vermögen: <strong>${formatEUR(ft.wealth)}</strong></div></div>`).join('')}</div>`}
+        ? '<p class="u-text-sm txt-muted">Im Lebensweg ab 14 kannst du dein Erbe über mehrere Generationen weitergeben. Hier erscheint deine Chronik.</p>'
+        : `<div class="family-tree-list">${dyn.familyTree.map((ft) => `<div class="family-tree-item"><strong>Gen. ${ft.generation} · ${esc(ft.founderName)}</strong> <span class="ft-years">${esc(ft.years)}</span><div class="u-text-xs txt-muted">${esc(ft.companyName)} · ${decisionText(ft.eraName)} · Vermögen: <strong>${formatEUR(ft.wealth)}</strong></div></div>`).join('')}</div>`}
 
-      <h3 style="margin:16px 0 6px;font-size:0.95rem;">🏅 Hall of Fame (${dyn.hallOfFame.length} abgeschlossene Leben)</h3>
+      <h3 class="modal-section-lbl">Chronik abgeschlossener Leben (${dyn.hallOfFame.length})</h3>
       ${dyn.hallOfFame.length === 0
-        ? `<p style="font-size:0.84rem;color:var(--text-muted);">Schließe dein erstes Leben ab (Exit, Rente oder Neubeginn), um dich hier zu verewigen und Vermächtnispunkte zu sammeln!</p>`
-        : `<div style="display:flex;flex-direction:column;gap:6px;">${dyn.hallOfFame.slice(0, 8).map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:var(--surface-soft);font-size:0.83rem;"><div><strong>#${i + 1} ${esc(r.founderName)} · ${esc(r.companyName)}</strong> <span style="color:var(--text-muted);">(${esc(r.rankTitle)} · ${r.months} Mon. · ${esc(r.phase)})</span></div><strong>${formatEUR(r.wealth)}</strong></div>`).join('')}</div>`}
-      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">${g ? `<button type="button" class="btn-soft" data-action="download-career-card">📸 Aktuelle Lebenslauf-Karte (PNG)</button><button type="button" class="btn-soft" data-action="copy-career-text">📋 Aktuelle Bilanz kopieren</button>` : ''}<button type="button" class="btn-soft" data-action="export-backup">💾 Backup exportieren</button><button type="button" class="btn-soft" data-action="import-backup">📥 Backup importieren</button></div>
-    </div></div>`;
+        ? '<p class="u-text-sm txt-muted">Nach deinem ersten abgeschlossenen Lauf (Exit, Rente oder Neubeginn) erscheint der Eintrag hier.</p>'
+        : `<div class="u-stack-xs">${dyn.hallOfFame.slice(0, 8).map((r, i) => `<div class="gw-card gw-card--sunk u-between u-text-sm num"><div><strong>#${i + 1} ${esc(r.founderName)} · ${esc(r.companyName)}</strong> <span class="txt-muted">(${decisionText(r.rankTitle)} · ${r.months} Mon. · ${decisionText(r.phase)})</span></div><strong>${formatEUR(r.wealth)}</strong></div>`).join('')}</div>`}
+      <div class="u-row-tight u-mt-4">
+        ${g ? '<button type="button" class="btn-soft" data-action="download-career-card">Lebenslauf-Karte (PNG)</button><button type="button" class="btn-soft" data-action="copy-career-text">Aktuelle Bilanz kopieren</button>' : ''}
+        <button type="button" class="btn-soft" data-action="export-backup">Backup exportieren</button>
+        <button type="button" class="btn-soft" data-action="import-backup">Backup importieren</button>
+      </div>
+    </dialog>`;
   }
   if (ui.modal === 'strategy' && g && g.engagement) {
     const e = g.engagement;
@@ -4968,263 +5021,294 @@ function renderOverlays() {
     const activeSynIds = new Set(activeSyns.map((x) => x.id));
     const tagCounts = getActiveTagCounts(g);
     const owned = new Set(e.perks || []);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:740px;max-height:86vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h2 style="margin:0;">🃏 Strategie, Mentor &amp; Synergien</h2>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <span class="eng-chip eng-streak">🏆 ${e.fame || 0} Ruhm</span>
-          <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+    return `<dialog class="modal-box modal-box--lg game-dialog" id="strategy-dialog" data-game-dialog="optional" aria-labelledby="strategy-title">
+      <header class="modal-head">
+        <h2 id="strategy-title">Strategie, Mentor und Synergien</h2>
+        <div class="u-row-tight">
+          <span class="gw-badge gw-badge--accent num">${e.fame || 0} Ruhm</span>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Strategie schließen">${icon('close', 16)}</button>
         </div>
-      </div>
+      </header>
 
-      <div class="strat-phases">${COMPANY_PHASES.map((ph, i) => `<div class="strat-phase ${i === phaseIdx ? 'active' : i < phaseIdx ? 'done' : ''}"><span>${ph.icon} ${esc(ph.name)}</span></div>`).join('')}</div>
+      <div class="strat-phases">${COMPANY_PHASES.map((ph, i) => `<div class="strat-phase ${i === phaseIdx ? 'active' : i < phaseIdx ? 'done' : ''}"><span>${decisionText(ph.name)}</span></div>`).join('')}</div>
 
       ${(() => {
         const ct = getCharacterTicker(g);
-        return ct.length ? `<div class="strat-status-row">${ct.map((t) => `<span class="eng-chip eng-${t.tone}">${t.icon} ${esc(t.text)}</span>`).join('')}</div>` : '';
+        return ct.length ? `<div class="strat-status-row">${ct.map((t) => `<span class="gw-badge">${decisionText(t.text)}</span>`).join('')}</div>` : '';
       })()}
       <div class="mentor-card mentor-${advice.tone}">
-        <div class="mentor-head"><strong>🧓 ${esc(e.mentor?.name || 'Katja Bergmann')}</strong> <span>${esc(e.mentor?.role || 'Mentor')} · Vertrauen ${e.mentor?.trust ?? 50}%</span></div>
-        <p style="margin:4px 0 0;font-size:0.86rem;">„${esc(advice.text)}“</p>
+        <div class="mentor-head"><strong>${esc(e.mentor?.name || 'Katja Bergmann')}</strong> <span>${esc(e.mentor?.role || 'Mentor')} · Vertrauen ${e.mentor?.trust ?? 50} %</span></div>
+        <p class="u-mt-1 u-mb-0 u-text-sm">„${decisionText(advice.text)}“</p>
       </div>
 
       ${(() => {
         const mp45 = ensureMasterplan(g);
         const rating = computeCreditRating(g);
         const subOpts = STARTUP_IDEAS.filter((id) => id.id !== g.ideaId && !(mp45.subsidiaries || []).some((x) => x.ideaId === id.id));
-        return `<div class="mp45-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <span class="eng-chip" style="border-color:${rating.color};color:${rating.color};">💳 Bonität: ${esc(rating.label)}</span>
-            <span style="font-size:0.76rem;color:var(--text-muted);font-style:italic;">${esc(mp45.lastQuote || '„Jede Legende beginnt mit einem mutigen Schritt.“')}</span>
+        const ratingBadge = rating.score >= 70 ? 'gw-badge--good' : rating.score >= 45 ? 'gw-badge--warn' : 'gw-badge--bad';
+        return `<section class="mp45-panel u-stack-sm">
+          <div class="u-between">
+            <span class="gw-badge ${ratingBadge}">Bonität: ${decisionText(rating.label)}</span>
+            <span class="u-text-xs txt-muted u-italic">${decisionText(mp45.lastQuote || '„Jeder Betrieb wächst mit seinen Entscheidungen.“')}</span>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-            <button type="button" class="btn-soft" data-action="mp45-act" data-act="weekly">🏅 Wochen-Mission (${mp45.weeklyTier}/3)</button>
-            <button type="button" class="btn-soft" data-action="mp45-act" data-act="risk-deal" ${mp45.riskDealMonth === g.month ? 'disabled' : ''}>🎲 Monats-Risiko-Deal</button>
-            <button type="button" class="btn-soft" style="${mp45.insurance ? 'border-color:#2e7d57;color:#24654a;' : ''}" data-action="mp45-act" data-act="insurance">🛡️ Schutzbrief ${mp45.insurance ? '(Aktiv)' : '(-450 €/M.)'}</button>
-            <button type="button" class="btn-soft" data-action="mp45-act" data-act="esop" ${mp45.esopActive ? 'disabled' : ''}>🤝 ${mp45.esopActive ? 'ESOP aktiv ✅' : 'Mitarbeiter-ESOP'}</button>
-            <button type="button" class="btn-soft" style="${mp45.autopilot ? 'border-color:#b4532f;color:#9c4626;' : ''}" data-action="mp45-act" data-act="autopilot">🤖 Auto-Pilot ${mp45.autopilot ? '(An)' : '(Aus)'}</button>
-            ${g.rival?.active ? `<button type="button" class="btn-soft" style="border-color:#d97706;color:#92400e;" data-action="mp45-act" data-act="takeover">🏛️ M&amp;A: ${esc(g.rival.name)} übernehmen</button>` : ''}
-            <button type="button" class="btn-soft" data-action="copy-seed">🎲 Seed kopieren</button>
+          <div class="u-row-tight">
+            <button type="button" class="btn-soft" data-action="mp45-act" data-act="weekly">Wochen-Mission (${mp45.weeklyTier}/3)</button>
+            <button type="button" class="btn-soft" data-action="mp45-act" data-act="risk-deal" ${mp45.riskDealMonth === g.month ? 'disabled' : ''}>Monats-Risiko-Deal</button>
+            <button type="button" class="btn-soft ${mp45.insurance ? 'btn--good' : ''}" data-action="mp45-act" data-act="insurance">Schutzbrief ${mp45.insurance ? '(Aktiv)' : '(-450 €/M.)'}</button>
+            <button type="button" class="btn-soft" data-action="mp45-act" data-act="esop" ${mp45.esopActive ? 'disabled' : ''}>${mp45.esopActive ? 'Mitarbeiter-ESOP aktiv' : 'Mitarbeiter-ESOP'}</button>
+            <button type="button" class="btn-soft ${mp45.autopilot ? 'btn--accent' : ''}" data-action="mp45-act" data-act="autopilot">Auto-Pilot ${mp45.autopilot ? '(An)' : '(Aus)'}</button>
+            ${g.rival?.active ? `<button type="button" class="btn-soft btn--warn" data-action="mp45-act" data-act="takeover">${esc(g.rival.name)} übernehmen</button>` : ''}
+            <button type="button" class="btn-soft" data-action="copy-seed">Seed kopieren</button>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:0.78rem;">
-            <strong>🏢 Multi-Branchen-Holding (${(mp45.subsidiaries || []).length}/3):</strong>
-            ${(mp45.subsidiaries || []).map((sb) => `<span class="eng-chip eng-calm">${sb.emoji} ${esc(sb.name)} (+6k €/M.)</span>`).join('')}
-            ${(mp45.subsidiaries || []).length < 3 && subOpts.length ? `<select id="mp45-sub-idea" style="padding:4px 7px;border-radius:8px;border:1px solid var(--border-light);font-size:0.76rem;">${subOpts.map((o) => `<option value="${o.id}">${o.emoji} ${esc(o.name)}</option>`).join('')}</select><button type="button" class="btn-soft" data-action="mp45-act" data-act="subsidiary">+ Tochterfirma (-85k €)</button>` : ''}
+          <div class="u-row-tight u-text-xs">
+            <strong>Multi-Branchen-Holding (${(mp45.subsidiaries || []).length}/3):</strong>
+            ${(mp45.subsidiaries || []).map((sb) => `<span class="gw-badge">${decisionText(sb.name)} (+6.000 €/M.)</span>`).join('')}
+            ${(mp45.subsidiaries || []).length < 3 && subOpts.length ? `<label for="mp45-sub-idea" class="sr-only">Branche der Tochterfirma</label><select id="mp45-sub-idea" class="clean-input">${subOpts.map((o) => `<option value="${o.id}">${decisionText(o.name)}</option>`).join('')}</select><button type="button" class="btn-soft" data-action="mp45-act" data-act="subsidiary">Tochterfirma gründen (-85.000 €)</button>` : ''}
           </div>
-        </div>`;
+        </section>`;
       })()}
 
-      <h3 style="margin:14px 0 6px;font-size:0.95rem;">⚡ Synergien (${activeSyns.length}/${SYNERGIES.length} aktiv)</h3>
+      <h3 class="modal-section-lbl">Synergien (${activeSyns.length}/${SYNERGIES.length} aktiv)</h3>
       <div class="syn-grid">
         ${SYNERGIES.map((syn) => {
           const on = activeSynIds.has(syn.id);
-          return `<div class="syn-card ${on ? 'active' : ''}">
-            <div><strong>${syn.icon} ${esc(syn.name)}</strong> <span class="syn-req">${esc(syn.reqText)}</span></div>
-            <div style="font-size:0.78rem;color:var(--text-muted);">${esc(syn.effectText)}</div>
-          </div>`;
+          return `<article class="syn-card ${on ? 'active' : ''}">
+            <div><strong>${decisionText(syn.name)}</strong> <span class="syn-req">${decisionText(syn.reqText)}</span></div>
+            <div class="u-text-xs txt-muted">${decisionText(syn.effectText)}</div>
+          </article>`;
         }).join('')}
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px;align-items:center;">
-        <strong style="font-size:0.95rem;">🃏 Perk-Deck</strong>
-        ${Object.entries(PERK_TAGS).map(([k, t]) => `<span class="perk-tag">${t.icon} ${t.label}: ${tagCounts[k] || 0}</span>`).join('')}
+      <div class="u-row-tight u-mt-3 u-mb-2">
+        <strong class="u-text-sm">Vorteils-Deck</strong>
+        ${Object.entries(PERK_TAGS).map(([k, t]) => `<span class="perk-tag">${decisionText(t.label)}: ${tagCounts[k] || 0}</span>`).join('')}
       </div>
       <div class="perk-grid">
         ${PERK_CATALOG.map((pk) => {
           const has = owned.has(pk.id);
           const canBuy = !has && (e.fame || 0) >= pk.cost;
-          return `<div class="perk-card ${has ? 'owned' : ''}">
-            <div class="perk-top"><strong>${pk.icon} ${esc(pk.name)}</strong><span>${pk.tags.map((t) => PERK_TAGS[t]?.icon || '').join(' ')}</span></div>
-            <div style="font-size:0.78rem;color:var(--text-body);margin:4px 0 8px;">${esc(pk.effectText)}</div>
-            ${has ? `<span class="perk-owned-badge">✅ Aktiv</span>` : `<button type="button" class="btn-soft perk-buy-btn" data-action="buy-perk" data-perk="${pk.id}" ${canBuy ? '' : 'disabled'}>🏆 ${pk.cost} Ruhm</button>`}
+          return `<article class="perk-card ${has ? 'owned' : ''} u-stack-xs">
+            <div class="perk-top"><strong>${decisionText(pk.name)}</strong><span class="u-text-xs txt-muted">${pk.tags.map((t) => decisionText(PERK_TAGS[t]?.label || '')).filter(Boolean).join(' · ')}</span></div>
+            <p class="u-text-xs txt-body u-m-0">${decisionText(pk.effectText)}</p>
+            ${has ? '<span class="gw-badge gw-badge--good">Aktiv</span>' : `<button type="button" class="btn-soft perk-buy-btn" data-action="buy-perk" data-perk="${pk.id}" ${canBuy ? '' : 'disabled'}>${pk.cost} Ruhm</button>`}
+          </article>`;
+        }).join('')}
+      </div>
+    </dialog>`;
+  }
+  if (ui.modal === 'milestones' && g) {
+    return `<dialog class="modal-box modal-box--md game-dialog" id="milestones-dialog" data-game-dialog="optional" aria-labelledby="milestones-title">
+      <header class="modal-head">
+        <h2 id="milestones-title">Aufbau-Etappen</h2>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Aufbau-Etappen schließen">${icon('close', 16)}</button>
+      </header>
+      <div class="u-stack-sm">
+        ${MILESTONES.map((ms) => {
+          const done = g.completedMilestones.includes(ms.id);
+          return `<div class="gw-card ${done ? 'gw-callout--good' : 'gw-card--sunk'} u-between">
+            <div class="u-stack-xs">
+              <strong>${decisionText(ms.title)}</strong>
+              <span class="u-text-xs txt-muted">Wirkung: ${decisionText(ms.rewardText)}</span>
+            </div>
+            <span class="gw-badge ${done ? 'gw-badge--good' : ''}">${done ? 'Erreicht' : 'Offen'}</span>
           </div>`;
         }).join('')}
       </div>
-    </div></div>`;
-  }
-  if (ui.modal === 'milestones' && g) {
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:640px;"><div style="display:flex;justify-content:space-between;align-items:center;"><h2 style="margin:0;">🎯 Deine Aufbau-Etappen</h2><button type="button" class="btn-soft" data-action="close-modal">✕</button></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">${MILESTONES.map((ms) => { const done = g.completedMilestones.includes(ms.id); return `<div style="padding:9px 13px;border-radius:12px;background:${done ? '#e6f0e8' : 'var(--surface-soft)'};"><strong>${done ? '✅' : '🎯'} ${esc(ms.title)}</strong><div style="font-size:0.74rem;color:var(--text-muted);">Prämie: ${esc(ms.rewardText)}</div></div>`; }).join('')}</div></div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'tutorial' && g) {
     const v22 = ensureV22State(g);
     const stepIdx = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, v22.tutorial.step || 0));
     const step = TUTORIAL_STEPS[stepIdx];
     const isLast = stepIdx === TUTORIAL_STEPS.length - 1;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:560px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <span class="rank-badge">🎓 Optionales Kurz-Tutorial</span>
-        <button type="button" class="btn-soft" data-action="tutorial-finish">Überspringen ✕</button>
+    return `<dialog class="modal-box modal-box--sm game-dialog" id="tutorial-dialog" data-game-dialog="optional" aria-labelledby="tutorial-title">
+      <header class="modal-head">
+        <div>
+          <span class="u-text-xs txt-muted">Einführung · Schritt ${stepIdx + 1} von ${TUTORIAL_STEPS.length}</span>
+          <h2 id="tutorial-title">${decisionText(step.title)}</h2>
+        </div>
+        <button type="button" class="icon-btn" data-action="tutorial-finish" aria-label="Einführung überspringen">${icon('close', 16)}</button>
+      </header>
+      <p class="txt-body">${decisionText(step.text)}</p>
+      <div class="tutorial-dots" aria-hidden="true">
+        ${TUTORIAL_STEPS.map((_, idx) => `<span class="tutorial-dot ${idx <= stepIdx ? 'is-active' : ''}"></span>`).join('')}
       </div>
-      <div style="text-align:center;margin:16px 0 12px;">
-        <div style="font-size:2.6rem;margin-bottom:6px;">${step.icon}</div>
-        <h2 style="margin:0 0 8px;">${esc(step.title)}</h2>
-        <p style="font-size:0.94rem;line-height:1.55;color:var(--text-body);margin:0;">${esc(step.text)}</p>
-      </div>
-      <div style="display:flex;gap:5px;justify-content:center;margin:12px 0 16px;">
-        ${TUTORIAL_STEPS.map((_, idx) => `<span style="width:28px;height:6px;border-radius:99px;background:${idx <= stepIdx ? '#b4532f' : 'var(--border-light)'};"></span>`).join('')}
-      </div>
-      <div style="display:flex;justify-content:space-between;gap:8px;">
-        <button type="button" class="btn-soft" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>← Zurück</button>
+      <div class="u-between">
+        <button type="button" class="btn btn--secondary" data-action="tutorial-prev" ${stepIdx === 0 ? 'disabled' : ''}>Zurück</button>
         ${isLast
-          ? `<button type="button" class="btn-primary" style="background:#16a34a;" data-action="tutorial-finish">🚀 Alles klar, los geht's!</button>`
-          : `<button type="button" class="btn-primary" data-action="tutorial-next">Weiter →</button>`}
+          ? '<button type="button" class="btn btn--primary" data-action="tutorial-finish">Einführung abschließen</button>'
+          : '<button type="button" class="btn btn--primary" data-action="tutorial-next">Weiter</button>'}
       </div>
-    </div></div>`;
+    </dialog>`;
   }
   if (ui.modal === 'rivals' && g) {
     const v22 = ensureV22State(g);
     const rv = v22.rivals;
     const gb = getGuildBonuses(g);
     const guildCost = 3500 + (v22.guild.level || 1) * 2000;
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:780px;max-height:88vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    return `<dialog class="modal-box modal-box--lg game-dialog" id="rivals-dialog" data-game-dialog="optional" aria-labelledby="rivals-title">
+      <header class="modal-head">
         <div>
-          <span class="rank-badge">⚔️ Attack &amp; Defend · Gilden</span>
-          <h2 style="margin:4px 0 0;">Rivalen-Arena &amp; Wirtschafts-Allianz</h2>
+          <h2 id="rivals-title">Rivalen und Gilden</h2>
+          <span class="u-text-xs txt-muted">Wettbewerb, Schutzmaßnahmen und Wirtschafts-Allianz</span>
         </div>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Rivalen schließen">${icon('close', 16)}</button>
+      </header>
+
+      <div class="u-row-tight u-mb-4 num">
+        <span class="gw-badge">AP: <strong>${g.actionsLeft || 0}</strong></span>
+        <span class="gw-badge">Kasse: <strong>${formatEUR(g.cash)}</strong></span>
+        <span class="gw-badge ${rv.defenseMonths > 0 ? 'gw-badge--good' : ''}">Schutz: <strong>${rv.defenseMonths > 0 ? `+${rv.defenseShield} % (${rv.defenseMonths} Mon.)` : 'Keiner aktiv'}</strong></span>
+        <span class="gw-badge">Bilanz: <strong>${rv.wins || 0} Siege / ${rv.losses || 0} abgewehrt</strong></span>
+        <span class="gw-badge ${gb.def ? 'gw-badge--accent' : ''}">${gb.def ? `${decisionText(gb.def.name)} · Stufe ${gb.level}` : 'Noch keine Gilde'}</span>
       </div>
 
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;">
-        <span class="mini-stat">⚡ AP: <strong>${g.actionsLeft || 0}</strong></span>
-        <span class="mini-stat">💶 Konto: <strong>${formatCompactEUR(g.cash)}</strong></span>
-        <span class="mini-stat ${rv.defenseMonths > 0 ? 'streak' : ''}">🛡️ Schild: <strong>${rv.defenseMonths > 0 ? `+${rv.defenseShield}% (${rv.defenseMonths} Mon.)` : 'Kein Schild aktiv'}</strong></span>
-        <span class="mini-stat">🏆 Bilanz: <strong>${rv.wins || 0} Siege / ${rv.losses || 0} abgewehrt</strong></span>
-        <span class="mini-stat strat">${gb.def ? `${gb.def.icon} ${esc(gb.def.name)} Lv.${gb.level}` : '🏰 Noch keine Gilde'}</span>
-      </div>
-
-      <h3 style="margin:4px 0 8px;font-size:0.92rem;">⚔️ 1. Rivalen angreifen (Kunden &amp; Beute erobern)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:14px;">
-        ${rv.list.map((r) => `<div style="padding:11px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <strong>${r.icon} ${esc(r.name)}</strong>
-            <span class="rank-badge" style="font-size:0.68rem;">${esc(r.tier)}</span>
+      <h3 class="modal-section-lbl u-mt-0">1. Rivalen angreifen</h3>
+      <div class="u-grid-auto u-mb-4">
+        ${rv.list.map((r) => `<article class="gw-card gw-card--sunk u-stack-sm">
+          <div class="u-between">
+            <strong>${decisionText(r.name)}</strong>
+            <span class="gw-badge">${decisionText(r.tier)}</span>
           </div>
-          <div style="font-size:0.75rem;color:var(--text-muted);margin:4px 0 8px;">Stärke: <strong>${r.power}/100</strong> · Marktanteil: <strong>${r.marketShare}%</strong></div>
-          <div style="display:flex;flex-direction:column;gap:5px;">
-            ${RIVAL_ATTACKS.map((a) => `<button type="button" class="btn-soft" style="font-size:0.74rem;text-align:left;justify-content:space-between;display:flex;" data-action="rival-attack" data-rival="${r.id}" data-attack="${a.id}" title="${esc(a.desc)}">
-              <span>${a.icon} ${esc(a.name)}</span>
-              <strong>${a.cost.toLocaleString('de-DE')} € · ${a.ap} AP</strong>
+          <div class="u-text-xs txt-muted num">Stärke: <strong>${r.power}/100</strong> · Marktanteil: <strong>${r.marketShare} %</strong></div>
+          <div class="u-stack-xs">
+            ${RIVAL_ATTACKS.map((a) => `<button type="button" class="btn-soft dialog-list-btn u-text-xs" data-action="rival-attack" data-rival="${r.id}" data-attack="${a.id}" title="${decisionText(a.desc)}" ${(g.actionsLeft || 0) < a.ap || g.cash < a.cost ? 'disabled' : ''}>
+              <span>${decisionText(a.name)}</span>
+              <strong class="num">${formatEUR(a.cost)} · ${a.ap} AP</strong>
             </button>`).join('')}
           </div>
-        </div>`).join('')}
+        </article>`).join('')}
       </div>
 
-      <h3 style="margin:4px 0 8px;font-size:0.92rem;">🛡️ 2. Verteidigung aufbauen (schützt vor Rivalen-Gegenangriffen)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:14px;">
-        ${RIVAL_DEFENSES.map((d) => `<div style="padding:10px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border-light);">
-          <div style="font-weight:800;font-size:0.82rem;">${d.icon} ${esc(d.name)}</div>
-          <div style="font-size:0.74rem;color:var(--text-muted);margin:3px 0 8px;">${esc(d.desc)}</div>
-          <button type="button" class="btn-primary" style="width:100%;font-size:0.76rem;padding:5px 8px;" data-action="rival-defend" data-defense="${d.id}">Aktivieren (${d.cost.toLocaleString('de-DE')} €)</button>
-        </div>`).join('')}
+      <h3 class="modal-section-lbl">2. Verteidigung aufbauen</h3>
+      <div class="u-grid-auto u-mb-4">
+        ${RIVAL_DEFENSES.map((d) => `<article class="gw-card gw-card--sunk u-stack-sm">
+          <strong class="u-text-sm">${decisionText(d.name)}</strong>
+          <p class="u-text-xs txt-muted u-m-0">${decisionText(d.desc)}</p>
+          <button type="button" class="btn btn--secondary u-w-full" data-action="rival-defend" data-defense="${d.id}" ${g.cash < d.cost ? 'disabled' : ''}>Aktivieren (${formatEUR(d.cost)})</button>
+        </article>`).join('')}
       </div>
 
-      <h3 style="margin:4px 0 8px;font-size:0.92rem;">🏰 3. Wirtschafts-Allianz (Gilde mit Dauer-Boni)</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:12px;">
+      <h3 class="modal-section-lbl">3. Wirtschafts-Allianz (Gilde)</h3>
+      <div class="u-grid-auto u-mb-3">
         ${GUILD_CATALOG.map((guild) => {
           const isMine = v22.guild.id === guild.id;
-          return `<div style="padding:10px;border-radius:12px;background:${isMine ? 'linear-gradient(135deg,#f6e1d5,#e6f0e8)' : 'var(--surface-soft)'};border:1.5px solid ${isMine ? '#b4532f' : 'var(--border-light)'};">
-            <div style="font-weight:800;font-size:0.84rem;">${guild.icon} ${esc(guild.name)} ${isMine ? `· Lv.${gb.level}` : ''}</div>
-            <div style="font-size:0.73rem;color:var(--text-muted);margin:2px 0 5px;">${esc(guild.tagline)}</div>
-            <div style="font-size:0.74rem;font-weight:700;color:#9c4626;margin-bottom:8px;">${esc(guild.perkLabel)}</div>
+          return `<article class="gw-card ${isMine ? 'gw-card--selected' : 'gw-card--sunk'} u-stack-xs">
+            <strong class="u-text-sm">${decisionText(guild.name)}${isMine ? ` · Stufe ${gb.level}` : ''}</strong>
+            <p class="u-text-xs txt-muted u-m-0">${decisionText(guild.tagline)}</p>
+            <div class="u-text-xs u-fw-700 txt-accent">${decisionText(guild.perkLabel)}</div>
             ${isMine
-              ? `<button type="button" class="btn-primary" style="width:100%;font-size:0.75rem;padding:5px 8px;background:#16a34a;" data-action="guild-contribute">🏗️ Gilden-Projekt fördern (${guildCost.toLocaleString('de-DE')} € · XP ${v22.guild.xp || 0}/${(v22.guild.level || 1) * 100})</button>`
-              : `<button type="button" class="btn-soft" style="width:100%;font-size:0.75rem;" data-action="guild-join" data-guild="${guild.id}">Beitreten (kostenlos)</button>`}
-          </div>`;
+              ? `<button type="button" class="btn btn--primary u-w-full u-mt-2" data-action="guild-contribute" ${g.cash < guildCost ? 'disabled' : ''}>Gilden-Projekt fördern (${formatEUR(guildCost)} · XP ${v22.guild.xp || 0}/${(v22.guild.level || 1) * 100})</button>`
+              : `<button type="button" class="btn btn--secondary u-w-full u-mt-2" data-action="guild-join" data-guild="${guild.id}">Beitreten (kostenlos)</button>`}
+          </article>`;
         }).join('')}
       </div>
 
-      ${rv.log.length > 0 ? `<div style="border-top:1px solid var(--border-light);padding-top:8px;">
-        <div style="font-size:0.78rem;font-weight:800;margin-bottom:5px;">📜 Kampf- &amp; Abwehr-Protokoll</div>
-        <div style="display:flex;flex-direction:column;gap:4px;max-height:130px;overflow-y:auto;">
-          ${rv.log.slice(0, 6).map((item) => `<div style="font-size:0.74rem;padding:5px 8px;border-radius:8px;background:var(--surface-soft);"><strong>Mon. ${item.month}:</strong> ${esc(item.text)}</div>`).join('')}
+      ${rv.log.length > 0 ? `<section class="u-border-top u-stack-xs">
+        <h3 class="u-m-0 u-text-sm">Protokoll</h3>
+        <div class="u-stack-xs u-scroll-y">
+          ${rv.log.slice(0, 6).map((item) => `<div class="gw-card gw-card--sunk u-text-xs"><strong>Mon. ${item.month}:</strong> ${decisionText(item.text)}</div>`).join('')}
         </div>
-      </div>` : ''}
-    </div></div>`;
+      </section>` : ''}
+    </dialog>`;
   }
   if (ui.modal === 'feedback') {
     const draft = ui.feedbackDraft || { category: 'extension', rating: 5, author: '', text: '' };
     const defaultAuthor = draft.author || ui.mp.user?.displayName || g?.founderName || '';
     const savedList = loadSubmittedFeedback();
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:680px;max-height:88vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    return `<dialog class="modal-box modal-box--md game-dialog" id="feedback-dialog" data-game-dialog="optional" aria-labelledby="feedback-title">
+      <header class="modal-head">
         <div>
-          <span class="rank-badge">💬 Community &amp; Mitgestalten</span>
-          <h2 style="margin:4px 0 0;">Feedback, Anregungen &amp; Erweiterungs-Vorschläge</h2>
+          <h2 id="feedback-title">Feedback und Vorschläge</h2>
+          <span class="u-text-xs txt-muted">Anregungen, neue Branchen oder Fehlerberichte</span>
         </div>
-        <button type="button" class="btn-soft" data-action="close-modal">✕</button>
-      </div>
-      <div style="margin:10px 0 12px;padding:10px 13px;border-radius:12px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #d98e6b;font-size:0.82rem;color:var(--text-body);">
-        🚀 <strong>Deine Ideen bauen GründerWerk weiter!</strong> Welche neue Branche, Spielmechanik, Erweiterung oder Verbesserung wünschst du dir als Nächstes? Wir freuen uns über jede Anregung und jeden Erweiterungs-Vorschlag!
-      </div>
-
-      <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">1. Worum geht es?</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-        ${FEEDBACK_CATEGORIES.map((c) => `<button type="button" class="btn-soft" style="font-size:0.76rem;${draft.category === c.id ? 'background:#b4532f;color:#fff;border-color:#b4532f;' : ''}" data-action="fb-cat" data-cat="${c.id}" title="${esc(c.hint)}">${c.icon} ${esc(c.label)}</button>`).join('')}
+        <button type="button" class="icon-btn" data-action="close-modal" aria-label="Feedback schließen">${icon('close', 16)}</button>
+      </header>
+      <div class="gw-callout gw-callout--info u-mb-3">
+        Welche Branche, Spielmechanik oder Verbesserung fehlt dir noch? Dein Eintrag wird lokal gespeichert und lässt sich für itch.io kopieren.
       </div>
 
-      <div style="font-size:0.78rem;font-weight:800;margin-bottom:6px;">2. Wie gefällt dir GründerWerk aktuell?</div>
-      <div style="display:flex;gap:6px;margin-bottom:12px;">
-        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="btn-soft" style="font-size:0.86rem;padding:5px 10px;${draft.rating === n ? 'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:800;' : ''}" data-action="fb-rate" data-stars="${n}">${'⭐'.repeat(n)}</button>`).join('')}
+      <div class="u-stack-md">
+        <div>
+          <div class="u-text-xs u-fw-700 u-mb-2">1. Thema wählen</div>
+          <div class="chip-row">
+            ${FEEDBACK_CATEGORIES.map((c) => `<button type="button" class="chip" aria-pressed="${draft.category === c.id}" data-action="fb-cat" data-cat="${c.id}" title="${decisionText(c.hint)}">${decisionText(c.label)}</button>`).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="u-text-xs u-fw-700 u-mb-2">2. Bewertung</div>
+          <div class="chip-row">
+            ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="chip" aria-pressed="${draft.rating === n}" data-action="fb-rate" data-stars="${n}">${n} ${n === 1 ? 'Stern' : 'Sterne'}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="u-stack-sm">
+          <label class="field">
+            <span class="field__label">Spielername oder Kontakt (optional)</span>
+            <input id="inp-fb-author" class="field__input" placeholder="Dein Name" value="${esc(defaultAuthor)}" maxlength="40" />
+          </label>
+          <label class="field">
+            <span class="field__label">Deine Rückmeldung</span>
+            <textarea id="inp-fb-text" class="clean-input" rows="4" placeholder="Beschreibe deine Idee, deinen Vorschlag oder einen Fehler..." maxlength="1500">${esc(draft.text || '')}</textarea>
+          </label>
+        </div>
+
+        <div class="u-row-tight">
+          <button type="button" class="btn btn--primary" data-action="submit-feedback">Feedback speichern</button>
+          <button type="button" class="btn btn--secondary" data-action="copy-feedback">Für itch.io kopieren</button>
+          <button type="button" class="btn btn--secondary" data-action="download-feedback">Als .txt exportieren</button>
+        </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
-        <input id="inp-fb-author" class="clean-input" placeholder="Dein Spielername / Kontakt (optional)" value="${esc(defaultAuthor)}" maxlength="40" />
-        <textarea id="inp-fb-text" class="clean-input" rows="4" style="resize:vertical;font-family:inherit;" placeholder="Beschreibe hier deine Idee, deinen Erweiterungs-Vorschlag, eine Anregung oder einen Fehler..." maxlength="1500">${esc(draft.text || '')}</textarea>
-      </div>
-
-      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;">
-        <button type="button" class="btn-primary" data-action="submit-feedback">📨 Feedback &amp; Vorschlag absenden</button>
-        <button type="button" class="btn-soft" style="border-color:#0284c7;color:#0369a1;" data-action="copy-feedback">📋 Text für itch.io-Kommentare kopieren</button>
-        <button type="button" class="btn-soft" data-action="download-feedback">💾 Als .txt exportieren</button>
-      </div>
-
-      ${savedList.length > 0 ? `<div style="border-top:1px solid var(--border-light);padding-top:10px;">
-        <div style="font-size:0.8rem;font-weight:800;margin-bottom:6px;">📬 Deine eingereichten Vorschläge (${savedList.length})</div>
-        <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">
+      ${savedList.length > 0 ? `<section class="u-border-top u-stack-sm">
+        <h3 class="u-m-0 u-text-sm">Eingereichte Vorschläge (${savedList.length})</h3>
+        <div class="u-stack-xs u-scroll-y">
           ${savedList.slice(0, 8).map((item) => {
             const cat = FEEDBACK_CATEGORIES.find((c) => c.id === item.category) || FEEDBACK_CATEGORIES[0];
-            return `<div style="padding:7px 10px;border-radius:10px;background:var(--surface-soft);font-size:0.76rem;">
-              <div style="display:flex;justify-content:space-between;gap:6px;"><strong>${cat.icon} ${esc(cat.label)} · ${'⭐'.repeat(item.rating || 5)}</strong><span style="color:var(--text-muted);">${esc(item.author)}</span></div>
-              <div style="color:var(--text-body);margin-top:3px;">${esc(item.text)}</div>
-            </div>`;
+            return `<article class="gw-card gw-card--sunk u-stack-xs u-text-xs">
+              <div class="u-between"><strong>${decisionText(cat.label)} · ${item.rating || 5}/5</strong><span class="txt-muted">${esc(item.author)}</span></div>
+              <div class="txt-body">${esc(item.text)}</div>
+            </article>`;
           }).join('')}
         </div>
-      </div>` : ''}
-    </div></div>`;
+      </section>` : ''}
+    </dialog>`;
   }
   if (ui.modal === 'leaderboard') {
     const wcCode = getWeeklyChallenge().code;
     const myGroup = g?.groupCode || ui.setup.groupCode || '';
     const liveLb = buildLiveLeaderboard(ui.leaderboardEntries, g, g ? computeMetrics(g) : null, ui.mp.user);
-    return `<div class="overlay-backdrop" role="dialog" aria-modal="true"><div class="modal-box" style="max-width:720px;max-height:86vh;overflow-y:auto;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h2 style="margin:0;">🏆 Globale Bestenliste (Alle Spieler)</h2>
-        <div style="display:flex;gap:6px;">
-          ${g ? `<button type="button" class="btn-soft" style="border-color:#2e7d57;color:#24654a;" data-action="submit-live-score">📤 Stand speichern</button>` : ''}
-          <button type="button" class="btn-soft" data-action="close-modal">✕</button>
+    return `<dialog class="modal-box modal-box--lg game-dialog" id="leaderboard-dialog" data-game-dialog="optional" aria-labelledby="leaderboard-title">
+      <header class="modal-head">
+        <h2 id="leaderboard-title">Bestenliste</h2>
+        <div class="u-row-tight">
+          ${g ? '<button type="button" class="btn-soft btn--good" data-action="submit-live-score">Stand speichern</button>' : ''}
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Bestenliste schließen">${icon('close', 16)}</button>
         </div>
-      </div>
-      ${liveLb.myEntry ? `<div style="margin:10px 0;padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#f6e1d5,#e6f0e8);border:1.5px solid #b4532f;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <div><strong>📍 Dein aktueller Platz: #${liveLb.myRank} von ${liveLb.totalPlayers}</strong> · Spieler: <strong>${esc(liveLb.myEntry.username)}</strong></div>
-        <div style="font-weight:800;color:var(--brand-indigo);">${formatNumber(liveLb.myEntry.finalScore)} Pkt. (${formatCompactEUR(liveLb.myEntry.founderWealth)})</div>
+      </header>
+      ${liveLb.myEntry ? `<div class="gw-callout gw-callout--accent u-between u-mb-3 num">
+        <div><strong>Platz #${liveLb.myRank} von ${liveLb.totalPlayers}</strong> · ${esc(liveLb.myEntry.username)}</div>
+        <strong>${formatNumber(liveLb.myEntry.finalScore)} Pkt. (${formatCompactEUR(liveLb.myEntry.founderWealth)})</strong>
       </div>` : ''}
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;">
-        <button type="button" class="btn-soft" style="${ui.lbFilter === 'global' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="global">🌍 Global (${liveLb.totalPlayers})</button>
-        <button type="button" class="btn-soft" style="${ui.lbFilter === 'weekly' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="weekly">📅 Woche (${esc(wcCode)})</button>
-        ${myGroup ? `<button type="button" class="btn-soft" style="${ui.lbFilter === 'group' ? 'background:#b4532f;color:#fff;' : ''}" data-action="lb-filter" data-filter="group">👥 Gruppe (${esc(myGroup)})</button>` : ''}
+      <div class="chip-row u-mb-3">
+        <button type="button" class="chip" aria-pressed="${ui.lbFilter === 'global'}" data-action="lb-filter" data-filter="global">Global (${liveLb.totalPlayers})</button>
+        <button type="button" class="chip" aria-pressed="${ui.lbFilter === 'weekly'}" data-action="lb-filter" data-filter="weekly">Woche (${esc(wcCode)})</button>
+        ${myGroup ? `<button type="button" class="chip" aria-pressed="${ui.lbFilter === 'group'}" data-action="lb-filter" data-filter="group">Gruppe (${esc(myGroup)})</button>` : ''}
       </div>
-      <div style="margin-top:8px;display:flex;flex-direction:column;gap:7px;">
-        ${liveLb.entries.slice(0, 30).map((e, idx) => {
-          const isMe = Boolean(e.isCurrentPlayer);
-          const league = e.league || getPrestigeLeague(e.finalScore).label;
-          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:${isMe ? '#f6e1d5' : 'var(--surface-soft)'};border:${isMe ? '2px solid #b4532f' : '1px solid transparent'};border-radius:12px;">
-            <div><strong>#${idx + 1} ${esc(e.username || e.founderName)}</strong> ${isMe ? '<span class="rank-badge" style="background:#b4532f;color:#fff;">👤 DU</span>' : ''} <span style="font-size:0.78rem;color:var(--text-muted);">· ${esc(e.companyName)} (${esc(league)})</span></div>
-            <div style="text-align:right;"><strong style="color:var(--brand-indigo);">${formatNumber(e.finalScore)} Pkt.</strong><div style="font-size:0.72rem;color:var(--text-muted);">${formatCompactEUR(e.founderWealth || 0)}</div></div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div></div>`;
+      ${liveLb.entries.length === 0
+        ? '<p class="u-text-sm txt-muted">Für diesen Filter liegen noch keine Einträge vor.</p>'
+        : `<div class="u-stack-xs u-scroll-y-lg">
+            ${liveLb.entries.slice(0, 30).map((e, idx) => {
+              const isMe = Boolean(e.isCurrentPlayer);
+              const league = e.league || getPrestigeLeague(e.finalScore).label;
+              return `<div class="gw-card ${isMe ? 'gw-card--selected' : 'gw-card--sunk'} u-between num">
+                <div><strong>#${idx + 1} ${esc(e.username || e.founderName)}</strong> ${isMe ? '<span class="gw-badge gw-badge--accent">Du</span>' : ''} <span class="u-text-xs txt-muted">· ${esc(e.companyName)} (${decisionText(league)})</span></div>
+                <div class="u-text-right"><strong class="txt-accent">${formatNumber(e.finalScore)} Pkt.</strong><div class="u-text-xs txt-muted">${formatCompactEUR(e.founderWealth || 0)}</div></div>
+              </div>`;
+            }).join('')}
+          </div>`}
+    </dialog>`;
   }
   if (ui.modal === 'update') {
     const u = ui.update;
@@ -5235,52 +5319,50 @@ function renderOverlays() {
           ? 'Installierte Desktop-App (npm)'
           : 'Browser / PWA-Modus';
     return `
-      <div class="overlay-backdrop" role="dialog" aria-modal="true">
-        <div class="modal-box" style="max-width:600px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-            <div>
-              <span class="rank-badge">🔄 GründerWerk Update-Center</span>
-              <h2 style="margin:4px 0 0;">Spiel aktuell halten</h2>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-soft" data-action="open-modal" data-modal="changelog">✨ Was ist neu?</button>
-              <button type="button" class="btn-soft" data-action="close-modal" ${u.applying ? 'disabled' : ''}>✕</button>
-            </div>
+      <dialog class="modal-box modal-box--sm game-dialog" id="update-dialog" data-game-dialog="${u.applying ? 'required' : 'optional'}" aria-labelledby="update-title">
+        <header class="modal-head">
+          <div>
+            <span class="u-text-xs txt-muted">Versionsprüfung</span>
+            <h2 id="update-title">Spiel aktuell halten</h2>
           </div>
-
-          <div style="margin-top:14px;padding:13px 15px;border-radius:15px;background:var(--surface-soft);border:1.5px solid var(--border-light);">
-            <div class="stat-line"><span>Installationsart</span><strong>${esc(modeLabel)}</strong></div>
-            <div class="stat-line"><span>Installierte Version</span><strong>v${esc(u.currentVersion)}${u.localSha ? ` (${esc(u.localSha)})` : ''}</strong></div>
-            <div class="stat-line"><span>Neueste Version auf GitHub</span><strong style="color:${u.updateAvailable ? '#2e7d57' : 'var(--brand-indigo)'};">v${esc(u.latestVersion)}${u.latestSha ? ` (${esc(u.latestSha)})` : ''}</strong></div>
-            ${u.latestCommitMsg ? `<div style="font-size:0.77rem;color:var(--text-muted);margin-top:6px;">📝 Letzte Änderung: <strong>${esc(u.latestCommitMsg)}</strong></div>` : ''}
+          <div class="u-row-tight">
+            <button type="button" class="btn-soft" data-action="open-modal" data-modal="changelog">Was ist neu?</button>
+            <button type="button" class="icon-btn" data-action="close-modal" aria-label="Versionsprüfung schließen" ${u.applying ? 'disabled' : ''}>${icon('close', 16)}</button>
           </div>
+        </header>
 
-          ${
-            u.statusMessage
-              ? `<div style="margin-top:12px;padding:10px 13px;border-radius:13px;background:${u.updateAvailable ? '#e6f0e8' : '#f8ece3'};border:1.5px solid ${u.updateAvailable ? '#3f9a6e' : '#e8c9b8'};font-size:0.83rem;font-weight:700;color:#3a302a;">
-                  ${esc(u.statusMessage)}
-                </div>`
-              : ''
-          }
+        <div class="gw-card gw-card--sunk u-mb-3">
+          <div class="stat-line"><span>Installationsart</span><strong>${esc(modeLabel)}</strong></div>
+          <div class="stat-line"><span>Installierte Version</span><strong>v${esc(u.currentVersion)}${u.localSha ? ` (${esc(u.localSha)})` : ''}</strong></div>
+          <div class="stat-line"><span>Neueste Version auf GitHub</span><strong class="${u.updateAvailable ? 'txt-good' : 'txt-accent'}">v${esc(u.latestVersion)}${u.latestSha ? ` (${esc(u.latestSha)})` : ''}</strong></div>
+          ${u.latestCommitMsg ? `<p class="u-text-xs txt-muted u-mt-2 u-mb-0">Letzte Änderung: <strong>${esc(u.latestCommitMsg)}</strong></p>` : ''}
+        </div>
 
-          <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px;">
-            <button type="button" class="btn-soft" data-action="check-update" ${u.checking || u.applying ? 'disabled' : ''}>
-              ${u.checking ? '⏳ Prüfe...' : '🔍 Jetzt nach Updates suchen'}
-            </button>
-            <button type="button" class="btn-cta" style="margin:0;width:auto;padding:10px 18px;background:linear-gradient(135deg,#2e7d57,#3f9a6e);" data-action="apply-update" ${u.applying ? 'disabled' : ''}>
-              ${u.applying ? '⏳ Installiere Update...' : u.serverSupported ? '⬆️ Update jetzt installieren & neu laden' : '⬆️ Cache leeren & neueste Version laden'}
-            </button>
-          </div>
+        ${
+          u.statusMessage
+            ? `<div class="gw-callout ${u.updateAvailable ? 'gw-callout--good' : 'gw-callout--info'} u-mb-3 u-fw-700">
+                ${decisionText(u.statusMessage)}
+              </div>`
+            : ''
+        }
 
-          <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-light);">
-            <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:6px;">💻 Alternativ jederzeit im Terminal / PowerShell updaten (dein Spielstand bleibt erhalten!):</div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <code style="flex:1;padding:8px 11px;border-radius:10px;background:#2b2420;color:#e0d3bd;font-size:0.78rem;overflow-x:auto;">${esc(u.updateCommand)}</code>
-              <button type="button" class="btn-soft" style="padding:7px 11px;font-size:0.78rem;" data-action="copy-update-cmd">📋 Kopieren</button>
-            </div>
+        <div class="u-row-tight u-mb-4">
+          <button type="button" class="btn btn--secondary" data-action="check-update" ${u.checking || u.applying ? 'disabled' : ''}>
+            ${u.checking ? 'Prüfe...' : 'Nach Updates suchen'}
+          </button>
+          <button type="button" class="btn btn--primary" data-action="apply-update" ${u.applying ? 'disabled' : ''}>
+            ${u.applying ? 'Installiere Update...' : u.serverSupported ? 'Update installieren und neu laden' : 'Cache leeren und neu laden'}
+          </button>
+        </div>
+
+        <div class="u-border-top u-stack-xs">
+          <div class="u-text-xs txt-muted">Alternativ im Terminal oder in PowerShell aktualisieren (der Spielstand bleibt erhalten):</div>
+          <div class="u-row-tight">
+            <code class="terminal-cmd-box">${esc(u.updateCommand)}</code>
+            <button type="button" class="btn-soft" data-action="copy-update-cmd">Kopieren</button>
           </div>
         </div>
-      </div>
+      </dialog>
     `;
   }
 
@@ -5302,16 +5384,16 @@ function render() {
       stack: err?.stack || ''
     });
     ui.lastCrash = rep;
-    root.innerHTML = `<div style="max-width:620px;margin:48px auto;padding:22px;border-radius:18px;background:var(--gw-surface);border:2px solid #b23a2a;color:#2b2420;font-family:system-ui,sans-serif;box-shadow:0 12px 30px rgba(0,0,0,.12);">
-      <h2 style="margin:0 0 8px;color:#8e2d20;">🛡️ GründerWerk hat einen Absturz abgefangen</h2>
-      <p style="font-size:0.9rem;color:#4a3f37;">Dein Spielstand ist sicher. Der Fehler wurde automatisch im Server-Log (<code>data/crash-reports.log</code>) protokolliert:</p>
-      <pre style="background:#f7e3de;padding:10px;border-radius:10px;font-size:0.78rem;overflow:auto;color:#8e2d20;">${esc(rep.message)}</pre>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-        <button type="button" class="btn-primary" data-action="recover-safe">🔄 Sicher wiederherstellen</button>
-        <button type="button" class="btn-soft" data-action="copy-crash-report">📋 Fehlerbericht kopieren</button>
-        <button type="button" class="btn-soft" data-action="hard-reload">🧹 Cache leeren &amp; neu laden</button>
+    root.innerHTML = `<section class="crash-card u-stack-md" role="alert">
+      <h2 class="u-m-0 txt-bad">GründerWerk hat einen Absturz abgefangen</h2>
+      <p class="u-m-0 u-text-sm txt-body">Dein Spielstand ist sicher. Der Fehler wurde im Server-Log (<code>data/crash-reports.log</code>) protokolliert:</p>
+      <pre class="crash-pre u-m-0">${esc(rep.message)}</pre>
+      <div class="u-row-tight">
+        <button type="button" class="btn btn--primary" data-action="recover-safe">Sicher wiederherstellen</button>
+        <button type="button" class="btn btn--secondary" data-action="copy-crash-report">Fehlerbericht kopieren</button>
+        <button type="button" class="btn btn--secondary" data-action="hard-reload">Cache leeren und neu laden</button>
       </div>
-    </div>`;
+    </section>`;
   }
 }
 
@@ -5372,6 +5454,30 @@ function renderInner(root) {
   bindDynamicInputs();
   const dialog = root.querySelector('#month-report, dialog[data-game-dialog]');
   if (dialog?.dataset.gameDialog === 'required') dialog.addEventListener('cancel', (event) => event.preventDefault());
+  else if (dialog?.dataset.gameDialog === 'optional') {
+    const dismissOptional = () => {
+      if (ui.modal === 'tutorial' && ui.game) {
+        const v22 = ensureV22State(ui.game);
+        v22.tutorial.active = false;
+        v22.tutorial.dismissed = true;
+      }
+      ui.showNovaModal = false;
+      ui.showQuitConfirmModal = false;
+      ui.selectedEmpId = null;
+      ui.inspectContractDeal = null;
+      ui.modal = null;
+      render();
+    };
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      dismissOptional();
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dismissOptional();
+    });
+  }
   dialog?.showModal();
 }
 

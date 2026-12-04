@@ -372,6 +372,58 @@ input:disabled,
 }
 
 .game-dialog { width: min(calc(100% - 24px), 660px); }
+.game-dialog.modal-box--sm { width: min(calc(100% - 24px), 560px); }
+.game-dialog.modal-box--lg { width: min(calc(100% - 24px), 780px); }
+.game-dialog.modal-box--xl { width: min(calc(100% - 24px), 940px); }
+
+.dialog-list-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--gw-space-2);
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+
+.dialog-list-btn > strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.form-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--gw-space-2);
+}
+
+.form-field-grid label {
+  display: block;
+  margin-bottom: 3px;
+  font-size: var(--gw-text-xs);
+  font-weight: 600;
+  color: var(--gw-ink-3);
+}
+
+.legal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  gap: var(--gw-space-3);
+}
+
+.compact-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--gw-text-sm);
+}
+
+.compact-list--xs {
+  font-size: var(--gw-text-xs);
+  gap: 2px;
+}
 
 .month-report::backdrop,
 .game-dialog::backdrop {
