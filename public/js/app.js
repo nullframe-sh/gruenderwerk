@@ -162,10 +162,10 @@ import {
   renderLifeHubView,
   renderSchoolAndJobsView,
   renderCareerAndEduView
-} from './lifecycle_views.js?v=22.0.0';
-import { renderSmartphoneDrawer } from './smartphone_views.js?v=22.0.0';
+} from './lifecycle_views.js?v=24.0.0';
+import { renderSmartphoneDrawer } from './smartphone_views.js?v=24.0.0';
 import { formatEUR, formatCompactEUR, formatNumber } from './prng.js';
-import { renderCharacterAvatar, getFounderAgeYears, getAgeStageInfo, renderFounderAvatarWithAge } from './avatars.js?v=22.0.0';
+import { renderCharacterAvatar, getFounderAgeYears, getAgeStageInfo, renderFounderAvatarWithAge } from './avatars.js?v=24.0.0';
 import {
   renderPrivateLifeSceneSVG,
   renderEmploymentSceneSVG,
@@ -349,6 +349,15 @@ import {
   submitFeedbackToServer
 } from './feedback.js?v=22.0.0';
 import {
+  ensureDeskState,
+  acceptDeskOrder,
+  dismissDeskOrder,
+  workOnDeskOrder,
+  advanceDeskOrdersWeek,
+  getLaunchShowdownReadiness,
+  executeLaunchShowdown
+} from './desk_orders.js';
+import {
   FINANCE_GLOSSARY,
   TUTORIAL_STEPS,
   STORY_CHAPTERS,
@@ -420,6 +429,15 @@ const ui = {
     bankGrant: 12000
   },
   game: null,
+  activeRoomId: 'lab',
+  mobileDockOpen: false,
+  ledgerExpanded: false,
+  lastQuietMonthBanner: null,
+  alwaysShowMonthReport: (() => { try { return localStorage.getItem('gw_always_month_dialog') === '1'; } catch { return false; } })(),
+  simSpeed: 0,
+  weekInMonth: 1,
+  roomBubbles: {},
+  launchShowdown: null,
   elevatorFloor: 1,
   elevatorMoving: false,
   peopleRoleFilter: 'all',
@@ -895,7 +913,7 @@ const STARTER_SECTORS = [
     id: 'immo-bestand',
     title: 'Immobilien',
     hint: 'Häuser kaufen und vermieten',
-    img: './assets/scene_kiez_city.jpg',
+    img: './assets/scene_kontor_city.svg',
     art: 'kiez',
     pitch: 'Du kaufst Mehrfamilienhäuser, sanierst sie und vermietest die Wohnungen. Langsamer, aber solider Start.'
   }
@@ -1340,7 +1358,8 @@ function renderTopGameBar(g, m) {
   const unreadPhone = g.smartphone?.unreadCount || 0;
   const roomSet = new Set(['tower', 'chef', 'scale', 'studio', 'lab', 'hype', 'cafe', 'impact', 'bank']);
   const lifeViews = new Set(['life-hub', 'school', 'education', 'privatelife', 'job']);
-  const inHq = roomSet.has(g.view);
+  const inHq = roomSet.has(g.view) && !(g.view === 'tower' && ui.activeRoomId === 'people');
+  const inTeam = g.view === 'people' || (g.view === 'tower' && ui.activeRoomId === 'people');
   const inLife = lifeViews.has(g.view);
 
   const beginner = isBeginnerMode(g);
@@ -1369,7 +1388,7 @@ function renderTopGameBar(g, m) {
       `<button type="button" class="hud-world-btn ${g.view === 'costs' ? 'is-active' : ''}" data-action="open-view" data-view="costs" ${g.view === 'costs' ? 'aria-current="page"' : ''}>${icon('ledger', 15)}<span>${labelPlain(g, 'Finanzen', 'Ausgaben')}</span></button>`
     );
     worldTabs.push(
-      `<button type="button" class="hud-world-btn ${g.view === 'people' ? 'is-active' : ''}" data-action="quick-nav" data-room="people" ${g.view === 'people' ? 'aria-current="page"' : ''}>${icon('team', 15)}<span>Team</span><span class="hud-world-count">${g.employees.length}</span></button>`
+      `<button type="button" class="hud-world-btn ${inTeam ? 'is-active' : ''}" data-action="quick-nav" data-room="people" ${inTeam ? 'aria-current="page"' : ''}>${icon('team', 15)}<span>Team</span><span class="hud-world-count">${g.employees.length}</span></button>`
     );
     worldTabs.push(
       `<button type="button" class="hud-world-btn ${inLife ? 'is-active' : ''}" data-action="open-view" data-view="${isLc ? 'life-hub' : 'privatelife'}" ${inLife ? 'aria-current="page"' : ''}>${icon('life', 15)}<span>Privat</span></button>`
@@ -1529,6 +1548,19 @@ function renderTopGameBar(g, m) {
       </nav>
 
       <div class="tycoon-hud__controls">
+        ${
+          hasBigCo
+            ? `<div class="hud-pulse-group" role="group" aria-label="Wochen-Takt und Spieltempo">
+                <button type="button" class="hud-pulse-btn ${ui.simSpeed === 0 ? 'is-active' : ''}" data-action="set-sim-speed" data-speed="0" aria-pressed="${ui.simSpeed === 0}" title="Pausieren (Leertaste)">${icon('pause', 12)}</button>
+                <button type="button" class="hud-pulse-btn ${ui.simSpeed === 1 ? 'is-active' : ''}" data-action="set-sim-speed" data-speed="1" aria-pressed="${ui.simSpeed === 1}" title="Normaler Wochen-Puls 1× (Leertaste)">1×</button>
+                <button type="button" class="hud-pulse-btn ${ui.simSpeed === 2 ? 'is-active' : ''}" data-action="set-sim-speed" data-speed="2" aria-pressed="${ui.simSpeed === 2}" title="Schneller Wochen-Puls 2×">2×</button>
+                <span class="hud-week-pips" title="Woche ${ui.weekInMonth || 1} von 4 im Monat ${g.month}" aria-label="Woche ${ui.weekInMonth || 1} von 4">
+                  ${[1, 2, 3, 4].map((w) => `<i class="hud-week-pip ${w <= (ui.weekInMonth || 1) ? 'is-lit' : ''}"></i>`).join('')}
+                </span>
+              </div>`
+            : ''
+        }
+
         <span class="hud-ap-box" title="Verfügbare Aktionspunkte in diesem Monat">
           ${icon('ap', 14)}
           <span>${g.actionsLeft}/${m.maxAp} AP</span>
@@ -1660,6 +1692,10 @@ function renderTopGameBar(g, m) {
                     <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-theme">
                       <span class="hud-menu-item__left">${icon(ui.darkMode ? 'sun' : 'moon', 15)}<span>Darstellung</span></span>
                       <span class="hud-menu-item__meta">${ui.darkMode ? 'Abend-Kontor' : 'Tageslicht'}</span>
+                    </button>
+                    <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-always-month-report">
+                      <span class="hud-menu-item__left">${icon('ledger', 15)}<span>Monatsbericht</span></span>
+                      <span class="hud-menu-item__meta">${ui.alwaysShowMonthReport ? 'Jeden Monat' : 'Quartal &amp; Krise'}</span>
                     </button>
                     <button type="button" class="hud-menu-item" role="menuitem" data-action="toggle-sound">
                       <span class="hud-menu-item__left">${icon(isSoundEnabled() ? 'volumeOn' : 'volumeOff', 15)}<span>Spielton</span></span>
@@ -2259,9 +2295,272 @@ function renderKontorTreasuryCard(g, m) {
   `;
 }
 
+const HQ_ROOM_IDS = new Set(['chef', 'scale', 'studio', 'lab', 'hype', 'people', 'cafe', 'impact', 'bank']);
+
+function resolveActiveKontorRoom(g) {
+  const unlocked = TOWER_ROOMS.filter((r) => !getRoomUnlockChapter(g, r.id));
+  const current = unlocked.find((r) => r.id === ui.activeRoomId);
+  if (current) return current;
+  return unlocked.find((r) => r.id === 'lab') || unlocked.find((r) => r.id === 'hype') || unlocked[0] || TOWER_ROOMS[0];
+}
+
+function selectKontorRoom(roomId, { openMobile = true } = {}) {
+  if (!ui.game || !HQ_ROOM_IDS.has(roomId)) return false;
+  if (getRoomUnlockChapter(ui.game, roomId)) return false;
+  const room = TOWER_ROOMS.find((r) => r.id === roomId);
+  if (!room) return false;
+  ui.activeRoomId = roomId;
+  ui.elevatorFloor = room.floor || 1;
+  ui.roomBubbleOverride = null;
+  ui.hideBubble = false;
+  ui.game.view = 'tower';
+  if (openMobile) ui.mobileDockOpen = true;
+  return true;
+}
+
+function renderDeskTraySection(g, m, labels) {
+  const desk = ensureDeskState(g);
+  if (!desk) return '';
+  const showdown = getLaunchShowdownReadiness(g);
+  const canTakeMore = desk.activeOrders.length < 2;
+  const noAp = (g.actionsLeft || 0) < 1;
+
+  const activeOrdersHtml = desk.activeOrders.length
+    ? `<div class="desk-active-list" aria-label="Laufende Kundenaufträge">
+        ${desk.activeOrders
+          .map((ord) => {
+            const pct = Math.min(100, Math.round(((ord.workDone || 0) / Math.max(1, ord.workNeeded)) * 100));
+            const roomName = stripEmojis(labels.rooms[ord.roomId]?.name || ord.roomId).split('&')[0].trim();
+            return `
+              <article class="desk-active-ticket">
+                <div class="desk-active-ticket__top">
+                  <div>
+                    <span class="desk-ticket__client">${esc(ord.client)} · ${esc(roomName)}</span>
+                    <strong class="desk-ticket__title">${esc(ord.title)}</strong>
+                  </div>
+                  <div class="desk-active-ticket__meta num">
+                    <span class="gw-badge ${ord.weeksLeft <= 2 ? 'gw-badge--bad' : 'gw-badge--accent'}">noch ${ord.weeksLeft} Wo.</span>
+                    <strong class="txt-good">+${formatCompactEUR(ord.rewardCash)}</strong>
+                  </div>
+                </div>
+                <div class="desk-progress-row">
+                  <div class="desk-progress-track" aria-label="Fortschritt ${pct} Prozent">
+                    <div class="desk-progress-fill" style="width:${pct}%;"></div>
+                  </div>
+                  <span class="desk-progress-pct num">${pct} %</span>
+                  <button type="button" class="btn btn--primary btn-soft--compact" data-action="desk-work-order" data-id="${esc(ord.id)}" ${noAp ? 'disabled' : ''}>
+                    Voranbringen (1 AP)
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>`
+    : '';
+
+  const offersHtml = desk.offers.length
+    ? `<div class="desk-offers-grid" aria-label="Offene Anfragen auf dem Schreibtisch">
+        ${desk.offers
+          .map((off) => {
+            const cantAfford = off.costCash > 0 && g.cash < off.costCash;
+            const urgencyTone = off.urgency === 'Eilig' ? 'gw-badge--warn' : 'gw-badge--info';
+            return `
+              <article class="desk-offer-card">
+                <div class="desk-offer-card__head">
+                  <span class="desk-ticket__client">${esc(off.client)}</span>
+                  <span class="gw-badge ${urgencyTone}">${esc(off.urgency)} · ${off.deadlineWeeks} Wo.</span>
+                </div>
+                <strong class="desk-ticket__title">${esc(off.title)}</strong>
+                <div class="desk-offer-card__rewards num">
+                  <span class="txt-good">+${formatCompactEUR(off.rewardCash)}</span>
+                  <span>+${off.rewardCustomers} Kunden</span>
+                  <span>+${off.rewardHype} Ruf</span>
+                </div>
+                <div class="u-text-xs txt-muted">${off.costCash > 0 ? `Vorleistung: -${formatCompactEUR(off.costCash)}` : 'Ohne Vorleistung'}</div>
+                <div class="desk-offer-card__foot">
+                  <button type="button" class="btn btn--secondary btn-soft--compact desk-offer-card__accept" data-action="desk-accept-order" data-id="${esc(off.id)}" ${!canTakeMore || cantAfford ? 'disabled' : ''}>Annehmen</button>
+                  <button type="button" class="icon-btn" data-action="desk-dismiss-order" data-id="${esc(off.id)}" aria-label="Anfrage ablehnen" title="Ablehnen">${icon('close', 13)}</button>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>`
+    : `<p class="u-text-xs txt-muted u-m-0">Alle Anfragen dieses Monats bearbeitet. Neue Aufträge treffen im nächsten Monat ein.</p>`;
+
+  return `
+    <section class="desk-tray" aria-label="Schreibtisch-Ablage für Aufträge und Launches">
+      <header class="desk-tray__head">
+        <div class="desk-tray__title-wrap">
+          <h3 class="desk-tray__title">${icon('briefcase', 15)}<span>Schreibtisch-Ablage</span></h3>
+          <span class="gw-badge">${desk.activeOrders.length}/2 laufend · ${desk.completedCount || 0} geliefert</span>
+        </div>
+        <button
+          type="button"
+          class="btn ${showdown.ready ? 'btn--primary desk-launch-btn--ready' : 'btn--secondary'} btn-soft--compact"
+          data-action="open-launch-showdown"
+          ${!showdown.ready ? 'disabled' : ''}
+          title="${showdown.ready ? `${showdown.label} starten (1 AP)` : `Entwickle im Labor (${showdown.progress}/${showdown.target}) für den nächsten Launch-Showdown`}"
+        >
+          ${icon('star', 13)}
+          <span>${showdown.ready ? `${esc(showdown.label)} starten!` : `${esc(showdown.label)} (${showdown.progress}/${showdown.target})`}</span>
+        </button>
+      </header>
+      ${activeOrdersHtml}
+      ${offersHtml}
+    </section>
+  `;
+}
+
+const ROOM_LIVING_LINES = {
+  lab: ['Build läuft sauber!', 'Neues Feature im Test.', 'Architektur steht.', 'Feinschliff läuft!'],
+  hype: ['Kampagne zieht an!', 'Neue Leads im Postfach.', 'Starkes Echo im Kiez!', 'Reichweite steigt!'],
+  people: ['Gute Stimmung im Team.', 'Onboarding sitzt!', 'Kurzer Team-Abgleich.', 'Bewerbungen gesichtet.'],
+  cafe: ['Kunde sehr zufrieden!', 'Tolles Feedback gehört.', 'Kaffee wirkt Wunder.', 'Stammgast gewonnen!'],
+  bank: ['Belege sind gebucht.', 'Steuerrücklage passt.', 'Kasse im Blick!', 'Liquidität gesichert.'],
+  scale: ['Neuer Markt im Visier.', 'Kapazität geprüft.', 'Ausbau im Zeitplan.', 'Standort wächst!'],
+  studio: ['Presse-Clip im Schnitt.', 'Auftritt sitzt perfekt.', 'Mikrofon läuft!', 'Starke Schlagzeile!'],
+  chef: ['Kurs ist abgestimmt.', 'Zahlen im grünen Bereich.', 'Strategie greift!'],
+  impact: ['Stromverbrauch gesenkt.', 'Nachhaltigkeit zahlt sich aus.', 'Grüne Bilanz top!']
+};
+
+function getEmployeesForRoom(roomId, g) {
+  const emps = g.employees || [];
+  if (emps.length === 0) return [];
+  const scaleUnlocked = !getRoomUnlockChapter(g, 'scale');
+  const cafeUnlocked = !getRoomUnlockChapter(g, 'cafe');
+  const studioUnlocked = !getRoomUnlockChapter(g, 'studio');
+  return emps.filter((emp, idx) => {
+    let target = 'people';
+    if (emp.role === 'dev' || emp.role === 'ai') target = 'lab';
+    else if (emp.role === 'marketer') target = studioUnlocked && idx % 2 === 1 ? 'studio' : 'hype';
+    else if (emp.role === 'sales') target = scaleUnlocked ? 'scale' : 'hype';
+    else if (emp.role === 'support') target = cafeUnlocked ? 'cafe' : 'people';
+    return target === roomId;
+  });
+}
+
+function renderRoomStaffBadges(room, g) {
+  const assigned = getEmployeesForRoom(room.id, g);
+  const bubble = ui.roomBubbles?.[room.id];
+  const desk = g.desk;
+  const matchingOrder = (desk?.activeOrders || []).find((o) => o.roomId === room.id);
+  const orderPct = matchingOrder ? Math.min(100, Math.round(((matchingOrder.workDone || 0) / Math.max(1, matchingOrder.workNeeded)) * 100)) : null;
+
+  const bubbleHtml = bubble
+    ? `<span class="room-live-bubble" aria-hidden="true">${esc(bubble)}</span>`
+    : '';
+
+  const orderHtml =
+    orderPct !== null
+      ? `<span class="room-order-pip" title="Auftrag in Arbeit: ${esc(matchingOrder.title)} (${orderPct} %)">
+          <span class="room-order-pip__fill" style="width:${orderPct}%;"></span>
+        </span>`
+      : '';
+
+  const staffHtml = assigned.length
+    ? `<div class="room-staff-strip" aria-hidden="true">
+        ${assigned
+          .slice(0, 3)
+          .map((emp) => {
+            const moodCls = (emp.morale || 70) >= 70 ? 'is-good' : (emp.morale || 70) >= 45 ? 'is-warn' : 'is-bad';
+            return `<span class="room-staff-pip" title="${esc(emp.name)} · Stufe ${emp.skill} · Laune ${emp.morale} %">
+              <span class="room-staff-pip__av">${renderCharacterAvatar(emp.avatarSeed)}</span>
+              <span class="room-staff-pip__name">${esc(emp.name.split(' ')[0])}</span>
+              <i class="room-staff-pip__mood ${moodCls}"></i>
+            </span>`;
+          })
+          .join('')}
+        ${assigned.length > 3 ? `<span class="room-staff-more">+${assigned.length - 3}</span>` : ''}
+      </div>`
+    : '';
+
+  return `${bubbleHtml}${orderHtml}${staffHtml}`;
+}
+
+function renderQuietMonthBanner(g) {
+  const b = ui.lastQuietMonthBanner;
+  if (!b || !g) return '';
+  const signed = (v) => `${v > 0 ? '+' : ''}${formatEUR(v)}`;
+  const custTxt =
+    b.customersDelta !== 0
+      ? ` · ${b.customersDelta > 0 ? '+' : ''}${formatNumber(b.customersDelta)} Kunden`
+      : '';
+  return `
+    <div class="quiet-month-banner ${b.cashDelta < 0 ? 'is-neg' : 'is-pos'}" role="status" aria-live="polite">
+      <div class="quiet-month-banner__body">
+        <span class="quiet-month-banner__tag">${icon('ledger', 13)}<span>Monat ${b.month} abgeschlossen</span></span>
+        <strong class="num ${b.cashDelta < 0 ? 'txt-bad' : 'txt-good'}">${signed(b.cashDelta)}</strong>
+        <span class="quiet-month-banner__meta num">Kasse ${formatEUR(b.cashAfter)}${custTxt}</span>
+      </div>
+      <div class="quiet-month-banner__actions">
+        <button type="button" class="btn-soft btn-soft--compact" data-action="open-modal" data-modal="month-report">Bericht</button>
+        <button type="button" class="icon-btn" data-action="dismiss-quiet-month-banner" aria-label="Abschluss-Hinweis schließen">${icon('close', 14)}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderKontorRoomDock(g, m, labels, activeRooms) {
+  const room = resolveActiveKontorRoom(g);
+  const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
+  const speaker = resolveRoomSpeaker(room, g, labels);
+  const bubbleText = ui.roomBubbleOverride || speaker.defaultQuote;
+
+  return `
+    <aside class="kontor-action-dock ${ui.mobileDockOpen ? 'is-mobile-open' : ''}" id="kontor-action-dock" aria-label="Raum-Steuerung: ${esc(roomTitle)}">
+      <div class="kontor-dock__sticky">
+        <div class="kontor-dock__tabs" role="tablist" aria-label="Schnellwechsel der Abteilungen">
+          ${activeRooms
+            .map((r) => {
+              const title = stripEmojis(labels.rooms[r.id]?.name || r.name);
+              const shortTitle = title.split('&')[0].split('·')[0].trim().slice(0, 16);
+              const isAct = r.id === room.id;
+              return `<button type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" class="kontor-dock__tab ${isAct ? 'is-active' : ''}" data-action="enter-room" data-room="${r.id}" data-floor="${r.floor}" title="${esc(title)}">${roomIcon(r.id, 13)}<span>${esc(shortTitle)}</span></button>`;
+            })
+            .join('')}
+        </div>
+
+        <header class="kontor-dock__hero">
+          <img src="${room.image}" alt="" class="kontor-dock__hero-img kontor-photo-grade" style="object-position:${room.cropPos || '50% 50%'};" />
+          <div class="kontor-dock__hero-overlay">
+            <div class="kontor-dock__hero-title-row">
+              <span class="kontor-dock__eyebrow">Etage ${room.floor} · Aktiv im Kontor</span>
+              <button type="button" class="kontor-dock__mobile-close" data-action="close-mobile-dock" aria-label="Zur Gebäude-Bühne zurück">${icon('arrowLeft', 13)}<span>Bühne</span></button>
+            </div>
+            <h2 class="kontor-dock__title">${roomIcon(room.id, 17)}<span>${decisionText(roomTitle)}</span></h2>
+          </div>
+        </header>
+
+        <div class="kontor-dock__speaker">
+          <button type="button" class="kontor-dock__speaker-av" data-action="show-bubble" aria-expanded="${!ui.hideBubble}" aria-label="Hinweis von ${esc(speaker.name)}">${speaker.avatarHtml}</button>
+          <div class="kontor-dock__speaker-copy">
+            <div class="u-between">
+              <strong class="u-text-xs">${esc(speaker.name)} <span class="txt-muted">· ${decisionText(speaker.role)}</span></strong>
+              <button type="button" class="icon-btn" data-action="${ui.hideBubble ? 'show-bubble' : 'hide-bubble'}" aria-label="${ui.hideBubble ? 'Hinweis einblenden' : 'Hinweis einklappen'}">${icon(ui.hideBubble ? 'chevronDown' : 'close', 13)}</button>
+            </div>
+            ${ui.hideBubble ? '' : `<p class="kontor-dock__speaker-quote">${decisionText(bubbleText)}</p>`}
+          </div>
+        </div>
+
+        <div class="kontor-dock__body">
+          ${
+            room.id === 'hype' && m.isCapacityOverloaded
+              ? `<div class="gw-callout gw-callout--warn u-mb-2 u-text-xs"><strong>Kapazitäts-Engpass (${m.capacityLoadPct} % · ${formatNumber(g.customers)}/${formatNumber(m.supportCapacity)}):</strong> Neukunden werden gedrosselt. Stelle Personal im Team ein oder baue im Raum „Ausbau“ Kapazität zu.</div>`
+              : ''
+          }
+          ${room.id === 'bank' ? renderBankAndTaxAndRealtySection(g, m) : `<div class="kontor-dock__stack">${renderOtherRoomColumns(room.id, g, m, labels)}</div>`}
+        </div>
+      </div>
+    </aside>
+  `;
+}
+
 function renderTowerOverview(g, m) {
-  const elevatorTopByFloor = { 3: 54, 2: 246, 1: 438 };
-  const elevTop = elevatorTopByFloor[ui.elevatorFloor] || 438;
+  const activeRoom = resolveActiveKontorRoom(g);
+  const elevatorTopByFloor = { 3: 48, 2: 204, 1: 360 };
+  const elevTop = elevatorTopByFloor[activeRoom.floor || ui.elevatorFloor] || 204;
   const chapter = getCurrentStoryChapter(g, m);
   const targetRoomId = chapter.ready ? null : chapter.chapter?.jump?.view;
   const labels = getSectorLabels(g.ideaId);
@@ -2269,207 +2568,183 @@ function renderTowerOverview(g, m) {
   const forecast = m.monthForecast;
   const cashRunway = forecast.net < 0 ? Math.max(0, Math.floor(g.cash / -forecast.net)) : null;
 
+  const activeRooms = [];
+  const lockedRooms = [];
+  for (const floorNum of [2, 1, 3]) {
+    for (const room of TOWER_ROOMS.filter((r) => r.floor === floorNum)) {
+      const unlockChapter = getRoomUnlockChapter(g, room.id);
+      if (unlockChapter) lockedRooms.push({ room, unlockChapter });
+      else activeRooms.push(room);
+    }
+  }
+  const activeRows = [];
+  const perRow = activeRooms.length === 4 ? 2 : 3;
+  for (let i = 0; i < activeRooms.length; i += perRow) {
+    activeRows.push(activeRooms.slice(i, i + perRow));
+  }
+
+  const questSummaryHtml = !chapter.doneAll && chapter.chapter
+    ? `<div class="stage-quest-pill ${chapter.ready ? 'is-ready' : ''}">
+        <span class="stage-quest-pill__tag">${icon('target', 13)}<span>Kap. ${chapter.chapter.chapter}/${chapter.total}</span></span>
+        <span class="stage-quest-pill__text" title="${esc(stripEmojis(chapter.chapter.noraTip))}"><strong>${esc(stripEmojis(chapter.chapter.title))}</strong> · ${esc(stripEmojis(chapter.progressText))}</span>
+        ${
+          chapter.ready
+            ? `<button type="button" class="btn btn--primary btn-soft--compact" data-action="claim-story-chapter" data-chapter="${chapter.chapter.id}">+${formatCompactEUR(chapter.chapter.reward.cash)} einlösen</button>`
+            : `<button type="button" class="btn-soft btn-soft--compact" data-action="story-jump" data-chapter="${chapter.chapter.id}">Zum Ziel</button>`
+        }
+      </div>`
+    : m.activeMilestone
+      ? `<div class="stage-quest-pill">
+          <span class="stage-quest-pill__tag">${icon('target', 13)}<span>Etappe</span></span>
+          <span class="stage-quest-pill__text"><strong>${esc(stripEmojis(m.activeMilestone.title))}</strong></span>
+          <button type="button" class="btn-soft btn-soft--compact" data-action="open-modal" data-modal="milestones">Ziele</button>
+        </div>`
+      : '';
+
+  const flashHtml = g.engagement?.flashDeal
+    ? `<div class="gw-callout gw-callout--warn u-between u-mb-2">
+        <span class="u-text-xs"><strong>Gelegenheit:</strong> ${esc(stripEmojis(g.engagement.flashDeal.desc))}</span>
+        <button type="button" class="btn btn--secondary btn-soft--compact" data-action="claim-flash-deal">Annehmen (-${formatCompactEUR(g.engagement.flashDeal.cost)})</button>
+      </div>`
+    : '';
+
+  const activeHtml = activeRows
+    .map((rowRooms) => `
+      <div class="floor-row">
+        <div class="rooms-grid-3" style="${perRow === 2 ? 'grid-template-columns:repeat(2,minmax(0,1fr));' : ''}">
+          ${rowRooms
+            .map((room) => {
+              const isQuest = targetRoomId === room.id;
+              const isSelected = activeRoom.id === room.id;
+              const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
+              return `
+                <button
+                  type="button"
+                  class="room-diorama-card ${isQuest ? 'quest-target' : ''} ${isSelected ? 'is-selected-room' : ''}"
+                  data-action="enter-room"
+                  data-room="${room.id}"
+                  data-floor="${room.floor}"
+                  aria-pressed="${isSelected ? 'true' : 'false'}"
+                  aria-label="${esc(roomTitle)} im rechten Steuerpult öffnen"
+                >
+                  <img src="${room.image}" alt="${esc(roomTitle)}" width="320" height="162" class="room-card-img kontor-photo-grade" style="object-position:${room.cropPos || '50% 54%'};" />
+                  <div class="room-card-sheen"></div>
+                  <span class="room-nameplate">${roomIcon(room.id, 13)}<span>${esc(roomTitle)}</span></span>
+                  ${isSelected ? '<span class="room-active-dot" title="Aktiver Raum im Steuerpult">Aktiv</span>' : ''}
+                  ${isQuest ? `<span class="quest-pin" title="Empfohlener nächster Schritt">${icon('target', 14)}</span>` : ''}
+                  ${renderRoomStaffBadges(room, g)}
+                  <div class="room-card-footer">${renderRoomFooterHint(room, g, m, labels)}</div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `)
+    .join('');
+
+  const lockedHtml = lockedRooms.length
+    ? `<div class="floor-expansion-strip" aria-label="Ausbau-Räume in Planung">
+        <div class="floor-expansion-strip__head">
+          <span>${icon('lock', 13)} Ausbau-Etage in Planung (${lockedRooms.length} weitere Abteilungen)</span>
+          <span>Wächst automatisch mit deinen Kapiteln</span>
+        </div>
+        <div class="floor-expansion-grid">
+          ${lockedRooms
+            .map(({ room, unlockChapter }) => {
+              const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
+              return `<div class="room-vacant room-vacant--compact" data-locked-room="${room.id}">
+                ${roomIcon(room.id, 15)}
+                <span><strong>${esc(roomTitle)}</strong><small>Ab Kapitel ${unlockChapter}</small></span>
+              </div>`;
+            })
+            .join('')}
+        </div>
+      </div>`
+    : '';
+
   return `
     <div class="play-shell">
       ${renderTopGameBar(g, m)}
 
-      <div class="tower-workspace">
-        <aside class="kontor-ledger" aria-label="Kontor-Hauptbuch">
-          ${renderKontorQuestCard(g, m, chapter)}
+      <div class="kontor-split-cockpit">
+        <main class="kontor-stage-col" aria-label="Kontor-Bühne und Aufträge">
+          ${renderQuietMonthBanner(g)}
 
-          <section class="ledger-sheet" aria-label="Unternehmenskennzahlen">
-            <div class="ledger-sheet__head">
-              <span>Hauptbuch</span>
-              <span>${legalBadge ? esc(legalBadge) : 'Gründung'}</span>
-            </div>
-
-            ${renderKontorTreasuryCard(g, m)}
-
-            ${
-              g.isRealEstateStartup
-                ? `<button type="button" class="ledger-row" data-action="open-immo-hub" title="Immobilienbestand und Bauträger öffnen">
-                    <span class="ledger-row__lbl">${icon('portfolio', 14)}<span>Bestand (${lex('dscr', `DSCR ${m.pf.dscr}x`)})</span></span>
-                    <span class="ledger-row__val">${m.pf.buildingCount} Obj. (${m.pf.totalUnits} WE)</span>
-                  </button>`
-                : `<div class="ledger-row">
-                    <span class="ledger-row__lbl">${icon('team', 14)}<span>${esc(labels.customerNoun)}</span></span>
-                    <span class="ledger-row__val">${formatNumber(g.customers)}</span>
-                  </div>`
-            }
-
-            <div class="ledger-row">
-              <span class="ledger-row__lbl">${icon('wrench', 14)}<span>${esc(labels.productNoun)}</span></span>
-              <span class="ledger-row__val">Stufe ${g.productLevel} (${esc(getProductStageName(g.productLevel, g.ideaId))})</span>
-            </div>
-
-            ${g.monthReport?.hasCompany ? `<button type="button" class="ledger-row" data-action="open-modal" data-modal="month-report">
-              <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Letzter Monatsbericht</span></span>
-              <span class="ledger-row__val">Monat ${g.monthReport.lastMonth}</span>
-            </button>` : ''}
-
-            <details class="ledger-details">
-              <summary>Weitere Kennzahlen</summary>
-              ${cashRunway != null ? `<div class="ledger-row">
-                <span class="ledger-row__lbl">${icon('cash', 14)}<span>Reichweite der Firmenkasse</span></span>
-                <span class="ledger-row__val">${cashRunway} Mon.</span>
-              </div>` : ''}
-              <div class="ledger-row">
-                <span class="ledger-row__lbl">${icon('trendUp', 14)}<span>Erwartete Zuflüsse</span></span>
-                <span class="ledger-row__val txt-good">+${formatEUR(forecast.inflow)}</span>
-              </div>
-              <button type="button" class="ledger-row" data-action="open-view" data-view="costs" title="Monatsausgaben aufschlüsseln und anpassen">
-                <span class="ledger-row__lbl">${icon('ledger', 14)}<span>Erwartete Abflüsse</span></span>
-                <span class="ledger-row__val txt-bad">-${formatEUR(forecast.outflow)}</span>
+          <div class="stage-command-strip">
+            ${questSummaryHtml}
+            <div class="stage-kpi-bar" role="region" aria-label="Kernkennzahlen">
+              ${
+                g.isRealEstateStartup
+                  ? `<button type="button" class="stage-kpi-chip" data-action="open-immo-hub">${icon('portfolio', 13)}<span>Bestand: <strong>${m.pf.buildingCount} Obj. (${m.pf.totalUnits} WE)</strong></span></button>`
+                  : `<span class="stage-kpi-chip">${icon('team', 13)}<span>${esc(labels.customerNoun)}: <strong class="num">${formatNumber(g.customers)}</strong></span></span>`
+              }
+              <span class="stage-kpi-chip">${icon('wrench', 13)}<span>${esc(labels.productNoun)}: <strong>St. ${g.productLevel}</strong></span></span>
+              <span class="stage-kpi-chip">${icon('megaphone', 13)}<span>Ruf: <strong class="num">${Math.round(g.hype)}</strong></span></span>
+              <span class="stage-kpi-chip">${icon('leaf', 13)}<span>Gemeinwohl: <strong class="txt-good num">${m.impactMultiplier.toFixed(2)}x</strong></span></span>
+              <button type="button" class="stage-kpi-chip stage-kpi-chip--btn ${ui.ledgerExpanded ? 'is-active' : ''}" data-action="toggle-ledger-panel" aria-expanded="${ui.ledgerExpanded ? 'true' : 'false'}">
+                ${icon('ledger', 13)}<span>Hauptbuch (${legalBadge || 'Start'})</span>${icon('chevronDown', 12)}
               </button>
+              <button type="button" class="stage-kpi-chip stage-kpi-chip--btn" data-action="open-modal" data-modal="strategy">${icon('strategy', 13)}<span>Strategie</span></button>
+              <button type="button" class="stage-kpi-chip stage-kpi-chip--btn" data-action="open-modal" data-modal="rivals">${icon('rivals', 13)}<span>Rivalen</span></button>
+              <button type="button" class="stage-kpi-chip stage-kpi-chip--btn" data-action="open-modal" data-modal="legal-tax">${icon('tax', 13)}<span>Steuern ${(m.effectiveTaxRate * 100).toFixed(0)} %</span></button>
+              ${g.monthReport?.hasCompany ? `<button type="button" class="stage-kpi-chip stage-kpi-chip--btn" data-action="open-modal" data-modal="month-report">${icon('book', 13)}<span>Bericht M.${g.monthReport.lastMonth}</span></button>` : ''}
+            </div>
+          </div>
 
-            <div class="ledger-row">
-              <span class="ledger-row__lbl">${icon('megaphone', 14)}<span>Strahlkraft &amp; Wissen</span></span>
-              <span class="ledger-row__val">${Math.round(g.hype)} · ${g.knowledge} W</span>
+          ${
+            ui.ledgerExpanded
+              ? `<section class="stage-ledger-drawer" aria-label="Hauptbuch und Kassenprognose">
+                  <div class="stage-ledger-drawer__grid">
+                    ${renderKontorTreasuryCard(g, m)}
+                    <div class="ledger-sheet">
+                      <div class="ledger-sheet__head">
+                        <span>Unternehmenszahlen</span>
+                        <span>${legalBadge ? esc(legalBadge) : 'Gründung'}</span>
+                      </div>
+                      ${cashRunway != null ? `<div class="ledger-row"><span class="ledger-row__lbl">${icon('cash', 14)}<span>Kassen-Reichweite</span></span><span class="ledger-row__val">${cashRunway} Mon.</span></div>` : ''}
+                      <div class="ledger-row"><span class="ledger-row__lbl">${icon('trendUp', 14)}<span>Erwartete Zuflüsse</span></span><span class="ledger-row__val txt-good">+${formatEUR(forecast.inflow)}</span></div>
+                      <button type="button" class="ledger-row" data-action="open-view" data-view="costs"><span class="ledger-row__lbl">${icon('ledger', 14)}<span>Erwartete Abflüsse</span></span><span class="ledger-row__val txt-bad">-${formatEUR(forecast.outflow)}</span></button>
+                      <div class="ledger-row ${m.deskOvercrowded ? 'is-alert' : ''}"><span class="ledger-row__lbl">${icon('briefcase', 14)}<span>Plätze (${m.usedDesks}/${m.hq.maxDesks})</span></span><span class="ledger-row__val">${m.teamCount} (${m.avgMorale} %)</span></div>
+                      <button type="button" class="ledger-row" data-action="open-view" data-view="privatelife"><span class="ledger-row__lbl">${icon('life', 14)}<span>Privatvermögen</span></span><span class="ledger-row__val">${formatEUR(g.privateLife.savings)}</span></button>
+                    </div>
+                  </div>
+                </section>`
+              : ''
+          }
+
+          ${flashHtml}
+          ${renderSectorOpsCard(g)}
+
+          <section class="building-exterior" aria-label="Unternehmenszentrale">
+            <div class="building-roof">
+              <span class="roof-location-badge" title="Standortkosten inkl. Betriebskosten (${formatEUR(m.hqRent)} Miete + ${formatEUR(m.hqOperatingCost)} Betrieb)">
+                ${icon('hq', 14)}
+                <span>${esc(stripEmojis(m.hq.name))} · ${g.realEstate.hqOwned ? `Eigentum (${formatEUR(m.hqOperatingCost)}/M.)` : `${formatEUR(m.hqRent + m.hqOperatingCost)}/M.`}</span>
+              </span>
+              <div class="kontor-company-sign">${esc(g.companyName)}</div>
+              <span class="roof-location-badge ${!g.isRealEstateStartup && g.customers > m.supportCapacity ? 'roof-location-badge--warn' : ''}">
+                ${icon(g.isRealEstateStartup || m.netRealEstateEquity > 0 ? 'tax' : 'team', 14)}
+                <span>${m.hasGewStExemption ? '0 % GewSt' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · ${g.isRealEstateStartup || m.netRealEstateEquity > 0 ? `Immo-EK ${formatCompactEUR(m.netRealEstateEquity)}` : `${formatNumber(g.customers)}/${formatNumber(m.supportCapacity)} Kap.`}</span>
+              </span>
             </div>
 
-            <div class="ledger-row ${m.deskOvercrowded ? 'is-alert' : ''}">
-              <span class="ledger-row__lbl">${icon('briefcase', 14)}<span>Plätze (${m.usedDesks}/${m.hq.maxDesks})</span></span>
-              <span class="ledger-row__val">${m.teamCount} (${m.avgMorale} %)</span>
+            <div class="building-body">
+              <div class="elevator-shaft" aria-hidden="true">
+                <div class="elevator-cable"></div>
+                <div class="elevator-cabin" style="top:${elevTop}px;"></div>
+              </div>
+              <div class="floors-stack">
+                ${activeHtml}
+                ${lockedHtml}
+              </div>
             </div>
-
-            <div class="ledger-row">
-              <span class="ledger-row__lbl">${icon('leaf', 14)}<span>${lex('impact', 'Gemeinwohl')}</span></span>
-              <span class="ledger-row__val txt-good">${m.impactMultiplier.toFixed(2)}x</span>
-            </div>
-
-            <button type="button" class="ledger-row" data-action="open-view" data-view="privatelife" title="Privatvermögen und Haushalt öffnen">
-              <span class="ledger-row__lbl">${icon('life', 14)}<span>Privat (${g.job.employed ? 'Angestellt' : `${g.privateLife.happiness} %`})</span></span>
-              <span class="ledger-row__val">${formatEUR(g.privateLife.savings)}</span>
-            </button>
-            </details>
           </section>
 
-          <div class="kontor-shortcuts" role="group" aria-label="Schnellzugriffe">
-            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="strategy">
-              ${icon('strategy', 14)}
-              <span>Strategie &amp; Synergien</span>
-            </button>
-            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="rivals">
-              ${icon('rivals', 14)}
-              <span>Rivalen &amp; Verband</span>
-            </button>
-            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="legal-tax">
-              ${icon('tax', 14)}
-              <span>Steuern (${(m.effectiveTaxRate * 100).toFixed(0)} %)</span>
-            </button>
-            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="news">
-              ${icon('chat', 14)}
-              <span>Mitteilungen</span>
-              ${g.unreadNews > 0 ? `<span class="hud-badge-dot">${g.unreadNews}</span>` : ''}
-            </button>
-          </div>
-        </aside>
+          ${renderDeskTraySection(g, m, labels)}
+        </main>
 
-        <section class="building-exterior" aria-label="Unternehmenszentrale">
-          ${renderSectorOpsCard(g)}
-          <div class="building-roof">
-            <span class="roof-location-badge" title="Standortkosten inkl. Betriebskosten (${formatEUR(m.hqRent)} Miete + ${formatEUR(m.hqOperatingCost)} Betrieb)">
-              ${icon('hq', 14)}
-              <span>${esc(stripEmojis(m.hq.name))} · ${g.realEstate.hqOwned ? `Eigentum (${formatEUR(m.hqOperatingCost)}/Mon.)` : `${formatEUR(m.hqRent + m.hqOperatingCost)}/Mon. warm`}</span>
-            </span>
-            <div class="kontor-company-sign">${esc(g.companyName)}</div>
-            <span class="roof-location-badge ${!g.isRealEstateStartup && g.customers > m.supportCapacity ? 'roof-location-badge--warn' : ''}">
-              ${icon(g.isRealEstateStartup || m.netRealEstateEquity > 0 ? 'tax' : 'team', 14)}
-              <span>${m.hasGewStExemption ? '0 % GewSt (§ 9 Nr. 1)' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · ${g.isRealEstateStartup || m.netRealEstateEquity > 0 ? `Immo-EK ${formatCompactEUR(m.netRealEstateEquity)}` : `${formatNumber(g.customers)} / ${formatNumber(m.supportCapacity)} Kap.`}</span>
-            </span>
-          </div>
-
-          <div class="building-body">
-            <div class="elevator-shaft" aria-hidden="true">
-              <div class="elevator-cable"></div>
-              <div class="elevator-cabin" style="top:${elevTop}px;"></div>
-            </div>
-
-            <div class="floors-stack">
-              ${(() => {
-                // Aktive Räume stehen immer sofort im Sichtfeld (above the fold auf 1366x768);
-                // gesperrte Ausbau-Räume wachsen als kompakte Ausbau-Etage nach, statt die Starträume nach unten zu drücken!
-                const activeRooms = [];
-                const lockedRooms = [];
-                for (const floorNum of [2, 1, 3]) {
-                  for (const room of TOWER_ROOMS.filter((r) => r.floor === floorNum)) {
-                    const unlockChapter = getRoomUnlockChapter(g, room.id);
-                    if (unlockChapter) lockedRooms.push({ room, unlockChapter });
-                    else activeRooms.push(room);
-                  }
-                }
-                const activeRows = [];
-                const perRow = activeRooms.length === 4 ? 2 : 3;
-                for (let i = 0; i < activeRooms.length; i += perRow) {
-                  activeRows.push(activeRooms.slice(i, i + perRow));
-                }
-                const activeHtml = activeRows
-                  .map((rowRooms, rowIdx) => {
-                    const floorEmp = g.employees[rowIdx] || null;
-                    return `
-                      <div class="floor-row">
-                        <div class="rooms-grid-3" style="${perRow === 2 ? 'grid-template-columns:repeat(2,minmax(0,1fr));' : ''}">
-                          ${rowRooms
-                            .map((room) => {
-                              const isQuest = targetRoomId === room.id;
-                              const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
-                              return `
-                                <button
-                                  type="button"
-                                  class="room-diorama-card ${isQuest ? 'quest-target' : ''}"
-                                  data-action="enter-room"
-                                  data-room="${room.id}"
-                                  data-floor="${room.floor}"
-                                  aria-label="${esc(roomTitle)} öffnen"
-                                >
-                                  <img src="${room.image}" alt="${esc(roomTitle)}" width="320" height="172" class="room-card-img kontor-photo-grade" style="object-position:${room.cropPos || '50% 54%'};" />
-                                  <div class="room-card-sheen"></div>
-                                  <span class="room-nameplate">${roomIcon(room.id, 13)}<span>${esc(roomTitle)}</span></span>
-                                  ${isQuest ? `<span class="quest-pin" title="Empfohlener nächster Schritt">${icon('target', 14)}</span>` : ''}
-                                  <div class="room-card-footer">${renderRoomFooterHint(room, g, m, labels)}</div>
-                                </button>
-                              `;
-                            })
-                            .join('')}
-                        </div>
-                        ${
-                          floorEmp
-                            ? `<button type="button" class="floor-staff-chip" style="left:${rowIdx === 0 ? '52%' : '20%'};" data-action="open-emp-dossier" data-emp="${floorEmp.id}">
-                                <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed)}</span>
-                                <span>${esc(floorEmp.name.split(' ')[0])} (Stufe ${floorEmp.skill})</span>
-                              </button>`
-                            : ''
-                        }
-                      </div>
-                    `;
-                  })
-                  .join('');
-
-                const lockedHtml = lockedRooms.length
-                  ? `<div class="floor-expansion-strip" aria-label="Ausbau-Räume in Planung">
-                      <div class="floor-expansion-strip__head">
-                        <span>${icon('lock', 13)} Ausbau-Etage in Planung (${lockedRooms.length} weitere Abteilungen)</span>
-                        <span>Wächst automatisch mit deinen Kapiteln</span>
-                      </div>
-                      <div class="floor-expansion-grid">
-                        ${lockedRooms
-                          .map(({ room, unlockChapter }) => {
-                            const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
-                            return `<div class="room-vacant room-vacant--compact" data-locked-room="${room.id}">
-                              ${roomIcon(room.id, 16)}
-                              <span><strong>${esc(roomTitle)}</strong><small>Öffnet ab Kapitel ${unlockChapter}</small></span>
-                            </div>`;
-                          })
-                          .join('')}
-                      </div>
-                    </div>`
-                  : '';
-
-                return activeHtml + lockedHtml;
-              })()}
-            </div>
-          </div>
-        </section>
+        ${renderKontorRoomDock(g, m, labels, activeRooms)}
       </div>
     </div>
   `;
@@ -2505,10 +2780,10 @@ function renderPrivateLifeView(g, m) {
         ${renderClayDioramaBanner({
           imgSrc:
             life.homeId === 'parents-home'
-              ? './assets/scene_teen_room.jpg'
+              ? './assets/scene_kontor_youth.svg'
               : life.homeId === 'student-dorm' || life.homeId === 'wg'
-                ? './assets/scene_campus_edu.jpg'
-                : './assets/scene_home_villa.jpg',
+                ? './assets/scene_kontor_youth.svg'
+                : './assets/scene_kontor_home.svg',
           badgeLeft: stripEmojis(priv.home.name),
           title: 'Zuhause, Familie & privates Vermögen',
           subtitle: `${stripEmojis(relObj.label)} · ${life.children} Kind(er) · Zufriedenheit ${life.happiness} %`,
@@ -4825,7 +5100,11 @@ function renderMonthReport(report) {
         <div><dt>Veränderung</dt><dd class="${savingsDelta < 0 ? 'txt-bad' : 'txt-good'}">${signedMoney(savingsDelta)}</dd></div>
       </dl>`}
     ${report.pausedForDecision ? '<p class="gw-callout gw-callout--info u-text-sm u-mt-3">Das Vorspulen pausiert. Nach dem Bericht folgt eine Entscheidung.</p>' : ''}
-    <footer class="month-report__footer">
+    <footer class="month-report__footer u-between">
+      <label class="u-row-tight u-text-xs txt-muted" style="cursor:pointer;">
+        <input type="checkbox" data-action="toggle-always-month-report" ${ui.alwaysShowMonthReport ? 'checked' : ''} />
+        <span>Jeden Monat automatisch öffnen (sonst nur Quartal &amp; Krise)</span>
+      </label>
       <button type="button" class="btn btn--primary" data-action="close-month-report" autofocus>Weiter</button>
     </footer>
   </dialog>`;
@@ -4860,6 +5139,108 @@ function renderOverlays() {
           <button type="button" class="btn btn--primary" data-action="illness-treat">Intensiv-Therapie starten (+30 % Gesundheit · -1.200 €)</button>
           <button type="button" class="btn btn--secondary btn--good" data-action="illness-play-child">Als ${esc(childName)} weiterspielen</button>
           <button type="button" class="btn btn--secondary btn--bad" data-action="restart-fresh">Komplett neues Spiel starten</button>
+        </div>
+      </dialog>
+    `;
+  }
+
+  if (ui.screen === 'play' && ui.launchShowdown && g) {
+    const ls = ui.launchShowdown;
+    if (ls.phase === 'result' && ls.result) {
+      const r = ls.result;
+      return `
+        <dialog class="modal-box modal-box--md game-dialog launch-showdown-dialog" id="launch-showdown-dialog" data-game-dialog="optional" aria-labelledby="launch-res-title">
+          <header class="modal-head">
+            <div>
+              <span class="u-text-xs txt-accent u-fw-800">${esc(r.label)} · Monat ${r.month}</span>
+              <h2 id="launch-res-title" class="u-m-0">${esc(r.title)}</h2>
+            </div>
+            <button type="button" class="icon-btn" data-action="close-launch-showdown" aria-label="Ergebnis schließen">${icon('close', 16)}</button>
+          </header>
+
+          <div class="launch-score-hero">
+            <div class="launch-score-badge ${r.avgScore >= 80 ? 'is-great' : r.avgScore >= 65 ? 'is-good' : 'is-mid'}">
+              <span class="launch-score-badge__num num">${r.avgScore}</span>
+              <span class="launch-score-badge__of">/100</span>
+            </div>
+            <div class="launch-score-copy">
+              <strong>${esc(r.verdict)}</strong>
+              <div class="launch-score-rewards num">
+                <span class="gw-badge gw-badge--good">+${formatEUR(r.revenue)} Erlös</span>
+                <span class="gw-badge gw-badge--accent">+${formatNumber(r.newCustomers)} Kunden</span>
+                <span class="gw-badge">+${r.hypeGain} Ruf · +${r.fameGain} Ruhm</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-reviews-grid" role="list" aria-label="Pressestimmen und Bewertungen">
+            ${r.reviews
+              .map(
+                (rev, idx) => `
+              <article class="launch-review-card" style="animation-delay:${idx * 110}ms;" role="listitem">
+                <div class="u-between">
+                  <div>
+                    <strong class="u-text-sm">${esc(rev.outlet)}</strong>
+                    <div class="u-text-xs txt-muted">${esc(rev.role)}</div>
+                  </div>
+                  <span class="launch-review-score num ${rev.score10 >= 8 ? 'is-great' : rev.score10 >= 6.5 ? 'is-good' : ''}">${rev.score10.toFixed(1).replace('.', ',')}/10</span>
+                </div>
+                <p class="launch-review-quote">„${esc(rev.quote)}“</p>
+              </article>`
+              )
+              .join('')}
+          </div>
+
+          <footer class="month-report__footer">
+            <button type="button" class="btn btn--primary" data-action="close-launch-showdown" autofocus>Erfolg verbuchen</button>
+          </footer>
+        </dialog>
+      `;
+    }
+
+    const noAp = (g.actionsLeft || 0) < 1;
+    const qLbl = ls.qualityFocus >= 70 ? 'Feinschliff & Perfektion' : ls.qualityFocus <= 35 ? 'Schneller Marktstart' : 'Ausgewogene Reife';
+    const hLbl = ls.hypeFocus >= 70 ? 'Große Inszenierung' : ls.hypeFocus <= 35 ? 'Ehrliche Preis-Leistung' : 'Stimmiger Auftritt';
+    return `
+      <dialog class="modal-box modal-box--sm game-dialog launch-showdown-dialog" id="launch-showdown-dialog" data-game-dialog="optional" aria-labelledby="launch-cfg-title">
+        <header class="modal-head">
+          <div>
+            <span class="u-text-xs txt-accent u-fw-800">Launch-Showdown · 1 AP</span>
+            <h2 id="launch-cfg-title" class="u-m-0">${esc(ls.label)} vorbereiten</h2>
+          </div>
+          <button type="button" class="icon-btn" data-action="close-launch-showdown" aria-label="Schließen">${icon('close', 16)}</button>
+        </header>
+
+        <div class="u-stack-md">
+          <label class="field">
+            <span class="field__label">Titel / Editionsname</span>
+            <input id="inp-launch-title" class="field__input" maxlength="38" value="${esc(ls.title || '')}" />
+          </label>
+
+          <div class="gw-card gw-card--sunk u-stack-sm">
+            <div class="u-between u-text-xs">
+              <strong>1. Entwicklungsschwerpunkt</strong>
+              <span id="lbl-launch-q" class="txt-accent u-fw-700">${esc(qLbl)} (${ls.qualityFocus} %)</span>
+            </div>
+            <input id="rng-launch-quality" type="range" min="0" max="100" step="5" value="${ls.qualityFocus}" aria-label="Tempo gegen Qualität" />
+            <div class="u-between u-text-xs txt-muted"><span>Tempo</span><span>Perfektion</span></div>
+          </div>
+
+          <div class="gw-card gw-card--sunk u-stack-sm">
+            <div class="u-between u-text-xs">
+              <strong>2. Markt-Auftritt</strong>
+              <span id="lbl-launch-h" class="txt-accent u-fw-700">${esc(hLbl)} (${ls.hypeFocus} %)</span>
+            </div>
+            <input id="rng-launch-hype" type="range" min="0" max="100" step="5" value="${ls.hypeFocus}" aria-label="Preis-Leistung gegen Inszenierung" />
+            <div class="u-between u-text-xs txt-muted"><span>Nutzwert</span><span>Bühnen-Hype</span></div>
+          </div>
+
+          <div class="u-between">
+            <button type="button" class="btn btn--secondary" data-action="close-launch-showdown">Abbrechen</button>
+            <button type="button" class="btn btn--primary" data-action="execute-launch-showdown" ${noAp ? 'disabled' : ''}>
+              ${noAp ? 'Kein AP frei' : 'Jetzt veröffentlichen (1 AP)'}
+            </button>
+          </div>
         </div>
       </dialog>
     `;
@@ -6205,6 +6586,12 @@ function renderInner(root) {
   else if (ui.screen === 'play' && ui.game) {
     initEngagement(ui.game);
     if (getRoomUnlockChapter(ui.game, ui.game.view)) ui.game.view = 'tower';
+    if (HQ_ROOM_IDS.has(ui.game.view)) {
+      ui.activeRoomId = ui.game.view;
+      const targetRm = TOWER_ROOMS.find((r) => r.id === ui.activeRoomId);
+      if (targetRm) ui.elevatorFloor = targetRm.floor || 1;
+      ui.game.view = 'tower';
+    }
     const m = computeMetrics(ui.game);
     m.monthForecast = getMonthForecast(ui.game, m);
     playMetrics = m;
@@ -6252,6 +6639,7 @@ function renderInner(root) {
   fitHud();
   bindDynamicInputs();
   applyNoraSpotlight();
+  syncSimPulseTimer();
   const dialog = root.querySelector('#month-report, dialog[data-game-dialog]');
   if (dialog?.dataset.gameDialog === 'required') dialog.addEventListener('cancel', (event) => event.preventDefault());
   else if (dialog?.dataset.gameDialog === 'optional') {
@@ -6265,6 +6653,7 @@ function renderInner(root) {
       ui.showQuitConfirmModal = false;
       ui.selectedEmpId = null;
       ui.inspectContractDeal = null;
+      ui.launchShowdown = null;
       ui.modal = null;
       render();
     };
@@ -6282,11 +6671,103 @@ function renderInner(root) {
 }
 
 // The tab count (4 to 6) and label lengths change during play, so measure instead of guessing a breakpoint.
+let simPulseTimerId = null;
+let simPulseCurrentSpeed = 0;
+let simPulseTickCount = 0;
+
+function isSimPulseBlocked() {
+  if (ui.screen !== 'play' || !ui.game || ui.game.gameOver) return true;
+  if (ui.game.lifecycle?.enabled && !ui.game.lifecycle.hasBigCompany) return true;
+  if (typeof document !== 'undefined' && document.hidden) return true;
+  if (
+    ui.modal ||
+    ui.showNovaModal ||
+    ui.launchShowdown ||
+    ui.selectedEmpId ||
+    ui.showQuitConfirmModal ||
+    ui.inspectContractDeal ||
+    ui.game.pendingEventModal ||
+    ui.game.pendingInvestorModal ||
+    ui.game.pendingIllnessChoice
+  ) {
+    return true;
+  }
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return false;
+}
+
+function triggerRoomLiveBubble(roomId, customText = '') {
+  if (!roomId) return;
+  const pool = ROOM_LIVING_LINES[roomId] || ROOM_LIVING_LINES.lab;
+  const text = customText || pool[simPulseTickCount % pool.length];
+  ui.roomBubbles = { [roomId]: text };
+}
+
+async function runWeeklyPulseTick() {
+  if (!ui.simSpeed || isSimPulseBlocked()) return;
+  simPulseTickCount += 1;
+
+  const wr = advanceDeskOrdersWeek(ui.game);
+  for (const ord of wr.completed) {
+    playTone('win');
+    spawnConfetti();
+    spawnFloatText(`+${formatCompactEUR(ord.rewardCash)} · +${ord.rewardCustomers} Kunden`, 'gain');
+    showToast(`Auftrag „${ord.title}“ geliefert: +${formatEUR(ord.rewardCash)}.`);
+    triggerRoomLiveBubble(ord.roomId, `Fertig! +${formatCompactEUR(ord.rewardCash)}`);
+  }
+  for (const ord of wr.expired) {
+    playTone('warn');
+    showToast(`Frist verpasst: ${ord.title} (-4 Ruf).`);
+    triggerRoomLiveBubble(ord.roomId, 'Frist verpasst...');
+  }
+
+  if (wr.completed.length === 0 && wr.expired.length === 0) {
+    // Organische Sprechblase in einem aktiven Raum (deterministisch, null Math.random!)
+    const activeRooms = TOWER_ROOMS.filter((r) => !getRoomUnlockChapter(ui.game, r.id));
+    const workingOrder = wr.progressed[0];
+    if (workingOrder) {
+      const pct = Math.min(100, Math.round(((workingOrder.workDone || 0) / Math.max(1, workingOrder.workNeeded)) * 100));
+      triggerRoomLiveBubble(workingOrder.roomId, `${pct} % erledigt!`);
+    } else if (activeRooms.length > 0 && simPulseTickCount % 2 === 1) {
+      const pick = activeRooms[(ui.game.month + simPulseTickCount) % activeRooms.length];
+      triggerRoomLiveBubble(pick.id);
+    } else {
+      ui.roomBubbles = {};
+    }
+  }
+
+  if ((ui.weekInMonth || 1) < 4) {
+    ui.weekInMonth = (ui.weekInMonth || 1) + 1;
+    saveGame();
+    render();
+  } else {
+    await completeSingleMonthEnd({ fromAutoPulse: true });
+  }
+}
+
+function syncSimPulseTimer() {
+  const desired = ui.screen === 'play' && ui.game && !ui.game.gameOver ? Number(ui.simSpeed || 0) : 0;
+  if (desired === simPulseCurrentSpeed && (desired === 0 || simPulseTimerId !== null)) return;
+  if (simPulseTimerId !== null) {
+    clearInterval(simPulseTimerId);
+    simPulseTimerId = null;
+  }
+  simPulseCurrentSpeed = desired;
+  if (desired > 0) {
+    const ms = desired === 2 ? 1900 : 4000;
+    simPulseTimerId = setInterval(() => {
+      runWeeklyPulseTick().catch(() => {});
+    }, ms);
+  }
+}
+
 function fitHud() {
   const hud = document.querySelector('.tycoon-hud');
   if (!hud) return;
   hud.classList.remove('is-stacked');
   if (hud.scrollWidth > hud.clientWidth) hud.classList.add('is-stacked');
+  document.documentElement.style.setProperty('--gw-hud-h', `${hud.offsetHeight + 10}px`);
 }
 
 function applyNoraSpotlight() {
@@ -6353,6 +6834,115 @@ function bindDynamicInputs() {
       saveGame();
     });
   }
+
+  const launchTitleInp = document.getElementById('inp-launch-title');
+  if (launchTitleInp && ui.launchShowdown) {
+    launchTitleInp.addEventListener('input', (e) => {
+      ui.launchShowdown.title = e.target.value;
+    });
+  }
+  const launchQ = document.getElementById('rng-launch-quality');
+  if (launchQ && ui.launchShowdown) {
+    launchQ.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      ui.launchShowdown.qualityFocus = v;
+      const lbl = document.getElementById('lbl-launch-q');
+      if (lbl) lbl.textContent = `${v >= 70 ? 'Feinschliff & Perfektion' : v <= 35 ? 'Schneller Marktstart' : 'Ausgewogene Reife'} (${v} %)`;
+    });
+  }
+  const launchH = document.getElementById('rng-launch-hype');
+  if (launchH && ui.launchShowdown) {
+    launchH.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      ui.launchShowdown.hypeFocus = v;
+      const lbl = document.getElementById('lbl-launch-h');
+      if (lbl) lbl.textContent = `${v >= 70 ? 'Große Inszenierung' : v <= 35 ? 'Ehrliche Preis-Leistung' : 'Stimmiger Auftritt'} (${v} %)`;
+    });
+  }
+}
+
+async function completeSingleMonthEnd({ fromAutoPulse = false } = {}) {
+  if (!ui.game) return;
+  if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) return;
+  const v22End = ensureV22State(ui.game);
+  if (v22End.tutorial.active) {
+    v22End.tutorial.active = false;
+    v22End.tutorial.dismissed = true;
+  }
+  // Restliche Wochen des laufenden Monats sauber auf aktive Schreibtisch-Aufträge anrechnen (vor endMonth -> 0 € Prognose-Drift!)
+  const remainingWeeks = Math.max(0, 5 - (ui.weekInMonth || 1));
+  const deskDone = [];
+  const deskMissed = [];
+  for (let w = 0; w < remainingWeeks; w++) {
+    const wr = advanceDeskOrdersWeek(ui.game);
+    deskDone.push(...wr.completed);
+    deskMissed.push(...wr.expired);
+  }
+  for (const ord of deskDone) {
+    spawnFloatText(`+${formatCompactEUR(ord.rewardCash)} (${ord.title})`, 'gain');
+  }
+  if (deskDone.length > 0) {
+    showToast(`${deskDone.length} Auftrag abgeschlossen: +${formatEUR(deskDone.reduce((s, o) => s + o.rewardCash, 0))}.`);
+  } else if (deskMissed.length > 0) {
+    showToast(`Frist verpasst: ${deskMissed[0].title} (-4 Ruf).`);
+  }
+  const res = endMonth(ui.game);
+  ensureDeskState(ui.game);
+  ui.weekInMonth = 1;
+  ui.tickerIndex = 0;
+
+  const rep = res.report || ui.game.monthReport;
+  const finishedMonth = rep?.lastMonth || Math.max(1, ui.game.month - 1);
+  const isQuarterly = finishedMonth % 3 === 0;
+  const isCrisis = Boolean(
+    res.gameOver ||
+      rep?.bankrupt ||
+      (rep?.hasCompany && rep.cashAfter < 0) ||
+      (rep?.privateRunway != null && rep.privateRunway < 2)
+  );
+  const shouldOpenModal = Boolean(
+    res.gameOver ||
+      isQuarterly ||
+      isCrisis ||
+      ui.alwaysShowMonthReport ||
+      !rep?.hasCompany
+  );
+
+  if (rep?.hasCompany) {
+    ui.lastQuietMonthBanner = {
+      month: finishedMonth,
+      cashDelta: rep.cashDelta || 0,
+      cashAfter: rep.cashAfter ?? ui.game.cash,
+      customersDelta: (rep.customersAfter ?? ui.game.customers) - (rep.customersBefore ?? ui.game.customers)
+    };
+  }
+
+  if (shouldOpenModal) {
+    ui.modal = 'month-report';
+    if (fromAutoPulse) ui.simSpeed = 0;
+  } else {
+    ui.modal = null;
+    if (rep?.hasCompany) {
+      const sign = (rep.cashDelta || 0) >= 0 ? '+' : '';
+      spawnFloatText(`Monat ${finishedMonth}: ${sign}${formatEUR(rep.cashDelta || 0)}`, (rep.cashDelta || 0) >= 0 ? 'gain' : 'loss');
+    }
+  }
+
+  saveGame();
+  if (res.gameOver) {
+    ui.simSpeed = 0;
+    playTone('warn');
+    clearSavedGame();
+    ui.screen = 'gameover';
+    await submitScoreOnce();
+  } else {
+    playTone('month', ui.game.engagement?.streak || 0);
+    applyMonthMilestones([res.engagement]);
+    if (ui.game.pendingEventModal || ui.game.pendingInvestorModal || ui.game.pendingIllnessChoice) {
+      ui.simSpeed = 0;
+    }
+  }
+  render();
 }
 
 function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false, carryWealth = 15000) {
@@ -6395,6 +6985,13 @@ function startGameFromSetup(incorporateImmediate = false, turnaroundMode = false
   ui.game.engagement.victoryGoal = ui.setup.victoryGoal || 'sandbox';
   applyDynastyBonusesToNewGame(ui.game, ui.dynasty);
   ui.elevatorFloor = 1;
+  ui.activeRoomId = 'lab';
+  ui.mobileDockOpen = false;
+  ui.lastQuietMonthBanner = null;
+  ui.launchShowdown = null;
+  ui.simSpeed = 0;
+  ui.weekInMonth = 1;
+  ui.roomBubbles = {};
   ui.scoreSubmitted = false;
   ui.hudMenuOpen = false;
   ui.speedMenuOpen = false;
@@ -6602,30 +7199,37 @@ document.addEventListener('click', async (e) => {
       }
       break;
 
-    // NAVIGATION
+    // NAVIGATION (Split-Screen Kontor-Cockpit: kein Seitenwechsel für HQ-Räume!)
     case 'enter-room': {
-      if (!ui.game || ui.elevatorMoving) break;
-      const targetFloor = Number(el.dataset.floor) || 1;
+      if (!ui.game) break;
       const roomId = el.dataset.room;
-      if (getRoomUnlockChapter(ui.game, roomId)) break;
+      if (!selectKontorRoom(roomId, { openMobile: true })) break;
       playTone('click');
-      ui.roomBubbleOverride = null;
-      ui.hideBubble = false;
-      if (ui.elevatorFloor !== targetFloor) {
-        ui.elevatorFloor = targetFloor;
-        ui.elevatorMoving = true;
-        render();
-        setTimeout(() => {
-          ui.elevatorMoving = false;
-          if (ui.game) ui.game.view = roomId;
-          render();
-        }, 340);
-      } else {
-        ui.game.view = roomId;
-        render();
-      }
+      render();
       break;
     }
+    case 'close-mobile-dock':
+      playTone('click');
+      ui.mobileDockOpen = false;
+      render();
+      break;
+    case 'toggle-ledger-panel':
+      playTone('click');
+      ui.ledgerExpanded = !ui.ledgerExpanded;
+      render();
+      break;
+    case 'dismiss-quiet-month-banner':
+      playTone('click');
+      ui.lastQuietMonthBanner = null;
+      render();
+      break;
+    case 'toggle-always-month-report':
+      ui.alwaysShowMonthReport = !ui.alwaysShowMonthReport;
+      try { localStorage.setItem('gw_always_month_dialog', ui.alwaysShowMonthReport ? '1' : '0'); } catch {}
+      playTone('click');
+      showToast(ui.alwaysShowMonthReport ? 'Monatsbericht öffnet nun jeden Monat automatisch.' : 'Monatsbericht öffnet nur noch bei Quartal, Krise oder auf Klick.');
+      render();
+      break;
     case 'search-investor':
       if (ui.game) {
         const res = searchForInvestors(ui.game, el.dataset.profile);
@@ -6836,15 +7440,17 @@ document.addEventListener('click', async (e) => {
     case 'quick-nav':
       if (ui.game) {
         playTone('click');
-        ui.game.view = el.dataset.room;
+        if (!selectKontorRoom(el.dataset.room, { openMobile: true })) {
+          ui.game.view = el.dataset.room;
+        }
         render();
       }
       break;
     case 'quick-bank-tab':
       if (ui.game) {
         playTone('click');
-        ui.game.view = 'bank';
         ui.game.bankSubTab = el.dataset.tab;
+        selectKontorRoom('bank', { openMobile: true });
         render();
       }
       break;
@@ -6858,6 +7464,7 @@ document.addEventListener('click', async (e) => {
     case 'back-to-tower':
       if (ui.game) {
         playTone('click');
+        ui.mobileDockOpen = false;
         ui.game.view = ui.game.lifecycle?.enabled && !ui.game.lifecycle.hasBigCompany ? 'life-hub' : 'tower';
         render();
       }
@@ -7388,10 +7995,23 @@ document.addEventListener('click', async (e) => {
         render();
       }
       break;
+    case 'set-sim-speed': {
+      const spd = Math.max(0, Math.min(2, Number(el.dataset.speed || 0)));
+      ui.simSpeed = spd;
+      playTone('click');
+      if (spd > 0 && ui.game) {
+        triggerRoomLiveBubble(ui.activeRoomId || 'lab', spd === 2 ? 'Doppeltes Tempo aktiv!' : 'Wochen-Puls läuft!');
+      }
+      render();
+      break;
+    }
     case 'room-act':
       if (ui.game) {
         const res = executeRoomAction(ui.game, el.dataset.room, el.dataset.id);
         playTone(res.ok ? 'action' : 'warn');
+        if (res.ok) {
+          triggerRoomLiveBubble(el.dataset.room);
+        }
         if (res.message) showToast(res.message);
         saveGame();
         render();
@@ -7978,7 +8598,6 @@ document.addEventListener('click', async (e) => {
     case 'end-month':
     case 'confirm-end-month-go':
       if (ui.game) {
-        // Aktuelle Seite bleibt erhalten, damit man auf jeder Ansicht nahtlos den Monat abschließen kann!
         if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) break;
         const skipApGuard = act === 'confirm-end-month-go' || (() => { try { return localStorage.getItem('gw_skip_ap_confirm') === '1'; } catch { return false; } })();
         const hasBigCompanyNow = !ui.game.lifecycle?.enabled || Boolean(ui.game.lifecycle.hasBigCompany);
@@ -7988,25 +8607,8 @@ document.addEventListener('click', async (e) => {
           render();
           break;
         }
-        const v22End = ensureV22State(ui.game);
-        if (v22End.tutorial.active) {
-          v22End.tutorial.active = false;
-          v22End.tutorial.dismissed = true;
-        }
-        const res = endMonth(ui.game);
-        ui.tickerIndex = 0;
-        ui.modal = 'month-report';
-        saveGame();
-        if (res.gameOver) {
-          playTone('warn');
-          clearSavedGame();
-          ui.screen = 'gameover';
-          await submitScoreOnce();
-        } else {
-          playTone('month', ui.game.engagement?.streak || 0);
-          applyMonthMilestones([res.engagement]);
-        }
-        render();
+        ui.modal = null;
+        await completeSingleMonthEnd({ fromAutoPulse: false });
       }
       break;
     case 'resolve-event':
@@ -8242,17 +8844,82 @@ document.addEventListener('click', async (e) => {
       playTone('click');
       render();
       break;
+    case 'desk-accept-order':
+      if (ui.game) {
+        const res = acceptDeskOrder(ui.game, el.dataset.id);
+        playTone(res.ok ? 'action' : 'warn');
+        if (res.message) showToast(res.message);
+        saveGame();
+        render();
+      }
+      break;
+    case 'desk-dismiss-order':
+      if (ui.game) {
+        const res = dismissDeskOrder(ui.game, el.dataset.id);
+        playTone('click');
+        if (res.message) showToast(res.message);
+        saveGame();
+        render();
+      }
+      break;
+    case 'desk-work-order':
+      if (ui.game) {
+        const res = workOnDeskOrder(ui.game, el.dataset.id);
+        playTone(res.ok ? (res.completed ? 'win' : 'action') : 'warn');
+        if (res.completed && res.order) {
+          spawnConfetti();
+          spawnFloatText(`+${formatCompactEUR(res.order.rewardCash)} · +${res.order.rewardCustomers} Kunden`, 'gain');
+        }
+        if (res.message) showToast(res.message);
+        saveGame();
+        render();
+      }
+      break;
+    case 'open-launch-showdown':
     case 'launch-sector-release':
       if (ui.game) {
-        const res = launchSectorRelease(ui.game);
+        const info = getLaunchShowdownReadiness(ui.game);
+        if (!info.ready) {
+          playTone('warn');
+          showToast(`Noch nicht bereit (${info.progress}/${info.target} Entwicklungs-Schritte im Labor).`);
+          break;
+        }
+        ui.simSpeed = 0;
+        ui.launchShowdown = {
+          phase: 'config',
+          kind: info.kind,
+          label: info.label,
+          title: info.title,
+          qualityFocus: 65,
+          hypeFocus: 55,
+          result: null
+        };
+        playTone('click');
+        render();
+      }
+      break;
+    case 'close-launch-showdown':
+      playTone('click');
+      ui.launchShowdown = null;
+      render();
+      break;
+    case 'execute-launch-showdown':
+      if (ui.game && ui.launchShowdown) {
+        const res = executeLaunchShowdown(ui.game, {
+          title: ui.launchShowdown.title,
+          qualityFocus: ui.launchShowdown.qualityFocus,
+          hypeFocus: ui.launchShowdown.hypeFocus
+        });
         if (!res.ok) {
           playTone('warn');
           showToast(res.message);
+          render();
         } else {
+          ui.launchShowdown = { ...ui.launchShowdown, phase: 'result', result: res.result };
           playTone('win');
-          spawnConfetti(true);
+          spawnConfetti(res.result.avgScore >= 80);
+          spawnFloatText(`Launch ${res.result.avgScore}/100 · +${formatCompactEUR(res.result.revenue)}`, 'gain');
           saveGame();
-          showToast(res.message);
           render();
         }
       }
@@ -8664,6 +9331,7 @@ document.addEventListener('click', async (e) => {
       v22.tutorial.active = false;
       v22.tutorial.completed = true;
       v22.tutorial.dismissed = true;
+      ui.noraDockOpen = false;
       ui.modal = null;
       saveGame();
       playTone('win');
@@ -9151,6 +9819,7 @@ document.addEventListener('keydown', (e) => {
     ui.showQuitConfirmModal = false;
     ui.selectedEmpId = null;
     ui.inspectContractDeal = null;
+    ui.launchShowdown = null;
     ui.modal = null;
     if (ui.game) {
       const v22Esc = ensureV22State(ui.game);
@@ -9180,6 +9849,16 @@ document.addEventListener('keydown', (e) => {
   if (document.querySelector('#month-report[open], dialog[data-game-dialog][open]')) return;
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'A' && ui.screen === 'play' && ui.game && !ui.modal && !ui.launchShowdown && !ui.showNovaModal && !ui.game.pendingEventModal && !ui.game.pendingInvestorModal) {
+    const hasBigCo = !ui.game.lifecycle?.enabled || Boolean(ui.game.lifecycle.hasBigCompany);
+    if (hasBigCo) {
+      e.preventDefault();
+      ui.simSpeed = ui.simSpeed > 0 ? 0 : 1;
+      playTone('click');
+      render();
+      return;
+    }
+  }
   if (['1', '2', '3', '4', '5'].includes(e.key) && ui.screen === 'play' && ui.game && !ui.modal && !ui.game.pendingEventModal) {
     const btns = document.querySelectorAll('.tycoon-hud__worlds .hud-world-btn, .topbar-segments .seg-btn');
     const target = btns[Number(e.key) - 1];

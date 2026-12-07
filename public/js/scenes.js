@@ -319,10 +319,10 @@ export function renderLifecycleHubSceneSVG(lc, life, founderName = 'Alex', ageLa
 
   const imgSrc =
     phase === 'youth'
-      ? './assets/scene_teen_room.jpg'
+      ? './assets/scene_kontor_youth.svg'
       : phase === 'education'
-        ? './assets/scene_campus_edu.jpg'
-        : './assets/scene_home_villa.jpg';
+        ? './assets/scene_kontor_youth.svg'
+        : './assets/scene_kontor_home.svg';
 
   const title =
     phase === 'youth'

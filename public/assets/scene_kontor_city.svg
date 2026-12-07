@@ -1,0 +1,280 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Sonniges deutsches Kontor-Viertel am Kanal">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e9dec8"/>
+      <stop offset="48%" stop-color="#f5ecd9"/>
+      <stop offset="100%" stop-color="#f9f3e6"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="78%" cy="22%" r="34%">
+      <stop offset="0%" stop-color="#fff7dc" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#ecc87e" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ecc87e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#335c54"/>
+      <stop offset="45%" stop-color="#254842"/>
+      <stop offset="100%" stop-color="#19332e"/>
+    </linearGradient>
+    <linearGradient id="brickMain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b95838"/>
+      <stop offset="100%" stop-color="#8f3c22"/>
+    </linearGradient>
+    <linearGradient id="brickWarm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c97149"/>
+      <stop offset="100%" stop-color="#a14b2b"/>
+    </linearGradient>
+    <linearGradient id="plasterCream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7efe1"/>
+      <stop offset="100%" stop-color="#e3d3b8"/>
+    </linearGradient>
+    <linearGradient id="plasterSage" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d7dfd4"/>
+      <stop offset="100%" stop-color="#b5c4b3"/>
+    </linearGradient>
+    <linearGradient id="roofTerra" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b64d2a"/>
+      <stop offset="100%" stop-color="#7c2f17"/>
+    </linearGradient>
+    <linearGradient id="copperRoof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5d8b78"/>
+      <stop offset="100%" stop-color="#2c5345"/>
+    </linearGradient>
+    <linearGradient id="windowGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fdf1cc"/>
+      <stop offset="100%" stop-color="#e4b96a"/>
+    </linearGradient>
+    <linearGradient id="windowDay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#263e38"/>
+      <stop offset="100%" stop-color="#182824"/>
+    </linearGradient>
+    <pattern id="brickTex" width="24" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6 H24 M12 0 V6 M0 6 V12 M24 6 V12" stroke="#6f2814" stroke-opacity="0.16" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Himmel & Sonne -->
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <rect width="1280" height="520" fill="url(#sunGlow)"/>
+  <circle cx="998" cy="156" r="46" fill="#f7e1a8" opacity="0.9"/>
+
+  <!-- Sanfte Wolken -->
+  <g fill="#fcf8ef" opacity="0.72">
+    <path d="M120 138 Q148 112 186 122 Q216 102 254 122 Q284 122 294 142 H112 Z"/>
+    <path d="M510 108 Q544 82 590 92 Q625 76 664 98 Q696 98 706 116 H502 Z"/>
+    <path d="M1040 198 Q1072 174 1114 184 Q1148 172 1178 192 Q1200 194 1210 208 H1032 Z"/>
+  </g>
+
+  <!-- Ferne Stadtsilhouette & Kirchturm (Patina-Kupfer) -->
+  <g opacity="0.45">
+    <rect x="40" y="330" width="140" height="190" fill="#c9baa0"/>
+    <polygon points="180,360 220,310 260,360" fill="#bca98d"/>
+    <rect x="180" y="360" width="120" height="160" fill="#cbbca2"/>
+    <!-- Kupfer-Kirchturm -->
+    <polygon points="348,142 364,256 332,256" fill="url(#copperRoof)"/>
+    <rect x="334" y="256" width="28" height="264" fill="#b7a488"/>
+    <rect x="342" y="280" width="12" height="28" rx="6" fill="#776853"/>
+    <!-- Fernsehturm-Anklang im Hintergrund -->
+    <line x1="876" y1="128" x2="876" y2="390" stroke="#9e8f79" stroke-width="5"/>
+    <circle cx="876" cy="212" r="18" fill="#b7a68d"/>
+    <rect x="866" y="230" width="20" height="160" fill="#bfb097"/>
+    <!-- Baukran im Hintergrund (Wachstum) -->
+    <g stroke="#b87a3d" stroke-width="3" fill="none">
+      <line x1="1084" y1="226" x2="1084" y2="410"/>
+      <line x1="1012" y1="242" x2="1156" y2="242"/>
+      <line x1="1084" y1="226" x2="1012" y2="242"/>
+      <line x1="1084" y1="226" x2="1156" y2="242"/>
+      <line x1="1026" y1="242" x2="1026" y2="294" stroke-width="1.5"/>
+    </g>
+  </g>
+
+  <!-- Links: Gründerzeit-Eckhaus (Salbei-Putz) -->
+  <g>
+    <polygon points="-10,272 110,206 236,272" fill="url(#roofTerra)"/>
+    <rect x="0" y="270" width="228" height="268" fill="url(#plasterSage)" stroke="#233730" stroke-opacity="0.22" stroke-width="2"/>
+    <rect x="0" y="264" width="234" height="12" fill="#e9dec8"/>
+    <rect x="0" y="346" width="228" height="7" fill="#eef4eb" opacity="0.7"/>
+    <rect x="0" y="424" width="228" height="7" fill="#eef4eb" opacity="0.7"/>
+    <!-- Fenster -->
+    <g fill="url(#windowDay)" stroke="#f6f1e6" stroke-width="2.5">
+      <rect x="26" y="290" width="36" height="46" rx="4"/><rect x="86" y="290" width="36" height="46" rx="4"/><rect x="148" y="290" width="36" height="46" rx="4"/>
+      <rect x="26" y="366" width="36" height="46" rx="4"/><rect x="86" y="366" width="36" height="46" rx="4" fill="url(#windowGlow)"/><rect x="148" y="366" width="36" height="46" rx="4"/>
+      <rect x="26" y="446" width="36" height="54" rx="18 18 0 0"/><rect x="148" y="446" width="36" height="54" rx="18 18 0 0"/>
+    </g>
+    <!-- Eingangsbogen -->
+    <path d="M84 538 V468 A22 22 0 0 1 128 468 V538 Z" fill="#1d352d" stroke="#f5eee1" stroke-width="3"/>
+    <rect x="92" y="486" width="28" height="52" fill="#8f4f2a"/>
+  </g>
+
+  <!-- Zweites Haus: Klassisches Hamburger Kontorhaus (Backstein mit Treppengiebel) -->
+  <g>
+    <!-- Treppengiebel -->
+    <path d="M224 274 H252 V244 H284 V216 H322 V190 H374 V216 H412 V244 H444 V274 H472 V538 H224 Z" fill="url(#brickMain)"/>
+    <path d="M224 274 H252 V244 H284 V216 H322 V190 H374 V216 H412 V244 H444 V274 H472 V538 H224 Z" fill="url(#brickTex)"/>
+    <!-- Giebelkanten Sandstein -->
+    <path d="M224 274 H252 V244 H284 V216 H322 V190 H374 V216 H412 V244 H444 V274 H472" fill="none" stroke="#efe4ce" stroke-width="4"/>
+    <!-- Große Kontor-Bogenfenster -->
+    <g stroke="#241c17" stroke-width="2.5">
+      <rect x="330" y="216" width="36" height="42" rx="18 18 2 2" fill="url(#windowGlow)"/>
+      <rect x="250" y="294" width="44" height="56" rx="6" fill="url(#windowDay)"/>
+      <rect x="308" y="294" width="80" height="56" rx="6" fill="url(#windowGlow)"/>
+      <rect x="402" y="294" width="44" height="56" rx="6" fill="url(#windowDay)"/>
+      <rect x="250" y="370" width="44" height="56" rx="6" fill="url(#windowGlow)"/>
+      <rect x="308" y="370" width="80" height="56" rx="6" fill="url(#windowDay)"/>
+      <rect x="402" y="370" width="44" height="56" rx="6" fill="url(#windowGlow)"/>
+    </g>
+    <!-- Fenstersprossen -->
+    <g stroke="#231c17" stroke-width="1.5" opacity="0.65">
+      <line x1="348" y1="294" x2="348" y2="350"/><line x1="308" y1="322" x2="388" y2="322"/>
+      <line x1="348" y1="370" x2="348" y2="426"/><line x1="308" y1="398" x2="388" y2="398"/>
+    </g>
+    <!-- Markise Kieferngrün im Erdgeschoss -->
+    <polygon points="244,458 452,458 462,482 234,482" fill="#1d4d3e"/>
+    <path d="M234 482 Q248 492 262 482 Q276 492 290 482 Q304 492 318 482 Q332 492 346 482 Q360 492 374 482 Q388 492 402 482 Q416 492 430 482 Q444 492 462 482" fill="#163b2f"/>
+    <rect x="256" y="482" width="184" height="56" fill="#23352f"/>
+    <rect x="268" y="492" width="66" height="38" fill="url(#windowGlow)" opacity="0.88"/>
+    <rect x="362" y="492" width="66" height="38" fill="url(#windowGlow)" opacity="0.88"/>
+  </g>
+
+  <!-- ZENTRALES HAUPT-KONTOR (GründerWerk Zentrale - Creme-Putz & Backstein-Sockel + Kupferdach) -->
+  <g>
+    <!-- Mansard-Kupferdach -->
+    <polygon points="468,248 518,176 762,176 812,248" fill="url(#copperRoof)"/>
+    <rect x="518" y="170" width="244" height="10" rx="3" fill="#234338"/>
+    <!-- Dachgauben -->
+    <g fill="#f6efe2" stroke="#254338" stroke-width="2">
+      <rect x="556" y="196" width="38" height="36" rx="19 19 0 0"/>
+      <rect x="621" y="192" width="38" height="40" rx="19 19 0 0"/>
+      <rect x="686" y="196" width="38" height="36" rx="19 19 0 0"/>
+    </g>
+    <g fill="url(#windowGlow)">
+      <rect x="564" y="204" width="22" height="26" rx="11 11 0 0"/>
+      <rect x="629" y="200" width="22" height="30" rx="11 11 0 0"/>
+      <rect x="694" y="204" width="22" height="26" rx="11 11 0 0"/>
+    </g>
+    <!-- Hauptfassade -->
+    <rect x="472" y="248" width="336" height="290" fill="url(#plasterCream)"/>
+    <!-- Vertikale Backstein-Lisenen -->
+    <rect x="472" y="248" width="24" height="290" fill="url(#brickWarm)"/>
+    <rect x="784" y="248" width="24" height="290" fill="url(#brickWarm)"/>
+    <!-- Gesimse -->
+    <rect x="466" y="244" width="348" height="12" fill="#e2d1b3"/>
+    <rect x="472" y="338" width="336" height="8" fill="#d8c5a3"/>
+    <rect x="472" y="428" width="336" height="10" fill="#c9b28d"/>
+    <!-- Backstein-Sockel -->
+    <rect x="472" y="438" width="336" height="100" fill="url(#brickMain)"/>
+    <rect x="472" y="438" width="336" height="100" fill="url(#brickTex)"/>
+
+    <!-- Hohe Industrie-Bogenfenster (2 Etagen) -->
+    <g stroke="#1f312b" stroke-width="2.5">
+      <!-- Etage 2 -->
+      <rect x="516" y="268" width="66" height="58" rx="6" fill="url(#windowGlow)"/>
+      <rect x="607" y="268" width="66" height="58" rx="6" fill="url(#windowDay)"/>
+      <rect x="698" y="268" width="66" height="58" rx="6" fill="url(#windowGlow)"/>
+      <!-- Etage 1 -->
+      <rect x="516" y="356" width="66" height="60" rx="6" fill="url(#windowDay)"/>
+      <rect x="607" y="356" width="66" height="60" rx="6" fill="url(#windowGlow)"/>
+      <rect x="698" y="356" width="66" height="60" rx="6" fill="url(#windowDay)"/>
+    </g>
+    <!-- Feine Sprossen -->
+    <g stroke="#1f312b" stroke-width="1.5" opacity="0.65">
+      <line x1="549" y1="268" x2="549" y2="326"/><line x1="516" y1="297" x2="582" y2="297"/>
+      <line x1="640" y1="268" x2="640" y2="326"/><line x1="607" y1="297" x2="673" y2="297"/>
+      <line x1="731" y1="268" x2="731" y2="326"/><line x1="698" y1="297" x2="764" y2="297"/>
+      <line x1="549" y1="356" x2="549" y2="416"/><line x1="516" y1="386" x2="582" y2="386"/>
+      <line x1="640" y1="356" x2="640" y2="416"/><line x1="607" y1="386" x2="673" y2="386"/>
+      <line x1="731" y1="356" x2="731" y2="416"/><line x1="698" y1="386" x2="764" y2="386"/>
+    </g>
+    <!-- Zentrales Messing-Kontorportal (ohne Text) -->
+    <path d="M598 538 V474 A42 42 0 0 1 682 474 V538 Z" fill="#182a24" stroke="#e4c385" stroke-width="3.5"/>
+    <rect x="614" y="482" width="24" height="56" fill="#2c4e43"/>
+    <rect x="642" y="482" width="24" height="56" fill="#2c4e43"/>
+    <circle cx="640" cy="462" r="7" fill="#e4c385"/>
+    <!-- Erdgeschoss-Rundbogenfenster -->
+    <path d="M518 518 V474 A26 26 0 0 1 570 474 V518 Z" fill="url(#windowGlow)" stroke="#1f312b" stroke-width="2.5"/>
+    <path d="M710 518 V474 A26 26 0 0 1 762 474 V518 Z" fill="url(#windowGlow)" stroke="#1f312b" stroke-width="2.5"/>
+  </g>
+
+  <!-- Rechts: Speicher-Loft & Modernes Holzhaus -->
+  <g>
+    <polygon points="808,288 920,214 1032,288" fill="url(#roofTerra)"/>
+    <rect x="808" y="286" width="224" height="252" fill="url(#brickWarm)"/>
+    <rect x="808" y="286" width="224" height="252" fill="url(#brickTex)"/>
+    <!-- Dach-Solarmodule (dezent integriert) -->
+    <polygon points="852,262 920,224 988,262 988,274 852,274" fill="#26404a" stroke="#e8dcc6" stroke-width="2"/>
+    <g fill="url(#windowDay)" stroke="#f3e9d6" stroke-width="2.5">
+      <rect x="832" y="310" width="44" height="52" rx="4"/><rect x="898" y="310" width="44" height="52" rx="4" fill="url(#windowGlow)"/><rect x="964" y="310" width="44" height="52" rx="4"/>
+      <rect x="832" y="384" width="44" height="52" rx="4" fill="url(#windowGlow)"/><rect x="898" y="384" width="44" height="52" rx="4"/><rect x="964" y="384" width="44" height="52" rx="4" fill="url(#windowGlow)"/>
+    </g>
+    <!-- Rechts außen: Warmes Stadt-Atelier -->
+    <polygon points="1030,308 1160,248 1290,308" fill="url(#copperRoof)"/>
+    <rect x="1032" y="306" width="248" height="232" fill="url(#plasterCream)"/>
+    <g fill="url(#windowDay)" stroke="#233730" stroke-width="2.5">
+      <rect x="1062" y="330" width="76" height="62" rx="6" fill="url(#windowGlow)"/>
+      <rect x="1166" y="330" width="76" height="62" rx="6"/>
+      <rect x="1062" y="416" width="76" height="62" rx="6"/>
+      <rect x="1166" y="416" width="76" height="62" rx="6" fill="url(#windowGlow)"/>
+    </g>
+  </g>
+
+  <!-- Kaimauer & Promenade -->
+  <rect x="0" y="534" width="1280" height="32" fill="#d9cab0"/>
+  <rect x="0" y="534" width="1280" height="6" fill="#f3ead8"/>
+  <rect x="0" y="566" width="1280" height="20" fill="#8b7a62"/>
+
+  <!-- Boulevard-Bäume (Kieferngrün & warmes Laub) -->
+  <g>
+    <!-- Baum links -->
+    <rect x="192" y="492" width="12" height="56" rx="4" fill="#6b4423"/>
+    <circle cx="198" cy="468" r="38" fill="#1d4d3e"/>
+    <circle cx="174" cy="482" r="26" fill="#2c6b54"/>
+    <circle cx="220" cy="484" r="24" fill="#3a7d62"/>
+    <!-- Baum Mitte-Links -->
+    <rect x="462" y="500" width="10" height="48" rx="4" fill="#6b4423"/>
+    <circle cx="467" cy="480" r="30" fill="#255a48"/>
+    <circle cx="484" cy="492" r="20" fill="#3b7a60"/>
+    <!-- Baum Mitte-Rechts -->
+    <rect x="802" y="496" width="12" height="52" rx="4" fill="#6b4423"/>
+    <circle cx="808" cy="474" r="34" fill="#1d4d3e"/>
+    <circle cx="786" cy="488" r="24" fill="#326f57"/>
+    <circle cx="828" cy="486" r="22" fill="#4f8b67"/>
+    <!-- Baum rechts -->
+    <rect x="1028" y="490" width="12" height="58" rx="4" fill="#6b4423"/>
+    <circle cx="1034" cy="466" r="40" fill="#1f5141"/>
+    <circle cx="1058" cy="480" r="26" fill="#37765c"/>
+    <circle cx="1010" cy="482" r="22" fill="#c77a3a" opacity="0.72"/>
+  </g>
+
+  <!-- Promenaden-Laternen (Messing) -->
+  <g stroke="#24332d" stroke-width="3">
+    <line x1="348" y1="538" x2="348" y2="482"/><circle cx="348" cy="476" r="7" fill="#fce4a6" stroke="#c89c4d" stroke-width="2"/>
+    <line x1="640" y1="538" x2="640" y2="482"/><circle cx="640" cy="476" r="7" fill="#fce4a6" stroke="#c89c4d" stroke-width="2"/>
+    <line x1="924" y1="538" x2="924" y2="482"/><circle cx="924" cy="476" r="7" fill="#fce4a6" stroke="#c89c4d" stroke-width="2"/>
+  </g>
+
+  <!-- Kanalwasser mit warmen Spiegelungen -->
+  <rect x="0" y="586" width="1280" height="134" fill="url(#water)"/>
+  <g opacity="0.22">
+    <rect x="260" y="600" width="180" height="8" rx="4" fill="#f7dba0"/>
+    <rect x="510" y="604" width="260" height="10" rx="5" fill="#f7dba0"/>
+    <rect x="560" y="628" width="170" height="7" rx="3.5" fill="#f7dba0"/>
+    <rect x="860" y="612" width="210" height="8" rx="4" fill="#e6aa68"/>
+    <rect x="140" y="654" width="290" height="6" rx="3" fill="#9bc2b3"/>
+    <rect x="740" y="668" width="320" height="6" rx="3" fill="#9bc2b3"/>
+  </g>
+
+  <!-- Kleines Holz-Boot auf dem Kanal -->
+  <g transform="translate(886, 616)">
+    <path d="M0 16 L18 32 H112 L134 12 Z" fill="#8f4a27" stroke="#f0dec0" stroke-width="2"/>
+    <rect x="42" y="2" width="44" height="14" rx="4" fill="#f4ebd9"/>
+    <rect x="50" y="6" width="12" height="7" rx="2" fill="#234139"/>
+    <rect x="68" y="6" width="12" height="7" rx="2" fill="#234139"/>
+    <path d="M-18 36 Q60 44 152 34" fill="none" stroke="#c8dfd5" stroke-opacity="0.45" stroke-width="2.5"/>
+  </g>
+
+  <!-- Elegante Backstein-Kanalbrücke links -->
+  <g>
+    <path d="M0 578 H292 V638 H248 C238 598 158 598 148 638 H92 C82 598 12 598 0 638 Z" fill="#9b4628"/>
+    <rect x="0" y="572" width="298" height="10" fill="#e8dbc4"/>
+    <line x1="0" y1="564" x2="296" y2="564" stroke="#22362f" stroke-width="3"/>
+  </g>
+</svg>

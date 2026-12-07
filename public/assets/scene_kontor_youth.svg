@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Sonniges Altbau-Arbeitszimmer mit Eichenschreibtisch und Blick über Dächer">
+  <defs>
+    <linearGradient id="yWall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6efe2"/>
+      <stop offset="100%" stop-color="#e5d6bd"/>
+    </linearGradient>
+    <linearGradient id="ySky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e7d9bf"/>
+      <stop offset="65%" stop-color="#f8eed7"/>
+      <stop offset="100%" stop-color="#fcebc4"/>
+    </linearGradient>
+    <linearGradient id="yOak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#bd844e"/>
+      <stop offset="50%" stop-color="#cfa06a"/>
+      <stop offset="100%" stop-color="#a86f3c"/>
+    </linearGradient>
+    <linearGradient id="ySunBeam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff4ce" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#fff4ce" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Warme Altbau-Wand & Boden -->
+  <rect width="1280" height="536" fill="url(#yWall)"/>
+  <rect x="0" y="536" width="1280" height="184" fill="#c79e6d"/>
+  <g stroke="#9b7042" stroke-opacity="0.35" stroke-width="2">
+    <line x1="0" y1="572" x2="1280" y2="572"/><line x1="0" y1="614" x2="1280" y2="614"/><line x1="0" y1="664" x2="1280" y2="664"/>
+  </g>
+  <!-- Fußleiste -->
+  <rect x="0" y="524" width="1280" height="16" fill="#faf4e8"/>
+
+  <!-- Großes Altbau-Bogenfenster mit Blick auf Terrakotta-Dächer -->
+  <g>
+    <rect x="488" y="64" width="444" height="368" rx="18 18 4 4" fill="url(#ySky)" stroke="#21352e" stroke-width="10"/>
+    <circle cx="826" cy="144" r="36" fill="#f5d58e" opacity="0.88"/>
+    <!-- Dächer draußen -->
+    <polygon points="494,358 560,296 636,358" fill="#b4502d"/>
+    <rect x="502" y="356" width="124" height="72" fill="#e9dac0"/>
+    <polygon points="622,340 724,264 824,340" fill="#9c3f20"/>
+    <rect x="634" y="338" width="178" height="90" fill="#c8744e"/>
+    <polygon points="798,358 874,296 930,358" fill="#467262"/>
+    <rect x="808" y="356" width="118" height="72" fill="#f3e7d2"/>
+    <!-- Fenster-Sprossen -->
+    <line x1="710" y1="64" x2="710" y2="432" stroke="#21352e" stroke-width="8"/>
+    <line x1="488" y1="214" x2="932" y2="214" stroke="#21352e" stroke-width="7"/>
+    <!-- Fensterbank -->
+    <rect x="472" y="428" width="476" height="18" rx="4" fill="#f7f0e2" stroke="#cab798" stroke-width="2"/>
+  </g>
+
+  <!-- Sonnenstrahl quer durch den Raum -->
+  <polygon points="492,214 928,214 1140,720 340,720" fill="url(#ySunBeam)"/>
+
+  <!-- Links: Eichen-Bücherregal & Kork-Pinnwand (abstrakte Skizzen, null Text) -->
+  <g>
+    <rect x="74" y="102" width="334" height="214" rx="10" fill="#c99b6a" stroke="#7d532b" stroke-width="6"/>
+    <!-- Pinn-Karten ohne Text -->
+    <rect x="102" y="128" width="76" height="62" rx="4" fill="#fbf7ee" transform="rotate(-3 140 159)"/>
+    <path d="M114 174 L132 154 L148 164 L166 142" fill="none" stroke="#1d4d3e" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="140" cy="132" r="5" fill="#b74828"/>
+
+    <rect x="200" y="132" width="86" height="68" rx="4" fill="#f2ead9" transform="rotate(2 243 166)"/>
+    <rect x="214" y="152" width="16" height="34" rx="2" fill="#1d4d3e"/>
+    <rect x="236" y="144" width="16" height="42" rx="2" fill="#c45d3a"/>
+    <rect x="258" y="160" width="16" height="26" rx="2" fill="#d99a3c"/>
+    <circle cx="244" cy="136" r="5" fill="#1d4d3e"/>
+
+    <rect x="306" y="136" width="78" height="92" rx="4" fill="#fbf7ee"/>
+    <circle cx="345" cy="176" r="22" fill="none" stroke="#c45d3a" stroke-width="5"/>
+    <path d="M345 154 A22 22 0 0 1 367 176 L345 176 Z" fill="#1d4d3e"/>
+    <circle cx="345" cy="142" r="5" fill="#b74828"/>
+
+    <rect x="116" y="218" width="142" height="72" rx="4" fill="#e2ebdf" transform="rotate(-1 187 254)"/>
+    <path d="M134 244 H240 M134 260 H212 M134 274 H228" stroke="#2d5748" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+  </g>
+
+  <!-- Rechts: Bücherregal mit Pflanzen -->
+  <g>
+    <rect x="988" y="114" width="224" height="14" rx="4" fill="#9c6739"/>
+    <rect x="988" y="214" width="224" height="14" rx="4" fill="#9c6739"/>
+    <rect x="988" y="314" width="224" height="14" rx="4" fill="#9c6739"/>
+    <!-- Bunte Leinenbücher (ohne Schrift) -->
+    <rect x="1008" y="148" width="20" height="66" rx="2" fill="#1d4d3e"/>
+    <rect x="1032" y="156" width="18" height="58" rx="2" fill="#c45d3a"/>
+    <rect x="1054" y="144" width="22" height="70" rx="2" fill="#2d4c5c"/>
+    <rect x="1080" y="160" width="16" height="54" rx="2" fill="#d99a3c"/>
+    <rect x="1126" y="162" width="58" height="52" rx="6" fill="#b75534"/>
+    <circle cx="1155" cy="148" r="24" fill="#2c6b52"/>
+    <circle cx="1136" cy="154" r="16" fill="#1d4d3e"/>
+
+    <rect x="1010" y="250" width="24" height="64" rx="2" fill="#7d4a26"/>
+    <rect x="1038" y="260" width="18" height="54" rx="2" fill="#1d4d3e"/>
+    <rect x="1060" y="246" width="20" height="68" rx="2" fill="#c45d3a"/>
+    <circle cx="1152" cy="276" r="28" fill="#e9dec7" stroke="#b99a62" stroke-width="3"/>
+    <ellipse cx="1152" cy="276" rx="28" ry="11" fill="none" stroke="#1d4d3e" stroke-width="2"/>
+  </g>
+
+  <!-- Massiver Eichen-Schreibtisch im Vordergrund -->
+  <g>
+    <rect x="150" y="476" width="980" height="28" rx="8" fill="url(#yOak)" stroke="#7c4e26" stroke-width="3"/>
+    <rect x="196" y="504" width="24" height="216" fill="#23332d"/>
+    <rect x="1060" y="504" width="24" height="216" fill="#23332d"/>
+
+    <!-- Eleganter Laptop (dunkles Kiefer-Aluminium, warmes Chart auf Screen) -->
+    <rect x="466" y="346" width="244" height="122" rx="10" fill="#20312b" stroke="#3c544b" stroke-width="3"/>
+    <rect x="478" y="358" width="220" height="98" rx="4" fill="#f7f1e4"/>
+    <path d="M498 436 L538 408 L576 418 L620 384 L676 374" fill="none" stroke="#1d4d3e" stroke-width="4" stroke-linecap="round"/>
+    <path d="M498 436 L538 408 L576 418 L620 384 L676 374 L676 444 L498 444 Z" fill="#1d4d3e" opacity="0.14"/>
+    <polygon points="436,476 740,476 720,468 456,468" fill="#596b63"/>
+
+    <!-- Messing-Architektenlampe -->
+    <ellipse cx="322" cy="472" rx="34" ry="8" fill="#b8883e"/>
+    <path d="M322 468 L286 382 L354 334" fill="none" stroke="#b8883e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M336 318 L392 346 L362 368 Z" fill="#1d4d3e" stroke="#b8883e" stroke-width="3"/>
+    <polygon points="362,368 392,346 446,472 346,472" fill="#ffe9a6" opacity="0.22"/>
+
+    <!-- Keramik-Kaffeebecher & Notizbuch -->
+    <rect x="762" y="438" width="38" height="38" rx="6" fill="#c45d3a"/>
+    <path d="M800 448 Q814 448 814 458 Q814 468 800 468" fill="none" stroke="#c45d3a" stroke-width="5"/>
+    <rect x="838" y="460" width="118" height="16" rx="3" fill="#1d4d3e"/>
+    <rect x="846" y="446" width="102" height="14" rx="3" fill="#f7efe0" stroke="#cbb898" stroke-width="2"/>
+
+    <!-- Zimmerpflanze im Terrakotta-Topf -->
+    <polygon points="1014,476 1074,476 1084,424 1004,424" fill="#b85432"/>
+    <circle cx="1044" cy="396" r="32" fill="#1d4d3e"/>
+    <circle cx="1018" cy="408" r="22" fill="#2f7056"/>
+    <circle cx="1068" cy="408" r="20" fill="#418365"/>
+  </g>
+</svg>

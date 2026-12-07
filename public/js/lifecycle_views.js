@@ -318,7 +318,7 @@ export function renderSchoolAndJobsView(g, m, renderTopGameBar) {
         </div>
 
         ${renderClayDioramaBanner({
-          imgSrc: './assets/scene_school_class.jpg',
+          imgSrc: './assets/scene_kontor_youth.svg',
           badgeLeft: lc.school.inSchool ? `${lc.school.gradeClass}. Klasse · Schnitt ${gpa.toFixed(2)}` : stripEmojis(deg.short),
           title: 'Schulalltag, Nebenjobs & erste Projektwerkstatt',
           subtitle: 'Arbeite auf deinen Wunschabschluss hin und baue dir erstes Startkapital auf.',
@@ -599,7 +599,7 @@ export function renderCareerAndEduView(g, m, renderTopGameBar) {
         </div>
 
         ${renderClayDioramaBanner({
-          imgSrc: './assets/scene_campus_edu.jpg',
+          imgSrc: './assets/scene_kontor_youth.svg',
           badgeLeft: stripEmojis(deg.label),
           title: 'Campus, Handwerkskammer & Berufseinstieg',
           subtitle: '13 Berufswege, Duales Studium, Zweiter Bildungsweg und der Schritt ins eigene Unternehmen.',

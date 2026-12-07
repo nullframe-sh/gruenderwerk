@@ -612,7 +612,7 @@ function renderKiezMapApp(g, m, ph, weather, isLc) {
   const hasBigCo = !isLc || g.lifecycle.hasBigCompany;
   return `
     <div class="phone-kiez-map">
-      <img src="./assets/scene_kiez_city.jpg" alt="Stadtkarte" width="320" height="176" class="phone-kiez-img" loading="lazy" />
+      <img src="./assets/scene_kontor_city.svg" alt="Stadtkarte" width="320" height="176" class="phone-kiez-img" loading="lazy" />
       ${
         isLc
           ? `<button type="button" class="kiez-pin" style="top:34%;left:18%;" data-action="open-view" data-view="${g.lifecycle.school.inSchool ? 'school' : 'education'}">

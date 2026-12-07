@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gruenderwerk-app-v22.8';
+const CACHE_NAME = 'gruenderwerk-app-v24.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -9,7 +9,11 @@ const CORE_ASSETS = [
   './manifest.webmanifest',
   './assets/app-icon.svg',
   './assets/world-map.svg',
+  './assets/scene_kontor_city.svg',
+  './assets/scene_kontor_home.svg',
+  './assets/scene_kontor_youth.svg',
   './js/app.js',
+  './js/desk_orders.js',
   './js/ui/icons.js',
   './js/engine.js',
   './js/data.js',

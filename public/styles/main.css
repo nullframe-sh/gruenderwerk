@@ -210,13 +210,13 @@ pre {
   position: sticky;
   top: 0;
   height: 100dvh;
-  background: #1d312b url('../assets/hero_city.jpg') center / cover no-repeat;
+  background: #1d312b url('../assets/scene_kontor_city.svg') center / cover no-repeat;
 }
 
 .start__art[data-art='studio'] { background-image: url('../assets/room_studio.jpg'); }
 .start__art[data-art='hype']   { background-image: url('../assets/room_hype.jpg'); }
-.start__art[data-art='kiez']   { background-image: url('../assets/scene_kiez_city.jpg'); }
-.start__art[data-art='teen']   { background-image: url('../assets/scene_teen_room.jpg'); }
+.start__art[data-art='kiez']   { background-image: url('../assets/scene_kontor_city.svg'); }
+.start__art[data-art='teen']   { background-image: url('../assets/scene_kontor_youth.svg'); }
 
 .start__caption {
   position: absolute;
