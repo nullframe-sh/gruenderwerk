@@ -191,7 +191,8 @@ const DRAMA_EVENTS = [
           { label: `❄️ Effizienz-Upgrade & Überschuss-PPA sichern (-${eur(cost)})`, text: 'Deine J/TH-Effizienz ist spitze! Während andere abschalten, wächst dein Marktanteil.', fx: { cash: -cost, hype: 10, rivalCustomersPct: -0.1, knowledge: 2, fame: 15 } },
           { label: '⚡ Volle Hashrate durchlaufen lassen (Risiko)', gamble: { chance: 0.55,
             win: { text: 'Der Bitcoin-Kurs zieht stark an — Rekordertrag im Pool!', fx: { cash: Math.round(cost * 2.2), hype: 12, fame: 18 } },
-            lose: { text: 'Hohe Stromrechnung bei schwachem Kurs — ein teurer Monat.', fx: { cash: -Math.round(cost * 1.3), happiness: -6 } } } }
+            lose: { text: 'Hohe Stromrechnung bei schwachem Kurs — ein teurer Monat.', fx: { cash: -Math.round(cost * 1.3), happiness: -6 } } } },
+          { label: '🔌 Racks vorübergehend auf Sparmodus drosseln (0 €)', text: 'Du schützt deine Liquidität, verlierst aber kurzfristig etwas Sichtbarkeit.', fx: { hype: -5, knowledge: 1 } }
         ]
       };
     }

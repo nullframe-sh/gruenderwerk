@@ -100,16 +100,26 @@ export function foundSubsidiary(state, ideaId) {
   const idea = STARTUP_IDEAS.find((i) => i.id === ideaId);
   if (!idea) return { ok: false, message: 'Branche nicht gefunden.' };
   state.cash -= cost;
-  const sub = { ideaId: idea.id, name: idea.defaultCompany, emoji: idea.emoji, monthlyDividend: 4200, synergyBonus: 1800 };
+  const sub = { ideaId: idea.id, name: idea.defaultCompany, emoji: idea.emoji, bookValue: cost, monthlyDividend: 4200, synergyBonus: 1800 };
   mp.subsidiaries.push(sub);
   state.engagement.fame = (state.engagement.fame || 0) + 30;
   return { ok: true, confetti: true, message: `🏛️ Tochterfirma ${idea.emoji} ${idea.defaultCompany} gegründet! +6.000 €/Mon. Konzern-Dividende & Synergie!` };
 }
 
+export function getSubsidiariesAssetValue(state) {
+  const subs = state?.engagement?.mp45?.subsidiaries;
+  if (!Array.isArray(subs) || subs.length === 0) return 0;
+  return subs.reduce((sum, sub) => sum + Math.max(0, Math.round(Number(sub.bookValue) || 85000)), 0);
+}
+
+export function getRivalTakeoverCost(state) {
+  return Math.max(120000, Math.round((state?.rival?.customers || 20) * 2800));
+}
+
 export function executeHostileTakeover(state) {
   const mp = ensureMasterplan(state);
   if (!mp || !state.rival?.active) return { ok: false, message: 'Kein aktiver Rivale für eine Übernahme.' };
-  const cost = Math.max(120000, Math.round((state.rival.customers || 20) * 2800));
+  const cost = getRivalTakeoverCost(state);
   if (state.cash < cost) return { ok: false, message: `Für die M&A-Übernahme von ${state.rival.name} brauchst du ${cost.toLocaleString('de-DE')} €.` };
   state.cash -= cost;
   const gained = Math.max(15, Math.round((state.rival.customers || 20) * 0.75));
@@ -118,8 +128,8 @@ export function executeHostileTakeover(state) {
   mp.acquiredRivals += 1;
   mp.nemesisWins += 1;
   state.engagement.fame = (state.engagement.fame || 0) + 60;
-  pushNews(state, 'M&A-Übernahme 🏛️', `Historischer Deal! Du hast deinen Rivalen ${state.rival.name} übernommen (+${gained} Kunden, +60 Ruhm)!`);
-  return { ok: true, confetti: true, message: `🏛️ M&A-Coup perfekt! ${state.rival.name} übernommen (+${gained} Kunden & +60 Ruhm)!` };
+  pushNews(state, 'M&A-Übernahme', `Historischer Deal! Du hast deinen Rivalen ${state.rival.name} übernommen (+${gained} Kunden, +60 Ruhm).`);
+  return { ok: true, confetti: true, message: `M&A-Coup perfekt! ${state.rival.name} übernommen (+${gained} Kunden & +60 Ruhm).` };
 }
 
 export function runHighRiskDeal(state) {
@@ -243,6 +253,12 @@ export function processMasterplanMonth(state, report, forecast) {
 // ==================== 5. LOKALER MULTIPLAYER-FALLBACK (OHNE SERVER / GITHUB PAGES / MULTI-TAB) ====================
 const LOCAL_MP_DB_KEY = 'gruenderwerk_local_mp_db_v1';
 
+let localMpSeq = 0;
+function nextLocalMpId(prefix) {
+  localMpSeq = (localMpSeq + 1) % 100000;
+  return `${prefix}_${Date.now()}_${localMpSeq.toString(36)}`;
+}
+
 function loadLocalMpDb(storage) {
   try {
     const raw = storage?.getItem(LOCAL_MP_DB_KEY);
@@ -275,7 +291,7 @@ export function localMpRequest(path, { method = 'GET', body, token } = {}, stora
     if (db.users.some((u) => u.username === key)) return { ok: false, status: 409, error: 'Benutzername bereits vergeben.' };
     const user = { username: key, displayName: clean, pw: String(payload.password), avatar: String(payload.avatar || '🚀').slice(0, 4), motto: 'GründerWerk-Spieler' };
     db.users.push(user);
-    const tok = `local_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const tok = nextLocalMpId('local');
     db.sessions[tok] = key;
     saveLocalMpDb(db, storage);
     return { ok: true, status: 201, localMode: true, token: tok, user: cleanUser(user) };
@@ -284,7 +300,7 @@ export function localMpRequest(path, { method = 'GET', body, token } = {}, stora
     const key = String(payload.username || '').trim().toLowerCase();
     const user = db.users.find((u) => u.username === key && u.pw === String(payload.password || ''));
     if (!user) return { ok: false, status: 401, error: 'Benutzername oder Passwort falsch.' };
-    const tok = `local_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const tok = nextLocalMpId('local');
     db.sessions[tok] = key;
     saveLocalMpDb(db, storage);
     return { ok: true, status: 200, localMode: true, token: tok, user: cleanUser(user) };
@@ -300,7 +316,7 @@ export function localMpRequest(path, { method = 'GET', body, token } = {}, stora
     if (name.length < 2) return { ok: false, status: 400, error: 'Bitte Firmennamen eingeben.' };
     const dep = Math.max(0, Math.round(Number(payload.initialDeposit) || 10000));
     const coop = {
-      id: `coop_${Date.now()}`, joinCode: `COOP-${Math.floor(1000 + Math.random() * 9000)}`, name,
+      id: `coop_${Date.now()}`, joinCode: `COOP-${1000 + ((Date.now() + localMpSeq * 79) % 9000)}`, name,
       ideaId: String(payload.ideaId || 'ki-suite'), cash: dep, valuation: Math.max(50000, dep * 3), customers: 12, level: 1,
       members: [{ username: user.username, displayName: user.displayName, avatar: user.avatar, contributed: dep, role: 'Mitgründer:in' }],
       log: [{ at: new Date().toISOString(), text: `${user.displayName} hat ${name} gegründet (+${dep.toLocaleString('de-DE')} €).` }]

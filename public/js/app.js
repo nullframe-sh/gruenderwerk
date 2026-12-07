@@ -106,6 +106,7 @@ import {
   takeCreditLine,
   repayCreditLine,
   executeRoomAction,
+  launchSectorRelease,
   getDevelopmentCosts,
   getIntroCampaignCost,
   resolveInvestorOffer,
@@ -222,6 +223,8 @@ import {
   ensureSectorOps,
   computeLogisticsMonthly,
   computeMiningMonthly,
+  getLogisticsOpCosts,
+  getMiningOpCosts,
   performSectorOpAction,
   getMarketCycle,
   getPrestigeLeague,
@@ -242,6 +245,7 @@ import {
   activateEsop,
   toggleAutopilot,
   foundSubsidiary,
+  getRivalTakeoverCost,
   executeHostileTakeover,
   runHighRiskDeal,
   claimWeeklyMission,
@@ -287,6 +291,8 @@ import {
 import {
   LEGAL_FORMS_CATALOG,
   getLegalFormDef,
+  isUnlimitedLiabilityForm,
+  isNonProfitForm,
   switchLegalForm,
   ensureTaxOffice,
   runTaxOfficeAction,
@@ -300,6 +306,7 @@ import {
   performBitlifeAction,
   ensureCraftOps,
   computeCraftMonthly,
+  getCraftOpCosts,
   performCraftOpAction
 } from './bitlife_pack.js?v=22.0.0';
 import {
@@ -766,13 +773,19 @@ function showToast(msg) {
   }, 3400);
 }
 
-function spawnConfetti() {
+let floatTextSeq = 0;
+
+function spawnConfetti(isMilestone = false) {
+  if (!isMilestone) return;
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
   const tones = ['confetti-piece--gold', 'confetti-piece--good', 'confetti-piece--accent'];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 16; i++) {
     const el = document.createElement('div');
     el.className = `confetti-piece ${tones[i % tones.length]}`;
-    el.style.left = `${8 + Math.random() * 84}vw`;
-    el.style.animationDuration = `${1.3 + Math.random() * 0.9}s`;
+    const leftPct = 10 + ((i * 37) % 80);
+    const durationSec = (1.35 + ((i * 19) % 7) * 0.11).toFixed(2);
+    el.style.left = `${leftPct}vw`;
+    el.style.animationDuration = `${durationSec}s`;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 2300);
   }
@@ -1105,18 +1118,29 @@ function renderDots(count) {
 }
 
 function renderIdeasScreen() {
+  const isIndustryOrCraft = (id) =>
+    ['hardware_green', 'logistics', 'bitcoin_mining', 'frisoer-salon', 'autohandel', 'taxi-zentrale', 'landwirtschaft'].includes(getSectorType(id));
   const filteredIdeas = STARTUP_IDEAS.filter((idea) => {
     if (ui.ideaSectorFilter === 'immo') return isRealEstateSector(idea.id);
-    if (ui.ideaSectorFilter === 'hw') return getSectorType(idea.id) === 'hardware_green';
-    if (ui.ideaSectorFilter === 'saas') return getSectorType(idea.id) === 'software_saas';
+    if (ui.ideaSectorFilter === 'hw') return isIndustryOrCraft(idea.id);
+    if (ui.ideaSectorFilter === 'saas') return !isRealEstateSector(idea.id) && !isIndustryOrCraft(idea.id);
     return true;
   });
 
   const sectorBadgeFor = (idea) => {
+    const st = getSectorType(idea.id);
     if (idea.id === 'immo-bestand') return 'vvGmbH · Bestands-Portfolio & AfA';
     if (idea.id === 'immo-dev') return '5-Phasen-Bauträger · MaBV & KfW';
     if (idea.id === 'proptech-living') return 'Gewerbe-Konversion & Quartier';
-    if (getSectorType(idea.id) === 'hardware_green') return `Serienfertigung · ${idea.fairPrice} €/M.`;
+    if (idea.id === 'gaming-studio') return `Spiele-Studio · ${idea.fairPrice} €/Titel`;
+    if (idea.id === 'ecom-marke') return `D2C-Handel · ${idea.fairPrice} € Warenkorb`;
+    if (st === 'logistics') return `Spedition & Flotte · ${idea.fairPrice} €/M.`;
+    if (st === 'bitcoin_mining') return `Rechenzentrum & Energie · ${idea.fairPrice} €/M.`;
+    if (st === 'frisoer-salon') return `Meister-Salon · ${idea.fairPrice} €/Termin`;
+    if (st === 'autohandel') return `Fahrzeughandel · ${idea.fairPrice} €/M.`;
+    if (st === 'taxi-zentrale') return `Mobilität & Flotte · ${idea.fairPrice} €/M.`;
+    if (st === 'landwirtschaft') return `Agrar & Hofbetrieb · ${idea.fairPrice} €/M.`;
+    if (st === 'hardware_green') return `Serienfertigung · ${idea.fairPrice} €/M.`;
     return `Plattform & Dienstleistung · ${idea.fairPrice} €/M.`;
   };
 
@@ -1541,12 +1565,13 @@ function renderTopGameBar(g, m) {
 
         <button
           type="button"
-          class="hud-end-month-btn"
+          class="hud-end-month-btn ${g.actionsLeft > 0 ? 'hud-end-month-btn--has-ap' : ''}"
           data-action="end-month"
           title="${g.actionsLeft > 0 ? `Monat abschließen (${g.actionsLeft} AP noch offen)` : 'Monat abschließen'}"
         >
           ${icon('play', 13)}
           <span>Monat beenden</span>
+          ${g.actionsLeft > 0 ? `<span class="hud-ap-warn-pill">${g.actionsLeft} AP frei</span>` : ''}
         </button>
 
         ${
@@ -1725,12 +1750,14 @@ function spawnFloatText(text, kind = 'gain') {
   const el = document.createElement('div');
   el.className = `float-text float-${kind}`;
   el.textContent = cleanPlainText(text);
-  el.style.left = `${42 + Math.random() * 16}vw`;
+  floatTextSeq = (floatTextSeq + 1) % 7;
+  el.style.left = `${43 + floatTextSeq * 2}vw`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1650);
 }
 
 function shakeScreen() {
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
   document.body.classList.add('screen-shake');
   setTimeout(() => document.body.classList.remove('screen-shake'), 380);
 }
@@ -1743,7 +1770,7 @@ function applyMonthMilestones(reports) {
     showToast(`Spielziel erreicht. ${stripEmojis(victory.name)} bringt 50 Vermächtnispunkte.`);
   }
   if (victory || reports.some((report) => report?.phaseUp)) {
-    spawnConfetti();
+    spawnConfetti(true);
     playTone('win');
   }
 }
@@ -1796,47 +1823,91 @@ function renderRoomFooterHint(room, g, m, labels) {
 }
 
 function renderSectorOpsCard(g) {
+  if (g.ideaId === 'gaming-studio') {
+    const gs = g.sectorOps?.gameStudio || { currentTitle: 'Projekt Sternenlicht', buildProgress: 0, releases: [] };
+    const prog = Math.min(3, gs.buildProgress || 0);
+    const ready = prog >= 3;
+    const lastRel = gs.releases?.[0];
+    return `<div class="sector-ops-card">
+      <div class="sector-ops-head">
+        <strong>Spielprojekt: ${esc(gs.currentTitle || 'Projekt Sternenlicht')}</strong>
+        <span class="sector-ops-kpi">Build-Fortschritt: <strong class="${ready ? 'pos' : ''}">${prog}/3</strong> · Releases: <strong>${gs.releases?.length || 0}</strong></span>
+      </div>
+      <div class="sector-ops-metrics">
+        <span>Aktuelle Phase: <strong>${esc(getProductStageName(g.productLevel, g.ideaId))}</strong></span>
+        ${lastRel ? `<span>Letzter Titel: <strong>${esc(lastRel.title)} (${lastRel.score}/100)</strong></span>` : '<span>Entwickle 3× im Game-Design-Labor für den nächsten Release.</span>'}
+      </div>
+      <div class="sector-ops-actions">
+        <button type="button" class="btn-soft ${ready ? 'btn--good' : ''}" data-action="launch-sector-release" ${!ready || g.actionsLeft < 1 ? 'disabled' : ''}>${ready ? `Titel „${esc(gs.currentTitle)}“ veröffentlichen (1 AP)` : `Release bereit ab 3/3 Build (${prog}/3)`}</button>
+      </div>
+    </div>`;
+  }
+  if (g.ideaId === 'ecom-marke') {
+    const ec = g.sectorOps?.ecom || { currentDrop: 'Herbst-Edition', dropProgress: 0, dropsLaunched: [] };
+    const prog = Math.min(3, ec.dropProgress || 0);
+    const ready = prog >= 3;
+    const lastDrop = ec.dropsLaunched?.[0];
+    const retRate = Math.max(4, Math.round(16 - g.productLevel * 0.55));
+    return `<div class="sector-ops-card">
+      <div class="sector-ops-head">
+        <strong>Kollektions-Drop: ${esc(ec.currentDrop || 'Herbst-Edition')}</strong>
+        <span class="sector-ops-kpi">Muster-Status: <strong class="${ready ? 'pos' : ''}">${prog}/3</strong> · Retourenquote: <strong>${retRate} %</strong></span>
+      </div>
+      <div class="sector-ops-metrics">
+        <span>Drops gelauncht: <strong>${ec.dropsLaunched?.length || 0}</strong></span>
+        ${lastDrop ? `<span>Letzter Drop: <strong>${esc(lastDrop.title)} (+${formatCompactEUR(lastDrop.revenue)})</strong></span>` : '<span>Entwickle 3× im Produktdesign für den nächsten Marken-Drop.</span>'}
+      </div>
+      <div class="sector-ops-actions">
+        <button type="button" class="btn-soft ${ready ? 'btn--good' : ''}" data-action="launch-sector-release" ${!ready || g.actionsLeft < 1 ? 'disabled' : ''}>${ready ? `Drop „${esc(ec.currentDrop)}“ starten (1 AP)` : `Drop bereit ab 3/3 Muster (${prog}/3)`}</button>
+      </div>
+    </div>`;
+  }
   const ops = ensureSectorOps(g);
   if (g.ideaId === 'logistik-spedition' && ops?.logistics) {
     const log = ops.logistics;
-    const stats = computeLogisticsMonthly(log);
+    const stats = computeLogisticsMonthly(log, g);
+    const costs = getLogisticsOpCosts(log);
     return `<div class="sector-ops-card">
       <div class="sector-ops-head">
         <strong>Speditions-Leitstand: Fuhrpark &amp; Depots</strong>
-        <span class="sector-ops-kpi">Netto: <strong class="${stats.net >= 0 ? 'pos' : 'neg'}">+${formatEUR(stats.net)}/M.</strong> · E-Quote ${stats.eSharePct} %</span>
+        <span class="sector-ops-kpi">Netto: <strong class="${stats.net >= 0 ? 'pos' : 'neg'}">${stats.net >= 0 ? '+' : ''}${formatEUR(stats.net)}/M.</strong> · E-Quote ${stats.eSharePct} %</span>
       </div>
       <div class="sector-ops-metrics">
         <span>Diesel-LKW: <strong>${log.dieselTrucks}</strong></span>
         <span>E-LKW (mautfrei): <strong>${log.eTrucks}</strong></span>
-        <span>Umschlag-Hubs: <strong>${log.hubs}</strong></span>
-        <span>Routenplanung: <strong>Stufe ${log.routeTech}</strong></span>
+        <span>Umschlag-Hubs: <strong>${log.hubs}/${costs.maxHubs}</strong></span>
+        <span>Routenplanung: <strong>Stufe ${log.routeTech}/${costs.maxRouteTech}</strong></span>
+        ${stats.staffHint ? `<span class="txt-warn">${esc(stats.staffHint)}</span>` : ''}
       </div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_diesel">+Diesel-LKW (-22k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_etruck">+E-LKW (-36k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_hub">+Autobahn-Hub (-65k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="upgrade_route">Routen-Software (-14k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_diesel" ${costs.totalTrucks >= costs.maxTrucks || g.cash < costs.buy_diesel ? 'disabled' : ''}>${costs.totalTrucks >= costs.maxTrucks ? 'Flotte voll' : `+Diesel-LKW (-${formatCompactEUR(costs.buy_diesel)})`}</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_etruck" ${costs.totalTrucks >= costs.maxTrucks || g.cash < costs.buy_etruck ? 'disabled' : ''}>${costs.totalTrucks >= costs.maxTrucks ? 'Flotte voll' : `+E-LKW (-${formatCompactEUR(costs.buy_etruck)})`}</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_hub" ${log.hubs >= costs.maxHubs || g.cash < costs.build_hub ? 'disabled' : ''}>${log.hubs >= costs.maxHubs ? 'Hubs voll' : `+Autobahn-Hub (-${formatCompactEUR(costs.build_hub)})`}</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="upgrade_route" ${log.routeTech >= costs.maxRouteTech || g.cash < costs.upgrade_route ? 'disabled' : ''}>${log.routeTech >= costs.maxRouteTech ? 'Routen Max' : `Routen-Software (-${formatCompactEUR(costs.upgrade_route)})`}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'bitcoin-mining' && ops?.mining) {
     const min = ops.mining;
     const stats = computeMiningMonthly(min);
+    const costs = getMiningOpCosts(min);
+    const autoCover = min.autoCoverPowerCost !== false;
     return `<div class="sector-ops-card mining">
       <div class="sector-ops-head">
         <strong>Rechenzentrum: ${stats.hashrateTh} TH/s</strong>
         <span class="sector-ops-kpi">Kurs: <strong>${formatEUR(min.btcPrice)}/BTC</strong> · Halving in <strong>${min.halvingIn} M.</strong></span>
       </div>
       <div class="sector-ops-metrics">
-        <span>Racks: <strong>${min.racks}</strong></span>
+        <span>Racks: <strong>${min.racks}/${costs.maxRacks}</strong></span>
         <span>Stromtarif: <strong>${min.ctPerKwh} ct/kWh</strong> (-${formatEUR(stats.powerCost)}/M.)</span>
         <span>Abwärmenetz: <strong>${min.heatNetwork ? '+1.800 €/M.' : 'Inaktiv'}</strong></span>
         <span>Bestand: <strong>${min.btcBalance.toFixed(4)} BTC (${formatEUR(stats.treasuryEur)})</strong></span>
       </div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_rack">+ASIC-Rack (-24k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="sign_ppa" ${min.ctPerKwh <= 4 ? 'disabled' : ''}>Öko-Stromvertrag -2 ct (-28k €)</button>
-        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_heat" ${min.heatNetwork ? 'disabled' : ''}>Fernwärme-Anschluss (-35k €)</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="buy_rack" ${min.racks >= costs.maxRacks || g.cash < costs.buy_rack ? 'disabled' : ''}>${min.racks >= costs.maxRacks ? 'Racks voll' : `+ASIC-Rack (-${formatCompactEUR(costs.buy_rack)})`}</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="sign_ppa" ${min.ctPerKwh <= 4 || g.cash < costs.sign_ppa ? 'disabled' : ''}>Öko-Stromvertrag -2 ct (-${formatCompactEUR(costs.sign_ppa)})</button>
+        <button type="button" class="btn-soft" data-action="sector-op" data-op="build_heat" ${min.heatNetwork || g.cash < costs.build_heat ? 'disabled' : ''}>Fernwärme-Anschluss (-${formatCompactEUR(costs.build_heat)})</button>
+        <button type="button" class="btn-soft ${autoCover ? 'is-selected' : ''}" data-action="sector-op" data-op="toggle_auto_power">${autoCover ? 'Strom aus BTC decken: An' : 'Modus: 100 % HODL'}</button>
         <button type="button" class="btn-soft" data-action="sector-op" data-op="sell_btc_half" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>50 % BTC veräußern</button>
         <button type="button" class="btn-soft" data-action="sector-op" data-op="sell_btc_all" ${min.btcBalance <= 0.0005 ? 'disabled' : ''}>Gesamtbestand veräußern</button>
       </div>
@@ -1844,50 +1915,51 @@ function renderSectorOpsCard(g) {
   }
   const craft = ensureCraftOps(g);
   const craftInc = computeCraftMonthly(g);
+  const craftCosts = getCraftOpCosts(g);
   if (g.ideaId === 'frisoer-salon' && craft?.salon) {
     const sl = craft.salon;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>Salon-Betrieb: ${sl.branches} Filiale(n) · ${sl.chairs} Plätze</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Salon-Betrieb: ${sl.branches} Filiale(n) · ${sl.chairs} Plätze</strong><span class="sector-ops-kpi">Ertrag: <strong class="${craftInc >= 0 ? 'pos' : 'neg'}">${craftInc >= 0 ? '+' : ''}${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_chair">+Bedienplatz (-4,5k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_branch">+Filiale (-32k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_products" ${sl.productLine ? 'disabled' : ''}>${sl.productLine ? 'Pflegeserie aktiv' : 'Eigene Pflegeserie (-8,5k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_booking" ${sl.onlineBooking ? 'disabled' : ''}>${sl.onlineBooking ? 'Online-Terminbuchung aktiv' : 'Online-Terminbuchung (-2,8k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_chair" ${sl.chairs >= 50 || g.cash < craftCosts.salon_chair ? 'disabled' : ''}>${sl.chairs >= 50 ? 'Stühle voll' : `+Bedienplatz (-${formatCompactEUR(craftCosts.salon_chair)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_branch" ${sl.branches >= 12 || g.cash < craftCosts.salon_branch ? 'disabled' : ''}>${sl.branches >= 12 ? 'Filialen voll' : `+Filiale (-${formatCompactEUR(craftCosts.salon_branch)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_products" ${sl.productLine || g.cash < craftCosts.salon_products ? 'disabled' : ''}>${sl.productLine ? 'Pflegeserie aktiv' : `Eigene Pflegeserie (-${formatCompactEUR(craftCosts.salon_products)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="salon_booking" ${sl.onlineBooking || g.cash < craftCosts.salon_booking ? 'disabled' : ''}>${sl.onlineBooking ? 'Online-Terminbuchung aktiv' : `Online-Terminbuchung (-${formatCompactEUR(craftCosts.salon_booking)})`}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'autohandel' && craft?.autohandel) {
     const au = craft.autohandel;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>Fahrzeughandel: ${au.carsInStock} Fahrzeuge im Bestand</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Fahrzeughandel: ${au.carsInStock} Fahrzeuge im Bestand</strong><span class="sector-ops-kpi">Ertrag: <strong class="${craftInc >= 0 ? 'pos' : 'neg'}">${craftInc >= 0 ? '+' : ''}${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_buy_lot">+2 Leasing-Rückläufer (-18k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_detail" ${au.detailingHall ? 'disabled' : ''}>${au.detailingHall ? 'Aufbereitungshalle aktiv' : 'Aufbereitungshalle (-22k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_finance" ${au.financePartner ? 'disabled' : ''}>${au.financePartner ? 'Händlerfinanzierung aktiv' : 'Bank-Kooperation (-9,5k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_buy_lot" ${au.carsInStock >= 50 || g.cash < craftCosts.auto_buy_lot ? 'disabled' : ''}>${au.carsInStock >= 50 ? 'Hof voll' : `+2 Leasing-Rückläufer (-${formatCompactEUR(craftCosts.auto_buy_lot)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_detail" ${au.detailingHall || g.cash < craftCosts.auto_detail ? 'disabled' : ''}>${au.detailingHall ? 'Aufbereitungshalle aktiv' : `Aufbereitungshalle (-${formatCompactEUR(craftCosts.auto_detail)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="auto_finance" ${au.financePartner || g.cash < craftCosts.auto_finance ? 'disabled' : ''}>${au.financePartner ? 'Händlerfinanzierung aktiv' : `Bank-Kooperation (-${formatCompactEUR(craftCosts.auto_finance)})`}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'taxi-zentrale' && craft?.taxi) {
     const tx = craft.taxi;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>Fuhrpark-Zentrale: ${tx.eTaxis} E-Taxis &amp; Konzessionen</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Fuhrpark-Zentrale: ${tx.eTaxis} E-Taxis &amp; Konzessionen</strong><span class="sector-ops-kpi">Ertrag: <strong class="${craftInc >= 0 ? 'pos' : 'neg'}">${craftInc >= 0 ? '+' : ''}${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_buy">+E-Taxi &amp; Konzession (-21k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_health" ${tx.healthContract ? 'disabled' : ''}>${tx.healthContract ? 'Krankenfahrten aktiv' : 'Krankenkassen-Rahmenvertrag (-11k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_app" ${tx.ownApp ? 'disabled' : ''}>${tx.ownApp ? 'Ruf-App aktiv' : 'Eigene Ruf-App (-14k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_vip" ${tx.vipFleet ? 'disabled' : ''}>${tx.vipFleet ? 'Chauffeur-Dienst aktiv' : 'Limousinen-Sparte (-26k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_buy" ${tx.eTaxis >= 50 || g.cash < craftCosts.taxi_buy ? 'disabled' : ''}>${tx.eTaxis >= 50 ? 'Flotte voll' : `+E-Taxi & Konzession (-${formatCompactEUR(craftCosts.taxi_buy)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_health" ${tx.healthContract || g.cash < craftCosts.taxi_health ? 'disabled' : ''}>${tx.healthContract ? 'Krankenfahrten aktiv' : `Krankenkassen-Rahmenvertrag (-${formatCompactEUR(craftCosts.taxi_health)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_app" ${tx.ownApp || g.cash < craftCosts.taxi_app ? 'disabled' : ''}>${tx.ownApp ? 'Ruf-App aktiv' : `Eigene Ruf-App (-${formatCompactEUR(craftCosts.taxi_app)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="taxi_vip" ${tx.vipFleet || g.cash < craftCosts.taxi_vip ? 'disabled' : ''}>${tx.vipFleet ? 'Chauffeur-Dienst aktiv' : `Limousinen-Sparte (-${formatCompactEUR(craftCosts.taxi_vip)})`}</button>
       </div>
     </div>`;
   }
   if (g.ideaId === 'landwirtschaft' && craft?.farm) {
     const fm = craft.farm;
     return `<div class="sector-ops-card">
-      <div class="sector-ops-head"><strong>Gutsbetrieb: ${fm.hectares} ha Fläche · ${fm.gpsTractors} Traktor(en)</strong><span class="sector-ops-kpi">Ertrag: <strong class="pos">+${formatEUR(craftInc)}/M.</strong></span></div>
+      <div class="sector-ops-head"><strong>Gutsbetrieb: ${fm.hectares} ha Fläche · ${fm.gpsTractors} Traktor(en)</strong><span class="sector-ops-kpi">Ertrag: <strong class="${craftInc >= 0 ? 'pos' : 'neg'}">${craftInc >= 0 ? '+' : ''}${formatEUR(craftInc)}/M.</strong></span></div>
       <div class="sector-ops-actions">
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_land">+15 ha Ackerland pachten (-16k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_tractor">+Spurführungs-Traktor (-24k €)</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_shop" ${fm.farmShop ? 'disabled' : ''}>${fm.farmShop ? 'Hofladen aktiv' : 'Hofladen &amp; Kisten-Abo (-12k €)'}</button>
-        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_pv" ${fm.agriPv ? 'disabled' : ''}>${fm.agriPv ? 'Agri-PV aktiv' : 'Agri-PV &amp; Biogas (-29k €)'}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_land" ${fm.hectares >= 750 || g.cash < craftCosts.farm_land ? 'disabled' : ''}>${fm.hectares >= 750 ? 'Fläche voll' : `+15 ha Ackerland pachten (-${formatCompactEUR(craftCosts.farm_land)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_tractor" ${fm.gpsTractors >= 20 || g.cash < craftCosts.farm_tractor ? 'disabled' : ''}>${fm.gpsTractors >= 20 ? 'Traktoren voll' : `+Spurführungs-Traktor (-${formatCompactEUR(craftCosts.farm_tractor)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_shop" ${fm.farmShop || g.cash < craftCosts.farm_shop ? 'disabled' : ''}>${fm.farmShop ? 'Hofladen aktiv' : `Hofladen & Kisten-Abo (-${formatCompactEUR(craftCosts.farm_shop)})`}</button>
+        <button type="button" class="btn-soft" data-action="craft-op" data-op="farm_pv" ${fm.agriPv || g.cash < craftCosts.farm_pv ? 'disabled' : ''}>${fm.agriPv ? 'Agri-PV aktiv' : `Agri-PV & Biogas (-${formatCompactEUR(craftCosts.farm_pv)})`}</button>
       </div>
     </div>`;
   }
@@ -1959,25 +2031,18 @@ function renderNoraFloatingDock(g, m) {
   const ap = g.actionsLeft || 0;
 
   if (!ui.noraDockOpen) {
-    const fabHint = inTour
-      ? 'Einweisung'
-      : g.pendingHackRisk || g.pendingVibeRisk
-        ? 'Warnung'
-        : ap === 0
-          ? 'Monat fertig'
-          : freeTaskReady
-            ? 'Gratis 0 AP'
-            : 'Wegweiser';
-    const fabTone = g.pendingHackRisk || g.pendingVibeRisk ? 'bad' : freeTaskReady || ap === 0 || inTour ? 'good' : 'neutral';
+    // Nora hat ihren festen, klaren Einstiegspunkt oben rechts in der HUD-Leiste.
+    // Das schwebende Eck-Dock erscheint nur, wenn die Einweisung aktiv ist oder explizit geöffnet wurde.
+    if (!inTour) return '';
     return `
       <aside class="nora-dock nora-dock--minimized" id="nora-dock" aria-label="Assistentin Nora">
-        <button type="button" class="nora-fab" data-action="toggle-nora-dock" aria-expanded="false" aria-label="Noras Wegweiser öffnen">
+        <button type="button" class="nora-fab" data-action="toggle-nora-dock" aria-expanded="false" aria-label="Noras Einweisung fortsetzen">
           <span class="nora-fab__avatar">${renderCharacterAvatar('nova-ai-chief')}</span>
           <span class="nora-fab__copy">
             <strong>Nora</strong>
-            <span class="nora-fab__sub">${fabHint}</span>
+            <span class="nora-fab__sub">Einweisung</span>
           </span>
-          <span class="nora-fab__dot nora-fab__dot--${fabTone}" aria-hidden="true"></span>
+          <span class="nora-fab__dot nora-fab__dot--good" aria-hidden="true"></span>
         </button>
       </aside>
     `;
@@ -2280,6 +2345,10 @@ function renderTowerOverview(g, m) {
           </section>
 
           <div class="kontor-shortcuts" role="group" aria-label="Schnellzugriffe">
+            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="strategy">
+              ${icon('strategy', 14)}
+              <span>Strategie &amp; Synergien</span>
+            </button>
             <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="rivals">
               ${icon('rivals', 14)}
               <span>Rivalen &amp; Verband</span>
@@ -2293,24 +2362,20 @@ function renderTowerOverview(g, m) {
               <span>Mitteilungen</span>
               ${g.unreadNews > 0 ? `<span class="hud-badge-dot">${g.unreadNews}</span>` : ''}
             </button>
-            <button type="button" class="kontor-shortcut-btn" data-action="open-modal" data-modal="races">
-              ${icon('trophy', 14)}
-              <span>Marktvergleich</span>
-            </button>
           </div>
         </aside>
 
         <section class="building-exterior" aria-label="Unternehmenszentrale">
           ${renderSectorOpsCard(g)}
           <div class="building-roof">
-            <span class="roof-location-badge">
+            <span class="roof-location-badge" title="Standortkosten inkl. Betriebskosten (${formatEUR(m.hqRent)} Miete + ${formatEUR(m.hqOperatingCost)} Betrieb)">
               ${icon('hq', 14)}
-              <span>${esc(stripEmojis(m.hq.name))} · ${g.realEstate.hqOwned ? 'Eigentum' : `${formatEUR(m.hqRent)}/Mon.`}</span>
+              <span>${esc(stripEmojis(m.hq.name))} · ${g.realEstate.hqOwned ? `Eigentum (${formatEUR(m.hqOperatingCost)}/Mon.)` : `${formatEUR(m.hqRent + m.hqOperatingCost)}/Mon. warm`}</span>
             </span>
             <div class="kontor-company-sign">${esc(g.companyName)}</div>
-            <span class="roof-location-badge">
-              ${icon('tax', 14)}
-              <span>${m.hasGewStExemption ? '0 % GewSt (§ 9 Nr. 1)' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · Immo-EK ${formatCompactEUR(m.netRealEstateEquity)}</span>
+            <span class="roof-location-badge ${!g.isRealEstateStartup && g.customers > m.supportCapacity ? 'roof-location-badge--warn' : ''}">
+              ${icon(g.isRealEstateStartup || m.netRealEstateEquity > 0 ? 'tax' : 'team', 14)}
+              <span>${m.hasGewStExemption ? '0 % GewSt (§ 9 Nr. 1)' : `Hebesatz ${m.hq.gewerbesteuerHebesatz} %`} · ${g.isRealEstateStartup || m.netRealEstateEquity > 0 ? `Immo-EK ${formatCompactEUR(m.netRealEstateEquity)}` : `${formatNumber(g.customers)} / ${formatNumber(m.supportCapacity)} Kap.`}</span>
             </span>
           </div>
 
@@ -2321,55 +2386,87 @@ function renderTowerOverview(g, m) {
             </div>
 
             <div class="floors-stack">
-              ${[3, 2, 1]
-                .map((floorNum) => {
-                  const roomsOnFloor = TOWER_ROOMS.filter((r) => r.floor === floorNum);
-                  const floorEmp = g.employees[3 - floorNum] || null;
-                  return `
-                    <div class="floor-row">
-                      <div class="rooms-grid-3">
-                        ${roomsOnFloor
-                          .map((room) => {
-                            const isQuest = targetRoomId === room.id;
+              ${(() => {
+                // Aktive Räume stehen immer sofort im Sichtfeld (above the fold auf 1366x768);
+                // gesperrte Ausbau-Räume wachsen als kompakte Ausbau-Etage nach, statt die Starträume nach unten zu drücken!
+                const activeRooms = [];
+                const lockedRooms = [];
+                for (const floorNum of [2, 1, 3]) {
+                  for (const room of TOWER_ROOMS.filter((r) => r.floor === floorNum)) {
+                    const unlockChapter = getRoomUnlockChapter(g, room.id);
+                    if (unlockChapter) lockedRooms.push({ room, unlockChapter });
+                    else activeRooms.push(room);
+                  }
+                }
+                const activeRows = [];
+                const perRow = activeRooms.length === 4 ? 2 : 3;
+                for (let i = 0; i < activeRooms.length; i += perRow) {
+                  activeRows.push(activeRooms.slice(i, i + perRow));
+                }
+                const activeHtml = activeRows
+                  .map((rowRooms, rowIdx) => {
+                    const floorEmp = g.employees[rowIdx] || null;
+                    return `
+                      <div class="floor-row">
+                        <div class="rooms-grid-3" style="${perRow === 2 ? 'grid-template-columns:repeat(2,minmax(0,1fr));' : ''}">
+                          ${rowRooms
+                            .map((room) => {
+                              const isQuest = targetRoomId === room.id;
+                              const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
+                              return `
+                                <button
+                                  type="button"
+                                  class="room-diorama-card ${isQuest ? 'quest-target' : ''}"
+                                  data-action="enter-room"
+                                  data-room="${room.id}"
+                                  data-floor="${room.floor}"
+                                  aria-label="${esc(roomTitle)} öffnen"
+                                >
+                                  <img src="${room.image}" alt="${esc(roomTitle)}" width="320" height="172" class="room-card-img kontor-photo-grade" style="object-position:${room.cropPos || '50% 54%'};" />
+                                  <div class="room-card-sheen"></div>
+                                  <span class="room-nameplate">${roomIcon(room.id, 13)}<span>${esc(roomTitle)}</span></span>
+                                  ${isQuest ? `<span class="quest-pin" title="Empfohlener nächster Schritt">${icon('target', 14)}</span>` : ''}
+                                  <div class="room-card-footer">${renderRoomFooterHint(room, g, m, labels)}</div>
+                                </button>
+                              `;
+                            })
+                            .join('')}
+                        </div>
+                        ${
+                          floorEmp
+                            ? `<button type="button" class="floor-staff-chip" style="left:${rowIdx === 0 ? '52%' : '20%'};" data-action="open-emp-dossier" data-emp="${floorEmp.id}">
+                                <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed)}</span>
+                                <span>${esc(floorEmp.name.split(' ')[0])} (Stufe ${floorEmp.skill})</span>
+                              </button>`
+                            : ''
+                        }
+                      </div>
+                    `;
+                  })
+                  .join('');
+
+                const lockedHtml = lockedRooms.length
+                  ? `<div class="floor-expansion-strip" aria-label="Ausbau-Räume in Planung">
+                      <div class="floor-expansion-strip__head">
+                        <span>${icon('lock', 13)} Ausbau-Etage in Planung (${lockedRooms.length} weitere Abteilungen)</span>
+                        <span>Wächst automatisch mit deinen Kapiteln</span>
+                      </div>
+                      <div class="floor-expansion-grid">
+                        ${lockedRooms
+                          .map(({ room, unlockChapter }) => {
                             const roomTitle = stripEmojis(labels.rooms[room.id]?.name || room.name);
-                            const unlockChapter = getRoomUnlockChapter(g, room.id);
-                            if (unlockChapter) {
-                              return `<div class="room-vacant" data-locked-room="${room.id}">
-                                ${roomIcon(room.id, 18)}
-                                <span><strong>${esc(roomTitle)}</strong><small>Öffnet nach Kapitel ${unlockChapter}</small></span>
-                              </div>`;
-                            }
-                            return `
-                              <button
-                                type="button"
-                                class="room-diorama-card ${isQuest ? 'quest-target' : ''}"
-                                data-action="enter-room"
-                                data-room="${room.id}"
-                                data-floor="${room.floor}"
-                                aria-label="${esc(roomTitle)} öffnen"
-                              >
-                                <img src="${room.image}" alt="${esc(roomTitle)}" width="320" height="172" class="room-card-img" style="object-position:${room.cropPos || '50% 54%'};" />
-                                <div class="room-card-sheen"></div>
-                                <span class="room-nameplate">${roomIcon(room.id, 13)}<span>${esc(roomTitle)}</span></span>
-                                ${isQuest ? `<span class="quest-pin" title="Empfohlener nächster Schritt">${icon('target', 14)}</span>` : ''}
-                                <div class="room-card-footer">${renderRoomFooterHint(room, g, m, labels)}</div>
-                              </button>
-                            `;
+                            return `<div class="room-vacant room-vacant--compact" data-locked-room="${room.id}">
+                              ${roomIcon(room.id, 16)}
+                              <span><strong>${esc(roomTitle)}</strong><small>Öffnet ab Kapitel ${unlockChapter}</small></span>
+                            </div>`;
                           })
                           .join('')}
                       </div>
-                      ${
-                        floorEmp
-                          ? `<button type="button" class="floor-staff-chip" style="left:${floorNum === 2 ? '52%' : '20%'};" data-action="open-emp-dossier" data-emp="${floorEmp.id}">
-                              <span class="floor-staff-mini-av">${renderCharacterAvatar(floorEmp.avatarSeed)}</span>
-                              <span>${esc(floorEmp.name.split(' ')[0])} (Stufe ${floorEmp.skill})</span>
-                            </button>`
-                          : ''
-                      }
-                    </div>
-                  `;
-                })
-                .join('')}
+                    </div>`
+                  : '';
+
+                return activeHtml + lockedHtml;
+              })()}
             </div>
           </div>
         </section>
@@ -2860,13 +2957,15 @@ function renderPrivateDeepSubTab(g, tab) {
           const quals = ensureQualifications(g) || [];
           const fbs = Array.isArray(g.fortbildungenDone) ? g.fortbildungenDone : [];
           return `<h3 class="u-mt-4 u-mb-1">Kammerprüfungen &amp; Studienzulassungen (${quals.length}/${RETRAINING_CATALOG.length})</h3>
-          <div class="u-text-xs txt-muted u-mb-2">Erforderlich für zulassungspflichtige Handwerks-, Rechts- und Fachbranchen.</div>
+          <div class="u-text-xs txt-muted u-mb-2">Erforderlich für zulassungspflichtige Handwerks-, Rechts- und Fachbranchen (1 AP Einschreibung · 3–6 Monate Dauer).</div>
+          ${g.activeRetraining ? `<div class="gw-callout gw-callout--info u-mb-2 u-text-xs"><strong>Laufende Weiterbildung:</strong> ${esc(stripEmojis(g.activeRetraining.name))} · noch <strong>${g.activeRetraining.monthsLeft} von ${g.activeRetraining.totalMonths} Monaten</strong></div>` : ''}
           <div class="u-stack-xs u-mb-3">
             ${RETRAINING_CATALOG.map((c) => {
               const has = quals.includes(c.id);
+              const running = g.activeRetraining?.id === c.id;
               return `<div class="gw-card gw-card--sunk u-between u-text-xs ${has ? 'gw-card--selected' : ''}">
                 <div><strong>${esc(stripEmojis(c.name))}</strong><div class="txt-muted">${esc(stripEmojis(c.desc))}</div></div>
-                ${has ? '<span class="perk-owned-badge">Vorhanden</span>' : `<button type="button" class="btn-soft u-text-xs" data-action="retrain-course" data-course="${c.id}">-${formatCompactEUR(c.cost)}</button>`}
+                ${has ? '<span class="perk-owned-badge">Vorhanden</span>' : running ? `<span class="gw-badge gw-badge--info">Läuft (${g.activeRetraining.monthsLeft} M.)</span>` : `<button type="button" class="btn-soft u-text-xs" data-action="retrain-course" data-course="${c.id}" ${g.activeRetraining ? 'disabled' : ''}>-${formatCompactEUR(c.cost)} · 1 AP (${c.months || 4} M.)</button>`}
               </div>`;
             }).join('')}
           </div>
@@ -2880,13 +2979,13 @@ function renderPrivateDeepSubTab(g, tab) {
               </div>`;
             }).join('')}
           </div>
-          ${(!g.lifecycle?.enabled || g.lifecycle?.hasBigCompany) ? `<h3 class="u-mb-2">Branchenwechsel (-5.000 €)</h3>
+          ${(!g.lifecycle?.enabled || g.lifecycle?.hasBigCompany) ? `<h3 class="u-mb-2">Branchenwechsel (-5.000 € · alle ${STARTUP_IDEAS.length} Branchen)</h3>
           <div class="u-row-tight">
-            ${STARTUP_IDEAS.slice(0, 12).map((idea) => {
+            ${STARTUP_IDEAS.map((idea) => {
               const qInfo = getQualificationInfo(idea.id);
               const qCheck = checkSectorQualification(g, idea.id);
               const cur = g.ideaId === idea.id;
-              return `<button type="button" class="btn-soft u-text-xs ${cur ? 'is-selected' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(stripEmojis(qInfo.label))}" ${cur ? 'disabled' : ''}>${esc(stripEmojis(idea.name).slice(0, 20))}${qCheck.allowed ? '' : ' (Gesperrt)'}</button>`;
+              return `<button type="button" class="btn-soft u-text-xs ${cur ? 'is-selected' : ''}" data-action="switch-sector" data-idea="${idea.id}" title="${esc(stripEmojis(qInfo.label))}" ${cur ? 'disabled' : ''}>${esc(stripEmojis(idea.name).slice(0, 22))}${qCheck.allowed ? '' : ' (Gesperrt)'}</button>`;
             }).join('')}
           </div>` : ''}`;
         })()}
@@ -2915,10 +3014,12 @@ function renderPrivateDeepSubTab(g, tab) {
 
   return `<div class="room-columns">
     <div class="white-panel">
-      <h3 class="u-mt-0">Privater ETF-Sparplan (unabhängig vom Betriebsvermögen)</h3>
-      <div class="gw-card gw-card--sunk u-mb-2">
-        <div>Geschütztes Privatdepot: <strong class="u-text-md txt-good num">${formatEUR(d.etfBalance || 0)}</strong></div>
-        <div class="u-text-xs txt-muted">Monatliche Rate: <strong>${formatEUR(d.etfMonthly || 0)}/Mon.</strong> (ca. 7 % p.a. langfristige Wertentwicklung)</div>
+      <h3 class="u-mt-0">Einheitliches Privatvermögen &amp; Altersvorsorge</h3>
+      <div class="gw-card gw-card--sunk u-mb-2 u-stack-xs">
+        <div class="u-between"><span>Pfändungsgeschützte Altersvorsorge (Basis-ETF):</span><strong class="u-text-md txt-good num">${formatEUR(d.etfBalance || 0)}</strong></div>
+        <div class="u-between u-text-xs"><span>Liquides NeoDepot (GründerPhone, jederzeit verfügbar):</span><strong class="txt-accent num">${formatEUR(m.priv.depotTotal || 0)}</strong></div>
+        <div class="u-between u-text-xs"><span>Gesamtes Privatvermögen (inkl. Sparbuch, Immobilien &amp; Sachwerte):</span><strong class="num">${formatEUR(m.priv.privateNetWorth || 0)}</strong></div>
+        <div class="u-text-xs txt-muted">Monatliche Altersvorsorge-Rate: <strong>${formatEUR(d.etfMonthly || 0)}/Mon.</strong> (ca. 7 % p.a., auch bei e.K./GbR-Insolvenz geschützt)</div>
       </div>
       <div class="u-row-tight u-mb-3">
         ${[0, 100, 300, 1000, 2500].map((amt) => `<button type="button" class="btn-soft u-text-xs ${(d.etfMonthly || 0) === amt ? 'is-selected' : ''}" data-action="priv-deep" data-op="set-etf" data-arg="${amt}">${amt === 0 ? 'Pausiert' : `${amt} €/M.`}</button>`).join('')}
@@ -3073,7 +3174,7 @@ function renderPenthouseView(g, m) {
                   ${g.isPublicIpo ? 'Börsennotiert' : 'Börsengang durchführen (ab 5 Mio. €)'}
                 </button>
                 <button type="button" class="btn-soft u-w-full" data-action="trigger-exit">
-                  Unternehmen veräußern &amp; Bilanzurkunde
+                  ${isNonProfitForm(g.legalForm) ? 'An gemeinnützige Stiftung übergeben (+0,50x Gemeinwohl)' : 'Unternehmen veräußern & Bilanzurkunde'}
                 </button>
                 <button type="button" class="btn-soft u-w-full txt-bad" data-action="abandon-serial">
                   Neugründung starten (+25.000 € Erfahrungsbonus)
@@ -3093,6 +3194,16 @@ function renderPenthouseView(g, m) {
                 <p class="u-text-sm txt-body u-m-0">Übernimm einen angeschlagenen Betrieb mit 95 Kunden, Verbindlichkeiten und 5 Mitarbeitenden.</p>
                 <button type="button" class="btn-soft u-w-full" data-action="start-turnaround">Sanierungsfall übernehmen</button>
               </div>
+            </div>
+
+            <div class="white-panel">
+              <h3>Konzern- &amp; Beteiligungs-Übersicht (${formatCompactEUR((m.externalCompanyAssetsValue || 0) + (m.spinoffEquityValue || 0))} Buchwert)</h3>
+              <p class="u-text-xs txt-muted u-mt-0">Alle Tochterfirmen, M&amp;A-Anteile, Ausgründungen, Welt-Immobilien und Krypto-Reserven zählen voll in deine Unternehmensbewertung ein.</p>
+              <div class="stat-line"><span>Tochtergesellschaften (${g.engagement?.mp45?.subsidiaries?.length || 0})</span><strong>${formatEUR(m.subsidiariesAssetValue || 0)}</strong></div>
+              <div class="stat-line"><span>M&amp;A-Beteiligungen &amp; Mega-Projekte</span><strong>${formatEUR((m.empireAssets?.investmentsValue || 0) + (m.empireAssets?.megaProjectsValue || 0))}</strong></div>
+              <div class="stat-line"><span>Internationale Firmen-Immobilien</span><strong>${formatEUR(m.empireAssets?.companyWorldPropsValue || 0)}</strong></div>
+              <div class="stat-line"><span>Mitarbeiter-Spin-offs (${g.spinoffs?.length || 0})</span><strong>${formatEUR(m.spinoffEquityValue || 0)}</strong></div>
+              ${(m.miningTreasuryValue || 0) > 0 ? `<div class="stat-line"><span>Bitcoin-Treasury (Marktwert)</span><strong>${formatEUR(m.miningTreasuryValue)}</strong></div>` : ''}
             </div>
 
             <div class="white-panel">
@@ -3939,11 +4050,65 @@ function renderCostsView(g, m) {
 }
 
 // ==================== 8. DETAIL-RÄUME (BRANCHEN-ANGEPASST!) ====================
+function resolveRoomSpeaker(room, g, labels) {
+  // Externer Steuer- und Kanzleiberater in Kasse & Verträge bleibt immer extern ansprechbar
+  if (room.id === 'bank') {
+    return {
+      name: room.leadName,
+      role: 'Steuer- & Kanzleiberatung (extern)',
+      avatarHtml: renderCharacterAvatar(room.leadKey, room.leadEmoji, room.leadBg),
+      defaultQuote: room.quote
+    };
+  }
+  const roleMap = {
+    lab: ['dev', 'ai'],
+    hype: ['marketer', 'sales'],
+    people: ['support', 'sales'],
+    cafe: ['support', 'marketer'],
+    scale: ['sales', 'dev'],
+    studio: ['marketer', 'ai']
+  };
+  const preferredRoles = roleMap[room.id] || [];
+  const matching = (g.employees || [])
+    .filter((e) => preferredRoles.length === 0 || preferredRoles.includes(e.role))
+    .sort((a, b) => (b.skill || 0) - (a.skill || 0));
+  const assigned = matching[0] || (room.id === 'chef' || room.id === 'impact' ? null : null);
+
+  if (assigned) {
+    const roleLabel = labels.roles?.[assigned.role]?.name || STAFF_ROLES.find((r) => r.id === assigned.role)?.name || assigned.role;
+    return {
+      name: assigned.name,
+      role: `${stripEmojis(roleLabel)} · Skill ${assigned.skill}`,
+      avatarHtml: renderCharacterAvatar(assigned.avatarSeed),
+      defaultQuote: room.quote
+    };
+  }
+
+  // Solo-Gründer-Ehrlichkeit: Bei 0 passendem Personal arbeitet der Gründer selbst am Schreibtisch!
+  const soloHints = {
+    lab: 'Du entwickelst hier aktuell selbst in Eigenregie. Stelle Fachkräfte im Team-Raum ein, um Kapazität und Qualität zu steigern.',
+    hype: 'Du steuerst Vertrieb und Sichtbarkeit aktuell selbst. Mit Verstärkung im Team wachsen Reichweite und Kundenkapazität spürbar.',
+    people: 'Du leitest das Unternehmen aktuell als Solo-Gründer. Deine erste Einstellung bringt sofort +1 Aktionspunkt pro Monat.',
+    cafe: 'Du sprichst hier direkt selbst mit deiner Kundschaft und sammelst wertvolles Feedback.',
+    chef: 'Alle strategischen Entscheidungen laufen aktuell direkt über deinen Schreibtisch.',
+    scale: 'Du planst Wachstum, Büroausbau und neue Märkte direkt in Eigenregie.',
+    studio: 'Du betreust Markenauftritt und Öffentlichkeitsarbeit derzeit persönlich.',
+    impact: 'Nachhaltigkeit und Gemeinwohl gestaltest du direkt aus der Geschäftsführung heraus.'
+  };
+  return {
+    name: g.founderName || 'Gründer:in',
+    role: 'Eigenregie (0 Fachkräfte im Bereich)',
+    avatarHtml: renderFounderAvatarWithAge(g.archetypeId, getFounderAgeYears(g), 48),
+    defaultQuote: soloHints[room.id] || room.quote
+  };
+}
+
 function renderRoomDetailView(g, m) {
   const room = TOWER_ROOMS.find((r) => r.id === g.view) || TOWER_ROOMS[0];
   const labels = getSectorLabels(g.ideaId);
   const roomTitle = labels.rooms[room.id]?.name || room.name;
-  const bubbleText = ui.roomBubbleOverride || room.quote;
+  const speaker = resolveRoomSpeaker(room, g, labels);
+  const bubbleText = ui.roomBubbleOverride || speaker.defaultQuote;
 
   return `
     <div class="play-shell">
@@ -3957,20 +4122,34 @@ function renderRoomDetailView(g, m) {
 
         <section class="room-scene" aria-label="Einblick in den Raum">
           <div class="room-panorama">
-            <img src="${room.image}" alt="" class="room-panorama-img" style="object-position:${room.cropPos || '50% 54%'};" />
-            ${room.hotspots.map((hotspot) => `<button type="button" class="hotspot-btn" style="left:${hotspot.x}%;top:${hotspot.y}%;" data-action="hotspot-tip" data-tip="${esc(hotspot.tip)}" aria-label="${decisionText(hotspot.tip)}">${icon('info', 18)}</button>`).join('')}
+            <img src="${room.image}" alt="" class="room-panorama-img kontor-photo-grade" style="object-position:${room.cropPos || '50% 54%'};" />
+            ${
+              room.hotspots?.length
+                ? `<div class="room-panorama-notes" role="group" aria-label="Raum-Hinweise">
+                    ${room.hotspots
+                      .map((hotspot, idx) => `<button type="button" class="room-panorama-pill" data-action="hotspot-tip" data-tip="${esc(hotspot.tip)}">${icon('info', 13)}<span>Hinweis ${idx + 1}</span></button>`)
+                      .join('')}
+                  </div>`
+                : ''
+            }
           </div>
           <div class="room-character-overlay">
-            <button type="button" class="room-char-portrait" data-action="show-bubble" aria-controls="room-note" aria-expanded="${!ui.hideBubble}" aria-label="Hinweis von ${esc(room.leadName)}">${renderCharacterAvatar(room.leadKey, room.leadEmoji, room.leadBg)}</button>
+            <button type="button" class="room-char-portrait" data-action="show-bubble" aria-controls="room-note" aria-expanded="${!ui.hideBubble}" aria-label="Hinweis von ${esc(speaker.name)}">${speaker.avatarHtml}</button>
             <div class="room-speech-bubble" id="room-note" ${ui.hideBubble ? 'hidden' : ''}>
               <div class="u-between">
-                <strong class="u-text-sm">${esc(room.leadName)} <span class="txt-muted">· ${decisionText(room.leadRole)}</span></strong>
+                <strong class="u-text-sm">${esc(speaker.name)} <span class="txt-muted">· ${decisionText(speaker.role)}</span></strong>
                 <button type="button" class="icon-btn" data-action="hide-bubble" aria-label="Hinweis ausblenden">${icon('close', 14)}</button>
               </div>
               <p class="u-text-sm u-mb-0">${decisionText(bubbleText)}</p>
             </div>
           </div>
         </section>
+
+        ${
+          room.id === 'hype' && m.isCapacityOverloaded
+            ? `<div class="gw-callout gw-callout--warn u-mb-3 u-text-sm"><strong>Kapazitäts-Engpass (${m.capacityLoadPct} % Auslastung · ${formatNumber(g.customers)} / ${formatNumber(m.supportCapacity)}):</strong> Neukunden werden gedrosselt und Abwanderung steigt. Stelle Verstärkung im Team ein, wechsle in ein größeres Büro oder baue im Raum „Ausbau“ Kapazität zu.</div>`
+            : ''
+        }
 
         ${room.id === 'bank' ? renderBankAndTaxAndRealtySection(g, m) : `<div class="room-columns">${renderOtherRoomColumns(room.id, g, m, labels)}</div>`}
       </div>
@@ -4004,6 +4183,10 @@ function renderBankAndTaxAndRealtySection(g, m) {
         <div class="white-panel">
           <h3>Steuer- und Finanzamts-Cockpit</h3>
           <div class="stat-line"><span>Rechtsform und Privileg</span><strong>${formatLegalFormBadge(g)}${m.hasGewStExemption ? ' · 0 % GewSt (§ 9 Nr. 1)' : ''}</strong></div>
+          <div class="stat-line"><span>Haftungsstatus</span><strong class="${isUnlimitedLiabilityForm(g.legalForm) ? 'txt-bad' : 'txt-good'}">${isUnlimitedLiabilityForm(g.legalForm) ? 'Unbeschränkt (Privatvermögen haftet!)' : 'Beschränkt auf Firmenvermögen'}</strong></div>
+          ${g.legalForm === 'ug' ? `<div class="stat-line"><span>Gesetzliche UG-Rücklage (§ 5a GmbHG)</span><strong class="txt-info">${formatEUR(g.taxes.ugLegalReserve || 0)} / 25.000 €</strong></div>` : ''}
+          ${isNonProfitForm(g.legalForm) ? `<div class="stat-line"><span>Mittelbindung (gGmbH)</span><strong class="txt-warn">Keine private Gewinnausschüttung</strong></div>` : ''}
+          <div class="stat-line"><span>Finanzamt-Compliance</span><strong class="${(ensureTaxOffice(g)?.compliance || 78) < 60 ? 'txt-bad' : 'txt-good'}">${ensureTaxOffice(g)?.compliance || 78} %</strong></div>
           <div class="stat-line"><span>Standort und ${lex('gewerbesteuer', 'Gewerbesteuer-Hebesatz')}</span><strong>${esc(m.hq.city)} (${m.hasGewStExemption ? 'befreit' : `${m.hq.gewerbesteuerHebesatz} %`})</strong></div>
           <div class="stat-line"><span>Effektiver Ertragsteuersatz</span><strong class="txt-accent">${(m.effectiveTaxRate * 100).toFixed(2)} %</strong></div>
           <div class="stat-line"><span>Monatliche ${lex('afa', 'Gebäude- und Hardware-AfA')}</span><strong class="txt-good">-${formatEUR(m.totalMonthlyAfa)} steuerfrei</strong></div>
@@ -4481,7 +4664,10 @@ function renderOtherRoomColumns(roomId, g, m, labels) {
             <button type="button" class="method-card" data-action="room-act" data-room="scale" data-id="new-market" ${noAp || sp.marketsCount >= sp.marketsMax || g.cash < sp.newMarketCost ? 'disabled' : ''}><strong>Neue Region (${sp.marketsCount}/${sp.marketsMax})</strong><span class="method-cost">${sp.marketsCount >= sp.marketsMax ? 'Maximum' : `-${formatCompactEUR(sp.newMarketCost)}`}</span></button>
             <button type="button" class="method-card" data-action="room-act" data-room="scale" data-id="mega-campaign" ${noAp || g.cash < 80000 ? 'disabled' : ''}><strong>Groß-Offensive</strong><span class="method-cost">-80.000 €</span></button>
           </div>
-          <button type="button" class="btn btn--primary u-w-full u-mt-3" data-action="room-act" data-room="scale" data-id="buy-rival" ${noAp || !g.rival.active || g.cash < 1_000_000 ? 'disabled' : ''}>${g.rival.active ? `${esc(g.rival.name)} übernehmen (-1 Mio. €)` : 'Mitbewerber übernommen'}</button>
+          ${(() => {
+            const rivalCost = getRivalTakeoverCost(g);
+            return `<button type="button" class="btn btn--primary u-w-full u-mt-3" data-action="room-act" data-room="scale" data-id="buy-rival" ${noAp || !g.rival.active || g.cash < rivalCost ? 'disabled' : ''}>${g.rival.active ? `${esc(g.rival.name)} übernehmen (-${formatCompactEUR(rivalCost)} · 1 AP)` : 'Mitbewerber übernommen'}</button>`;
+          })()}
           ${renderRoomActionResult(g, roomId)}
 
           <section class="gw-card gw-card--sunk u-stack-sm u-mt-4">
@@ -4681,6 +4867,29 @@ function renderOverlays() {
 
   if ((ui.screen === 'play' || ui.screen === 'gameover') && ui.modal === 'month-report' && g?.monthReport) {
     return renderMonthReport(g.monthReport);
+  }
+
+  if (ui.screen === 'play' && ui.modal === 'confirm-end-month' && g) {
+    const skipPref = (() => { try { return localStorage.getItem('gw_skip_ap_confirm') === '1'; } catch { return false; } })();
+    return `
+      <dialog class="gw-dialog gw-dialog--compact" open aria-labelledby="confirm-month-title">
+        <div class="gw-dialog__head">
+          <h3 id="confirm-month-title" class="u-m-0">${icon('ap', 18)} Noch ${g.actionsLeft} Aktionspunkt${g.actionsLeft === 1 ? '' : 'e'} frei</h3>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Abbrechen">${icon('close', 16)}</button>
+        </div>
+        <div class="gw-dialog__body u-stack-md">
+          <p class="u-m-0 txt-body">Du hast in Monat ${g.month} noch <strong>${g.actionsLeft} AP</strong> ungenutzt. Nicht verbrauchte Aktionspunkte verfallen beim Monatswechsel.</p>
+          <label class="u-row u-text-xs txt-muted" style="cursor:pointer;">
+            <input type="checkbox" data-action="toggle-skip-ap-confirm" ${skipPref ? 'checked' : ''} />
+            <span>Diesen Hinweis künftig nicht mehr anzeigen</span>
+          </label>
+          <div class="u-row u-between">
+            <button type="button" class="btn-soft" data-action="close-modal">Zurück und AP nutzen</button>
+            <button type="button" class="btn btn--primary" data-action="confirm-end-month-go">Monat trotzdem beenden</button>
+          </div>
+        </div>
+      </dialog>
+    `;
   }
 
   // Beratung und Aufträge für Nora
@@ -6277,11 +6486,13 @@ document.addEventListener('click', async (e) => {
       ui.showMoreOptions = !ui.showMoreOptions;
       render();
       break;
-    case 'random-group':
+    case 'random-group': {
       playTone('click');
-      ui.setup.groupCode = `GW-${Math.floor(100 + Math.random() * 900)}`;
+      const codeNum = 100 + ((Date.now() + (floatTextSeq++ * 137)) % 900);
+      ui.setup.groupCode = `GW-${codeNum}`;
       render();
       break;
+    }
     case 'start-weekly-challenge':
       playTone('win');
       ui.setup.groupCode = WEEKLY_CHALLENGE.code;
@@ -6562,9 +6773,8 @@ document.addEventListener('click', async (e) => {
       break;
     case 'immo-buy':
       if (ui.game) {
-        const res = acquirePortfolioBuilding(ui.game, el.dataset.id, ui.selectedFinancingMode);
+        const res = acquirePortfolioBuilding(ui.game, el.dataset.id, ui.selectedFinancingMode, { fromUi: true });
         playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
         if (res.message) showToast(res.message);
         if (res.ok) ui.game.immoHubSubTab = 'portfolio';
         saveGame();
@@ -6583,9 +6793,8 @@ document.addEventListener('click', async (e) => {
       break;
     case 'start-bautraeger':
       if (ui.game) {
-        const res = startBautraegerProject(ui.game, el.dataset.id);
-        playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
+        const res = startBautraegerProject(ui.game, el.dataset.id, { fromUi: true });
+        playTone(res.ok ? 'action' : 'warn');
         if (res.message) showToast(res.message);
         saveGame();
         render();
@@ -6593,8 +6802,8 @@ document.addEventListener('click', async (e) => {
       break;
     case 'step-bautraeger':
       if (ui.game) {
-        const res = stepBautraegerProject(ui.game, el.dataset.uid, el.dataset.choice);
-        playTone(res.ok ? 'win' : 'warn');
+        const res = stepBautraegerProject(ui.game, el.dataset.uid, el.dataset.choice, { fromUi: true });
+        playTone(res.ok ? 'action' : 'warn');
         if (res.confetti) spawnConfetti();
         if (res.message) showToast(res.message);
         saveGame();
@@ -6605,7 +6814,7 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         const res = upgradeToHoldingOrVvGmbh(ui.game, el.dataset.form);
         playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
+        if (res.confetti) spawnConfetti(true);
         if (res.message) showToast(res.message);
         saveGame();
         render();
@@ -7063,7 +7272,7 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         const res = executeIpo(ui.game);
         playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
+        if (res.confetti) spawnConfetti(true);
         if (res.message) showToast(res.message);
         saveGame();
         render();
@@ -7675,9 +7884,8 @@ document.addEventListener('click', async (e) => {
       break;
     case 'retrain-course':
       if (ui.game) {
-        const res = performRetraining(ui.game, el.dataset.course);
-        playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
+        const res = performRetraining(ui.game, el.dataset.course, { scheduled: true });
+        playTone(res.ok ? 'action' : 'warn');
         showToast(res.message);
         saveGame();
         render();
@@ -7695,9 +7903,8 @@ document.addEventListener('click', async (e) => {
       break;
     case 'switch-sector':
       if (ui.game) {
-        const res = switchSectorWithQualification(ui.game, el.dataset.idea);
+        const res = switchSectorWithQualification(ui.game, el.dataset.idea, { fromUi: true });
         playTone(res.ok ? 'win' : 'warn');
-        if (res.confetti) spawnConfetti();
         showToast(res.message);
         saveGame();
         render();
@@ -7761,10 +7968,26 @@ document.addEventListener('click', async (e) => {
       }
       break;
     }
+    case 'toggle-skip-ap-confirm': {
+      try {
+        const next = localStorage.getItem('gw_skip_ap_confirm') === '1' ? '0' : '1';
+        localStorage.setItem('gw_skip_ap_confirm', next);
+      } catch {}
+      break;
+    }
     case 'end-month':
+    case 'confirm-end-month-go':
       if (ui.game) {
         // Aktuelle Seite bleibt erhalten, damit man auf jeder Ansicht nahtlos den Monat abschließen kann!
         if (ui.game.pendingIllnessChoice || ui.game.pendingInvestorModal || ui.game.pendingEventModal) break;
+        const skipApGuard = act === 'confirm-end-month-go' || (() => { try { return localStorage.getItem('gw_skip_ap_confirm') === '1'; } catch { return false; } })();
+        const hasBigCompanyNow = !ui.game.lifecycle?.enabled || Boolean(ui.game.lifecycle.hasBigCompany);
+        if (!skipApGuard && hasBigCompanyNow && (ui.game.actionsLeft || 0) > 0 && ui.modal !== 'confirm-end-month') {
+          playTone('click');
+          ui.modal = 'confirm-end-month';
+          render();
+          break;
+        }
         const v22End = ensureV22State(ui.game);
         if (v22End.tutorial.active) {
           v22End.tutorial.active = false;
@@ -7810,11 +8033,11 @@ document.addEventListener('click', async (e) => {
       break;
     case 'trigger-exit':
       if (ui.game) {
-        const res = triggerCompanyExit(ui.game);
+        const res = triggerCompanyExit(ui.game, { asStiftungTransfer: isNonProfitForm(ui.game.legalForm) });
         if (!res.ok) showToast(res.message);
         else {
           playTone('win');
-          spawnConfetti();
+          spawnConfetti(true);
           clearSavedGame();
           ui.screen = 'gameover';
           await submitScoreOnce();
@@ -7904,9 +8127,9 @@ document.addEventListener('click', async (e) => {
     }
     case 'craft-op':
       if (ui.game) {
-        const res = performCraftOpAction(ui.game, el.dataset.op);
+        const res = performCraftOpAction(ui.game, el.dataset.op, { fromUi: true });
         if (!res.ok) { playTone('warn'); showToast(res.message); }
-        else { if (res.confetti) { playTone('win'); spawnConfetti(); } else playTone('action'); saveGame(); showToast(res.message); render(); }
+        else { playTone('action'); saveGame(); showToast(res.message); render(); }
       }
       break;
     case 'bitlife-act':
@@ -7920,7 +8143,7 @@ document.addEventListener('click', async (e) => {
       if (ui.game) {
         const res = switchLegalForm(ui.game, el.dataset.form);
         if (!res.ok) { playTone('warn'); showToast(res.message); }
-        else { playTone('win'); spawnConfetti(); saveGame(); showToast(res.message); render(); }
+        else { playTone('win'); spawnConfetti(true); saveGame(); showToast(res.message); render(); }
       }
       break;
     case 'tax-office-act':
@@ -8019,14 +8242,29 @@ document.addEventListener('click', async (e) => {
       playTone('click');
       render();
       break;
-    case 'sector-op':
+    case 'launch-sector-release':
       if (ui.game) {
-        const res = performSectorOpAction(ui.game, el.dataset.op);
+        const res = launchSectorRelease(ui.game);
         if (!res.ok) {
           playTone('warn');
           showToast(res.message);
         } else {
-          if (res.confetti) { playTone('win'); spawnConfetti(); } else playTone('action');
+          playTone('win');
+          spawnConfetti(true);
+          saveGame();
+          showToast(res.message);
+          render();
+        }
+      }
+      break;
+    case 'sector-op':
+      if (ui.game) {
+        const res = performSectorOpAction(ui.game, el.dataset.op, { fromUi: true });
+        if (!res.ok) {
+          playTone('warn');
+          showToast(res.message);
+        } else {
+          playTone('action');
           saveGame();
           showToast(res.message);
           render();
@@ -8454,7 +8692,7 @@ document.addEventListener('click', async (e) => {
       if (res.ok) {
         saveGame();
         playTone('win');
-        spawnConfetti();
+        spawnConfetti(true);
         showToast(res.message);
       } else {
         playTone('warn');

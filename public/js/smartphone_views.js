@@ -530,16 +530,18 @@ function renderDepotApp(g, ph, depotSum, weather, ageYears) {
   }
 
   const etfProfit = d.etfValue - d.etfInvested;
+  const protectedPension = Math.round(g.privateLife?.deep?.etfBalance || 0);
   return `
     <div class="phone-widget-card u-stack-xs">
       <div class="u-between u-text-xs">
-        <span>NeoDepot Bestand</span>
+        <span>Liquides NeoDepot</span>
         <span>${esc(stripEmojis(weather.short))}</span>
       </div>
       <div class="u-text-lg u-fw-800 num">${formatEUR(depotSum)}</div>
       <div class="u-text-xs">
         Vormonat: <strong>${d.lastMonthReturnEur >= 0 ? '+' : ''}${formatEUR(d.lastMonthReturnEur)}</strong>
       </div>
+      ${protectedPension > 0 ? `<div class="u-text-xs txt-good">Geschützte Altersvorsorge: <strong>${formatEUR(protectedPension)}</strong></div>` : ''}
     </div>
 
     <div class="phone-card-lite u-mt-2 u-stack-xs">

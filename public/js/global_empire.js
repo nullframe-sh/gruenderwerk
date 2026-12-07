@@ -376,12 +376,16 @@ export function performFamilyInteraction(state, action, dyn = null) {
 
   if (action === 'talk-partner') {
     if (!d.partner) return { ok: false, message: 'Starte zuerst eine Partnerschaft.' };
+    if (ge.lastPartnerTalkMonth === state.month) {
+      return { ok: false, message: `Ihr hattet diesen Monat schon ein intensives Gespräch. Nächsten Monat ist wieder Zeit dafür.` };
+    }
+    ge.lastPartnerTalkMonth = state.month;
     d.partner.closeness = Math.min(100, d.partner.closeness + 8);
     d.partner.trust = Math.min(100, d.partner.trust + 5);
     d.stress = Math.max(0, d.stress - 6);
     life.happiness = Math.min(100, (life.happiness || 70) + 5);
-    log(`💬 Tiefes Gespräch mit ${d.partner.name} (+8 Nähe, -6 Stress).`);
-    return { ok: true, message: `💬 Schönes Gespräch mit ${d.partner.name} (+8 Nähe, +5 Vertrauen, -6 Stress)!` };
+    log(`Tiefes Gespräch mit ${d.partner.name} (+8 Nähe, -6 Stress).`);
+    return { ok: true, message: `Schönes Gespräch mit ${d.partner.name} (+8 Nähe, +5 Vertrauen, -6 Stress).` };
   }
 
   if (action === 'edu-partner') {
@@ -422,11 +426,15 @@ export function performFamilyInteraction(state, action, dyn = null) {
 
   if (action === 'play-child') {
     if ((life.children || 0) < 1) return { ok: false, message: 'Du hast noch keine Kinder.' };
+    if (ge.lastPlayChildMonth === state.month) {
+      return { ok: false, message: 'Diesen Monat hattet ihr bereits Familienzeit mit den Kindern.' };
+    }
+    ge.lastPlayChildMonth = state.month;
     d.childStats.heart += 6;
     d.stress = Math.max(0, d.stress - 9);
     life.happiness = Math.min(100, (life.happiness || 70) + 8);
-    log('🧸 Spielen & Vorlesen mit den Kindern (+6 Herz, -9 Stress).');
-    return { ok: true, message: '🧸 Wundervolle Familienzeit mit deinen Kindern (+6 Herz, -9 Stress, +8 Glück)!' };
+    log('Spielen & Vorlesen mit den Kindern (+6 Herz, -9 Stress).');
+    return { ok: true, message: 'Wundervolle Familienzeit mit deinen Kindern (+6 Herz, -9 Stress, +8 Glück).' };
   }
 
   if (action === 'family-vacation') {
@@ -448,18 +456,26 @@ export function performFamilyInteraction(state, action, dyn = null) {
     : 'Deine Eltern';
 
   if (action === 'visit-prev-gen') {
+    if (ge.lastVisitPrevGenMonth === state.month) {
+      return { ok: false, message: `Du hast ${prevGenName} diesen Monat bereits besucht.` };
+    }
+    ge.lastVisitPrevGenMonth = state.month;
     d.stress = Math.max(0, d.stress - 8);
     life.happiness = Math.min(100, (life.happiness || 70) + 9);
     if (state.lifecycle?.parents) state.lifecycle.parents.trust = Math.min(100, (state.lifecycle.parents.trust || 70) + 8);
-    log(`👵👴 ${prevGenName} besucht — warmherziges Familientreffen (+9 Glück).`);
-    return { ok: true, message: `👵👴 Du hast ${prevGenName} besucht (+9 Glück, -8 Stress)!` };
+    log(`${prevGenName} besucht: warmherziges Familientreffen (+9 Glück).`);
+    return { ok: true, message: `Du hast ${prevGenName} besucht (+9 Glück, -8 Stress).` };
   }
 
   if (action === 'advice-prev-gen') {
+    if (ge.lastAdvicePrevGenMonth === state.month) {
+      return { ok: false, message: `Du hast dir diesen Monat bereits Rat von ${prevGenName} geholt.` };
+    }
+    ge.lastAdvicePrevGenMonth = state.month;
     state.knowledge = (state.knowledge || 0) + 2;
     if (state.engagement) state.engagement.fame = (state.engagement.fame || 0) + 10;
-    log(`🧠 Wertvollen Rat von ${prevGenName} eingeholt (+2 Wissen, +10 Ruhm).`);
-    return { ok: true, message: `🧠 ${prevGenName} teilt wertvolle Lebenserfahrung (+2 Wissen, +10 Ruhm)!` };
+    log(`Wertvollen Rat von ${prevGenName} eingeholt (+2 Wissen, +10 Ruhm).`);
+    return { ok: true, message: `${prevGenName} teilt wertvolle Lebenserfahrung (+2 Wissen, +10 Ruhm).` };
   }
 
   if (action === 'trip-prev-gen') {
@@ -476,7 +492,47 @@ export function performFamilyInteraction(state, action, dyn = null) {
   return { ok: false, message: 'Familien-Aktion unbekannt.' };
 }
 
-// ==================== MONATLICHE SIMULATION ====================
+// ==================== MONATLICHE SIMULATION & VERMÖGENSWERTE ====================
+export function getGlobalEmpireAssetValues(state) {
+  const ge = state?.globalEmpire;
+  if (!ge) {
+    return {
+      companyWorldPropsValue: 0,
+      privateWorldPropsValue: 0,
+      investmentsValue: 0,
+      megaProjectsValue: 0,
+      totalCompanyAssets: 0,
+      totalPrivateAssets: 0
+    };
+  }
+  let companyWorldPropsValue = 0;
+  let privateWorldPropsValue = 0;
+  for (const p of ge.worldProps || []) {
+    const val = Math.max(0, Math.round(Number(p.value) || 0));
+    if (p.owner === 'private') privateWorldPropsValue += val;
+    else companyWorldPropsValue += val;
+  }
+  let investmentsValue = 0;
+  for (const tc of TARGET_COMPANIES) {
+    const rec = ge.investments?.[tc.id];
+    if (!rec || rec.stakePct <= 0) continue;
+    investmentsValue += Math.round(tc.baseVal * (rec.stakePct / 100));
+  }
+  let megaProjectsValue = 0;
+  for (const id of ge.megaProjects || []) {
+    const mp = MEGA_PROJECTS.find((m) => m.id === id);
+    if (mp) megaProjectsValue += mp.cost;
+  }
+  return {
+    companyWorldPropsValue,
+    privateWorldPropsValue,
+    investmentsValue,
+    megaProjectsValue,
+    totalCompanyAssets: companyWorldPropsValue + investmentsValue + megaProjectsValue,
+    totalPrivateAssets: privateWorldPropsValue
+  };
+}
+
 /** Firmen-Einnahmen des Weltreichs im nächsten Monatsabschluss, ohne Nebenwirkung (für die Monatsprognose). */
 export function getGlobalEmpireMonthlyCash(state) {
   const ge = state.globalEmpire;

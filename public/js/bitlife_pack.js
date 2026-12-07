@@ -3,6 +3,7 @@
 import { computeMetrics, nextRandom, pushNews } from './engine.js';
 import { WORLD_COUNTRIES } from './global_empire.js';
 import { ensurePrivateDeep } from './privatelife_deep.js';
+import { startEmigrationCouncil, executeEmigration } from './v18_realism.js';
 
 // ==================== 1. 18 SAMMELBARE LEBENS-RIBBONS ====================
 export const LIFE_RIBBONS = [
@@ -125,13 +126,19 @@ export function performBitlifeAction(state, action, arg) {
     const c = WORLD_COUNTRIES.find((x) => x.id === arg);
     if (!c) return { ok: false, message: 'Zielland unbekannt.' };
     if (bl.residenceCountry === c.id) return { ok: false, message: `Du wohnst bereits in ${c.name}!` };
-    if (life.savings < 3500) return { ok: false, message: 'Umzug ins Ausland kostet 3.500 € Privat-Erspartes.' };
-    life.savings -= 3500;
-    bl.residenceCountry = c.id;
-    life.happiness = Math.min(100, life.happiness + 10);
-    addTimelineEntry(state, c.emoji, `Ausgewandert nach ${c.name}!`);
-    evaluateLifeRibbons(state);
-    return { ok: true, confetti: true, message: `${c.emoji} Umzug nach ${c.name} geschafft! (${c.taxHint})` };
+    // Einheitlicher Auswanderungs-Pfad: immer durch Familienrat + § 6 AStG Wegzugsbesteuerung!
+    const m = computeMetrics(state);
+    const council = startEmigrationCouncil(state, c.id, 'move', m?.valuation || 0);
+    if (!council.ok) return council;
+    if (!council.plan?.familyApproved) {
+      return {
+        ok: false,
+        needsCouncil: true,
+        plan: council.plan,
+        message: `Familienrat hat Bedenken gegen ${c.name}. Überzeuge deine Familie im Auswanderungs-Bereich oder wähle dort den Umzug bewusst.`
+      };
+    }
+    return executeEmigration(state, { paymentMode: 'installment', forceAgainstFamily: false });
   }
 
   if (action === 'fame-book') {
@@ -222,92 +229,158 @@ export function ensureCraftOps(state) {
   return state.sectorOps;
 }
 
-export function computeCraftMonthly(state) {
+export function computeCraftMonthly(state, monthOverride = null) {
   const ops = ensureCraftOps(state);
   if (!ops) return 0;
+  const staffCount = Array.isArray(state.employees) ? state.employees.length : 0;
   if (state.ideaId === 'frisoer-salon' && ops.salon) {
     const s = ops.salon;
-    return Math.round((s.chairs * 1150 * s.branches) * (s.onlineBooking ? 1.18 : 1) + (s.productLine ? 1400 : 0));
+    // Gründer bedient selbst 1 Platz; jeder Angestellte besetzt bis zu 2 weitere Bedienplätze.
+    const activeChairs = Math.min(s.chairs, 1 + staffCount * 2);
+    const gross = Math.round(activeChairs * (staffCount > 0 ? 1150 : 850) * s.branches * (s.onlineBooking ? 1.18 : 1) + (s.productLine ? 1400 : 0));
+    const upkeep = s.chairs * 220 + s.branches * 450;
+    return gross - upkeep;
   }
   if (state.ideaId === 'autohandel' && ops.autohandel) {
     const a = ops.autohandel;
-    return Math.round(a.carsInStock * (a.detailingHall ? 1450 : 950) + (a.financePartner ? a.carsInStock * 380 : 0));
+    const activeSlots = Math.min(a.carsInStock, 1 + staffCount * 3);
+    const gross = Math.round(activeSlots * (a.detailingHall ? 1450 : 950) + (a.financePartner ? activeSlots * 380 : 0));
+    const holdingCost = a.carsInStock * 320;
+    return gross - holdingCost;
   }
   if (state.ideaId === 'taxi-zentrale' && ops.taxi) {
     const t = ops.taxi;
-    return Math.round(t.eTaxis * 1650 * (t.ownApp ? 1.2 : 1) + (t.healthContract ? 2400 : 0) + (t.vipFleet ? 2900 : 0));
+    const activeTaxis = Math.min(t.eTaxis, 1 + staffCount * 2);
+    const gross = Math.round(activeTaxis * 1650 * (t.ownApp ? 1.2 : 1) + (t.healthContract && staffCount >= 1 ? 2400 : 0) + (t.vipFleet && staffCount >= 1 ? 2900 : 0));
+    const fleetUpkeep = t.eTaxis * 580;
+    return gross - fleetUpkeep;
   }
   if (state.ideaId === 'landwirtschaft' && ops.farm) {
     const f = ops.farm;
-    return Math.round(f.hectares * 95 * (1 + (f.gpsTractors - 1) * 0.16) + (f.farmShop ? 1900 : 0) + (f.agriPv ? 2800 : 0));
+    // Realistischer Saison-Zyklus (Winter ruhiger, Sommer/Ernte stärker) + Personal-/Technik-Kopplung
+    const monthOfYear = ((monthOverride ?? state.month ?? 1) - 1) % 12;
+    const seasonMult = [0.65, 0.7, 0.85, 1.0, 1.1, 1.2, 1.3, 1.3, 1.2, 1.05, 0.85, 0.7][monthOfYear] || 1.0;
+    const activeHectares = Math.min(f.hectares, 12 + staffCount * 40 + Math.max(0, (f.gpsTractors || 1) - 1) * 20);
+    const gross = Math.round(activeHectares * 95 * seasonMult * (1 + (f.gpsTractors - 1) * 0.16) + (f.farmShop ? 1900 : 0) + (f.agriPv ? 2800 : 0));
+    const upkeep = f.hectares * 34 + (f.gpsTractors || 1) * 360;
+    return gross - upkeep;
   }
   return 0;
 }
 
-export function performCraftOpAction(state, op) {
+export function getCraftOpCosts(state) {
+  const ops = ensureCraftOps(state);
+  if (!ops) return {};
+  if (state.ideaId === 'frisoer-salon' && ops.salon) {
+    const s = ops.salon;
+    return {
+      salon_chair: Math.round(4500 * Math.pow(1.1, Math.max(0, s.chairs - 2))),
+      salon_branch: Math.round(32000 * Math.pow(1.28, Math.max(0, s.branches - 1))),
+      salon_products: 8500,
+      salon_booking: 2800
+    };
+  }
+  if (state.ideaId === 'autohandel' && ops.autohandel) {
+    const a = ops.autohandel;
+    return {
+      auto_buy_lot: Math.round(18000 * Math.pow(1.08, Math.max(0, Math.floor((a.carsInStock - 4) / 2)))),
+      auto_detail: 22000,
+      auto_finance: 9500
+    };
+  }
+  if (state.ideaId === 'taxi-zentrale' && ops.taxi) {
+    const t = ops.taxi;
+    return {
+      taxi_buy: Math.round(21000 * Math.pow(1.09, Math.max(0, t.eTaxis - 2))),
+      taxi_health: 11000,
+      taxi_app: 14000,
+      taxi_vip: 26000
+    };
+  }
+  if (state.ideaId === 'landwirtschaft' && ops.farm) {
+    const f = ops.farm;
+    return {
+      farm_land: Math.round(16000 * Math.pow(1.08, Math.max(0, Math.floor((f.hectares - 25) / 15)))),
+      farm_tractor: Math.round(24000 * Math.pow(1.18, Math.max(0, f.gpsTractors - 1))),
+      farm_shop: 12000,
+      farm_pv: 29000
+    };
+  }
+  return {};
+}
+
+export function performCraftOpAction(state, op, opts = {}) {
   const ops = ensureCraftOps(state);
   if (!ops) return { ok: false, message: 'Nicht verfügbar.' };
+  const costs = getCraftOpCosts(state);
+  const apRequiredOps = new Set(['salon_branch', 'auto_buy_lot', 'taxi_buy', 'farm_land', 'farm_tractor']);
+  if (opts?.fromUi && apRequiredOps.has(op)) {
+    if ((state.actionsLeft || 0) < 1) return { ok: false, message: 'Für diesen Ausbau wird 1 Aktionspunkt (AP) benötigt.' };
+  }
+  const spendUiAp = () => {
+    if (opts?.fromUi && apRequiredOps.has(op)) state.actionsLeft = Math.max(0, (state.actionsLeft || 0) - 1);
+  };
 
   // 1) FRISÖR (v18.0: progressive Preise + Caps: max. 50 Stühle, 12 Filialen)
   if (state.ideaId === 'frisoer-salon' && ops.salon) {
     const s = ops.salon;
     if (op === 'salon_chair') {
       if (s.chairs >= 50) return { ok: false, message: 'Maximale Stuhlanzahl (50/50) erreicht!' };
-      const cost = Math.round(4500 * Math.pow(1.1, Math.max(0, s.chairs - 2)));
+      const cost = costs.salon_chair;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
       state.cash -= cost; s.chairs += 1; return { ok: true, message: `✂️ Bedienstuhl #${s.chairs}/50 eingerichtet (-${cost.toLocaleString('de-DE')} €)!` };
     }
     if (op === 'salon_branch') {
       if (s.branches >= 12) return { ok: false, message: 'Maximale Filialanzahl (12/12) erreicht!' };
-      const cost = Math.round(32000 * Math.pow(1.28, Math.max(0, s.branches - 1)));
+      const cost = costs.salon_branch;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
-      state.cash -= cost; s.branches += 1; state.customers += 18; return { ok: true, confetti: true, message: `🏪 Salon-Filiale #${s.branches}/12 eröffnet (-${cost.toLocaleString('de-DE')} €)!` };
+      spendUiAp(); state.cash -= cost; s.branches += 1; state.customers += 18; return { ok: true, message: `Salon-Filiale #${s.branches}/12 eröffnet (-${cost.toLocaleString('de-DE')} €).` };
     }
-    if (op === 'salon_products') { if (s.productLine) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 8500) return { ok: false, message: 'Benötigt 8.500 €.' }; state.cash -= 8500; s.productLine = true; return { ok: true, confetti: true, message: '🧴 Eigene Bio-Pflegeserie gelauncht (+1.400 €/M.)!' }; }
-    if (op === 'salon_booking') { if (s.onlineBooking) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 2800) return { ok: false, message: 'Benötigt 2.800 €.' }; state.cash -= 2800; s.onlineBooking = true; return { ok: true, message: '📱 Online-Terminbuchung aktiv (+18 % Auslastung)!' }; }
+    if (op === 'salon_products') { if (s.productLine) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.salon_products) return { ok: false, message: 'Benötigt 8.500 €.' }; state.cash -= costs.salon_products; s.productLine = true; return { ok: true, message: '🧴 Eigene Bio-Pflegeserie gelauncht (+1.400 €/M.)!' }; }
+    if (op === 'salon_booking') { if (s.onlineBooking) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.salon_booking) return { ok: false, message: 'Benötigt 2.800 €.' }; state.cash -= costs.salon_booking; s.onlineBooking = true; return { ok: true, message: '📱 Online-Terminbuchung aktiv (+18 % Auslastung)!' }; }
   }
   // 2) AUTOHANDEL (max. 50 Fahrzeuge auf dem Hof)
   if (state.ideaId === 'autohandel' && ops.autohandel) {
     const a = ops.autohandel;
     if (op === 'auto_buy_lot') {
       if (a.carsInStock >= 50) return { ok: false, message: 'Maximale Hof-Kapazität (50 Fahrzeuge) erreicht!' };
-      const cost = Math.round(18000 * Math.pow(1.08, Math.max(0, Math.floor((a.carsInStock - 4) / 2))));
+      const cost = costs.auto_buy_lot;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
-      state.cash -= cost; a.carsInStock = Math.min(50, a.carsInStock + 2); return { ok: true, message: `🚗 +2 Fahrzeuge eingekauft (Bestand: ${a.carsInStock}/50 · -${cost.toLocaleString('de-DE')} €)!` };
+      spendUiAp(); state.cash -= cost; a.carsInStock = Math.min(50, a.carsInStock + 2); return { ok: true, message: `+2 Fahrzeuge eingekauft (Bestand: ${a.carsInStock}/50 · -${cost.toLocaleString('de-DE')} €).` };
     }
-    if (op === 'auto_detail') { if (a.detailingHall) return { ok: false, message: 'Schon gebaut!' }; if (state.cash < 22000) return { ok: false, message: 'Benötigt 22.000 €.' }; state.cash -= 22000; a.detailingHall = true; return { ok: true, confetti: true, message: '✨ Eigene Aufbereitungs- & Smart-Repair-Halle aktiv!' }; }
-    if (op === 'auto_finance') { if (a.financePartner) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 9500) return { ok: false, message: 'Benötigt 9.500 €.' }; state.cash -= 9500; a.financePartner = true; return { ok: true, confetti: true, message: '🏦 Bank-Finanzierungs-Partner angebunden (+380 €/Fahrzeug Provision)!' }; }
+    if (op === 'auto_detail') { if (a.detailingHall) return { ok: false, message: 'Schon gebaut!' }; if (state.cash < costs.auto_detail) return { ok: false, message: 'Benötigt 22.000 €.' }; state.cash -= costs.auto_detail; a.detailingHall = true; return { ok: true, message: '✨ Eigene Aufbereitungs- & Smart-Repair-Halle aktiv!' }; }
+    if (op === 'auto_finance') { if (a.financePartner) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.auto_finance) return { ok: false, message: 'Benötigt 9.500 €.' }; state.cash -= costs.auto_finance; a.financePartner = true; return { ok: true, message: '🏦 Bank-Finanzierungs-Partner angebunden (+380 €/Fahrzeug Provision)!' }; }
   }
   // 3) TAXI (max. 50 E-Taxis)
   if (state.ideaId === 'taxi-zentrale' && ops.taxi) {
     const t = ops.taxi;
     if (op === 'taxi_buy') {
       if (t.eTaxis >= 50) return { ok: false, message: 'Maximale Flottengröße (50 E-Taxis) erreicht!' };
-      const cost = Math.round(21000 * Math.pow(1.09, Math.max(0, t.eTaxis - 2)));
+      const cost = costs.taxi_buy;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
-      state.cash -= cost; t.eTaxis += 1; return { ok: true, message: `🚕 E-Taxi #${t.eTaxis}/50 auf der Straße (-${cost.toLocaleString('de-DE')} €)!` };
+      spendUiAp(); state.cash -= cost; t.eTaxis += 1; return { ok: true, message: `E-Taxi #${t.eTaxis}/50 auf der Straße (-${cost.toLocaleString('de-DE')} €).` };
     }
-    if (op === 'taxi_health') { if (t.healthContract) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 11000) return { ok: false, message: 'Benötigt 11.000 €.' }; state.cash -= 11000; t.healthContract = true; return { ok: true, confetti: true, message: '🏥 Krankenkassen-Rahmenvertrag abgeschlossen (+2.400 €/M. planbare Fahrten)!' }; }
-    if (op === 'taxi_app') { if (t.ownApp) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 14000) return { ok: false, message: 'Benötigt 14.000 €.' }; state.cash -= 14000; t.ownApp = true; return { ok: true, message: '📱 Eigene Taxi-Buchungs-App live (+20 % Flotten-Ertrag)!' }; }
-    if (op === 'taxi_vip') { if (t.vipFleet) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < 26000) return { ok: false, message: 'Benötigt 26.000 €.' }; state.cash -= 26000; t.vipFleet = true; return { ok: true, confetti: true, message: '🥂 VIP-Flughafen- & Chauffeur-Sparte eröffnet (+2.900 €/M.)!' }; }
+    if (op === 'taxi_health') { if (t.healthContract) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.taxi_health) return { ok: false, message: 'Benötigt 11.000 €.' }; state.cash -= costs.taxi_health; t.healthContract = true; return { ok: true, message: '🏥 Krankenkassen-Rahmenvertrag abgeschlossen (+2.400 €/M. planbare Fahrten)!' }; }
+    if (op === 'taxi_app') { if (t.ownApp) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.taxi_app) return { ok: false, message: 'Benötigt 14.000 €.' }; state.cash -= costs.taxi_app; t.ownApp = true; return { ok: true, message: '📱 Eigene Taxi-Buchungs-App live (+20 % Flotten-Ertrag)!' }; }
+    if (op === 'taxi_vip') { if (t.vipFleet) return { ok: false, message: 'Schon aktiv!' }; if (state.cash < costs.taxi_vip) return { ok: false, message: 'Benötigt 26.000 €.' }; state.cash -= costs.taxi_vip; t.vipFleet = true; return { ok: true, message: '🥂 VIP-Flughafen- & Chauffeur-Sparte eröffnet (+2.900 €/M.)!' }; }
   }
   // 4) LANDWIRT (max. 750 ha, max. 20 GPS-Traktoren)
   if (state.ideaId === 'landwirtschaft' && ops.farm) {
     const f = ops.farm;
     if (op === 'farm_land') {
       if (f.hectares >= 750) return { ok: false, message: 'Maximale Betriebsfläche (750 ha) erreicht!' };
-      const cost = Math.round(16000 * Math.pow(1.08, Math.max(0, Math.floor((f.hectares - 25) / 15))));
+      const cost = costs.farm_land;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
-      state.cash -= cost; f.hectares = Math.min(750, f.hectares + 15); return { ok: true, message: `🌾 +15 Hektar Ackerland gepachtet (${f.hectares}/750 ha · -${cost.toLocaleString('de-DE')} €)!` };
+      spendUiAp(); state.cash -= cost; f.hectares = Math.min(750, f.hectares + 15); return { ok: true, message: `+15 Hektar Ackerland gepachtet (${f.hectares}/750 ha · -${cost.toLocaleString('de-DE')} €).` };
     }
     if (op === 'farm_tractor') {
       if (f.gpsTractors >= 20) return { ok: false, message: 'Maximale Traktor-Flotte (20/20) erreicht!' };
-      const cost = Math.round(24000 * Math.pow(1.18, Math.max(0, f.gpsTractors - 1)));
+      const cost = costs.farm_tractor;
       if (state.cash < cost) return { ok: false, message: `Benötigt ${cost.toLocaleString('de-DE')} €.` };
-      state.cash -= cost; f.gpsTractors += 1; return { ok: true, message: `🚜 GPS-Traktor #${f.gpsTractors}/20 im Einsatz (-${cost.toLocaleString('de-DE')} €)!` };
+      spendUiAp(); state.cash -= cost; f.gpsTractors += 1; return { ok: true, message: `GPS-Traktor #${f.gpsTractors}/20 im Einsatz (-${cost.toLocaleString('de-DE')} €).` };
     }
-    if (op === 'farm_shop') { if (f.farmShop) return { ok: false, message: 'Schon offen!' }; if (state.cash < 12000) return { ok: false, message: 'Benötigt 12.000 €.' }; state.cash -= 12000; f.farmShop = true; state.customers += 14; return { ok: true, confetti: true, message: '🧺 Hofladen & Bio-Abo-Kiste eröffnet (+1.900 €/M.)!' }; }
-    if (op === 'farm_pv') { if (f.agriPv) return { ok: false, message: 'Schon gebaut!' }; if (state.cash < 29000) return { ok: false, message: 'Benötigt 29.000 €.' }; state.cash -= 29000; f.agriPv = true; state.extraImpact = +((state.extraImpact || 0) + 0.2).toFixed(2); return { ok: true, confetti: true, message: '☀️ Agri-PV & Biogasanlage online (+2.800 €/M. wetterunabhängiger Strom-Cashflow)!' }; }
+    if (op === 'farm_shop') { if (f.farmShop) return { ok: false, message: 'Schon offen!' }; if (state.cash < costs.farm_shop) return { ok: false, message: 'Benötigt 12.000 €.' }; state.cash -= costs.farm_shop; f.farmShop = true; state.customers += 14; return { ok: true, message: '🧺 Hofladen & Bio-Abo-Kiste eröffnet (+1.900 €/M.)!' }; }
+    if (op === 'farm_pv') { if (f.agriPv) return { ok: false, message: 'Schon gebaut!' }; if (state.cash < costs.farm_pv) return { ok: false, message: 'Benötigt 29.000 €.' }; state.cash -= costs.farm_pv; f.agriPv = true; state.extraImpact = +((state.extraImpact || 0) + 0.2).toFixed(2); return { ok: true, message: '☀️ Agri-PV & Biogasanlage online (+2.800 €/M. wetterunabhängiger Strom-Cashflow)!' }; }
   }
   return { ok: false, message: 'Aktion nicht verfügbar.' };
 }
@@ -318,8 +391,9 @@ export function processBitlifeMonth(state) {
   if (bl.bookRoyaltyMonthly > 0) state.privateLife.savings += bl.bookRoyaltyMonthly;
   const lc = state.lifecycle;
   if (!lc?.enabled || lc.hasBigCompany) {
-    const craftCash = computeCraftMonthly(state);
-    if (craftCash > 0) state.cash += craftCash;
+    const settledMonth = Math.max(1, (state.month || 1) - 1);
+    const craftCash = computeCraftMonthly(state, settledMonth);
+    if (craftCash !== 0) state.cash += craftCash;
   }
   evaluateLifeRibbons(state);
 }

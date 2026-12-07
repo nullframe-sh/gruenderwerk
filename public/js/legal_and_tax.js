@@ -100,22 +100,37 @@ export function getLegalFormDef(formId) {
   return LEGAL_FORMS_CATALOG.find((f) => f.id === formId) || LEGAL_FORMS_CATALOG.find((f) => f.id === 'ug');
 }
 
+export function isUnlimitedLiabilityForm(formId) {
+  return ['einzel', 'gbr', 'ohg'].includes(formId);
+}
+
+export function isNonProfitForm(formId) {
+  return formId === 'ggmbh';
+}
+
 export function switchLegalForm(state, formId) {
   const def = LEGAL_FORMS_CATALOG.find((f) => f.id === formId);
   if (!def) return { ok: false, message: 'Rechtsform nicht gefunden.' };
   if (state.legalForm === def.id) return { ok: false, message: `Deine Firma ist bereits eine ${def.short}!` };
-  if (state.cash < def.minCash) {
-    return { ok: false, message: `Für eine ${def.short} brauchst du mind. ${def.minCash.toLocaleString('de-DE')} € Kapital in der Firmenkasse.` };
+  const ugReserveCredit = state.legalForm === 'ug' && def.id === 'gmbh' ? Math.max(0, state.taxes?.ugLegalReserve || 0) : 0;
+  const effectiveMinCash = Math.max(0, def.minCash - ugReserveCredit);
+  if (state.cash < effectiveMinCash) {
+    return { ok: false, message: `Für eine ${def.short} brauchst du mind. ${effectiveMinCash.toLocaleString('de-DE')} € Kapital in der Firmenkasse${ugReserveCredit > 0 ? ` (${ugReserveCredit.toLocaleString('de-DE')} € UG-Rücklage angerechnet)` : ''}.` };
   }
-  if (state.cash < def.setupFee) {
-    return { ok: false, message: `Notar- & Registergebühren kosten ${def.setupFee.toLocaleString('de-DE')} €.` };
+  const effectiveFee = ugReserveCredit >= 25000 ? Math.max(400, def.setupFee - 400) : def.setupFee;
+  if (state.cash < effectiveFee) {
+    return { ok: false, message: `Notar- & Registergebühren kosten ${effectiveFee.toLocaleString('de-DE')} €.` };
   }
-  state.cash -= def.setupFee;
+  state.cash -= effectiveFee;
+  const prevForm = state.legalForm;
   state.legalForm = def.id;
+  if (prevForm === 'ug' && def.id === 'gmbh' && state.taxes) {
+    state.taxes.ugLegalReserve = 0;
+  }
   if (def.hypeBonus) state.hype = Math.min(100, (state.hype || 0) + def.hypeBonus);
   if (def.impactBonus) state.extraImpact = +((state.extraImpact || 0) + def.impactBonus).toFixed(2);
-  pushNews(state, `Handelsregister · ${def.short} ⚖️`, `${state.companyName} firmiert jetzt als ${def.name} (-${def.setupFee.toLocaleString('de-DE')} € Notar/Gebühren)!`);
-  return { ok: true, confetti: true, message: `⚖️ Umwandlung in ${def.name} abgeschlossen (-${def.setupFee.toLocaleString('de-DE')} €)!` };
+  pushNews(state, `Handelsregister · ${def.short}`, `${state.companyName} firmiert jetzt als ${def.name} (-${effectiveFee.toLocaleString('de-DE')} € Notar/Gebühren).`);
+  return { ok: true, confetti: true, message: `Umwandlung in ${def.name} abgeschlossen (-${effectiveFee.toLocaleString('de-DE')} €).` };
 }
 
 // ==================== FINANZAMT & BETRIEBSPRÜFUNGEN ====================
@@ -169,7 +184,9 @@ export function triggerTaxAuditEvent(state, forced = false) {
   if (!forced) {
     if (state.month < 7 || state.month - (to.lastAuditMonth || 0) < 11) return false;
     if (to.shieldUntilMonth >= state.month) return false;
-    const chance = to.compliance < 60 ? 0.35 : 0.16;
+    const tier = state.taxes?.advisorTier || 'none';
+    const tierShield = tier === 'strategisch' ? 0.5 : tier === 'kanzlei' ? 0.72 : tier === 'basis' ? 0.88 : 1.0;
+    const chance = (to.compliance < 60 ? 0.35 : 0.16) * tierShield;
     if (nextRandom(state) > chance) return false;
   }
 
@@ -223,9 +240,19 @@ export function triggerTaxAuditEvent(state, forced = false) {
 export function processTaxOfficeMonth(state) {
   const to = ensureTaxOffice(state);
   if (!to) return;
-  // Compliance driftet sanft Richtung Steuerberater-Qualität
-  const hasAdvisor = (state.taxes?.advisorLevel || 0) >= 1;
-  to.compliance = Math.max(25, Math.min(100, to.compliance + (hasAdvisor ? 1 : -1)));
+  // Compliance richtet sich nach dem gebuchten Steuerberater-Tarif (advisorTier).
+  const tier = state.taxes?.advisorTier || 'none';
+  if (tier === 'strategisch') {
+    to.compliance = Math.min(100, Math.max(25, to.compliance + 4));
+  } else if (tier === 'kanzlei') {
+    const cap = 92;
+    to.compliance = to.compliance < cap ? Math.min(cap, to.compliance + 2) : to.compliance;
+  } else if (tier === 'basis') {
+    const cap = 80;
+    to.compliance = to.compliance < cap ? Math.min(cap, to.compliance + 1) : to.compliance;
+  } else {
+    to.compliance = Math.max(25, to.compliance - 1);
+  }
   triggerTaxAuditEvent(state, false);
 }
 

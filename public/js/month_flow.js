@@ -1,4 +1,4 @@
-import { advanceMonth, advanceMonthsBatch, computeMetrics, getAutomaticResearchCredit, getOperatingCashEntries, recordSnapshot } from './engine.js';
+import { advanceMonth, advanceMonthsBatch, applyBankruptcyLiability, computeMetrics, getAutomaticResearchCredit, getOperatingCashEntries, recordSnapshot } from './engine.js';
 import { processEngagementAfterMonth, snapshotForEngagement } from './engagement.js';
 import { computeCraftMonthly } from './bitlife_pack.js';
 import { getSectorOpsMonthlyCash } from './expansions.js';
@@ -68,6 +68,7 @@ export function endMonth(state, options) {
   const result = advanceMonth(state, { ...options, ledger, openingMetrics, deferSettlement: true });
   const engagement = result.gameOver ? null : processEngagementAfterMonth(state, before, ledger.entries, forecast.recurring);
   if (hadCompany && !state.gameOver && state.cash < 0) {
+    applyBankruptcyLiability(state);
     state.gameOver = true;
     state.gameOverReason = 'bankrupt';
   }

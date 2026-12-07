@@ -13,7 +13,7 @@ import {
   computeYouthStartupMetrics
 } from './youth_and_lifecycle.js';
 import { computePhonePassiveIncome, computeDepotTotal } from './smartphone.js';
-import { computeHouseholdBudget } from './privatelife_deep.js';
+import { computeHouseholdBudget, getPrivateAssetsValue } from './privatelife_deep.js';
 
 export const PRIVATE_HOMES = [
   {
@@ -457,9 +457,16 @@ export function computePrivateFinances(state) {
   const householdExtras = household.petCost + household.routineCost + household.insCost;
   const monthlySavingsDelta = totalPrivateInflow - totalPrivateOutflow - householdExtras;
 
+  const privateDeepAssetsValue = getPrivateAssetsValue(state);
+  const privateWorldPropsValue = (state.globalEmpire?.worldProps || [])
+    .filter((p) => p.owner === 'private')
+    .reduce((sum, p) => sum + Math.max(0, Math.round(Number(p.value) || 0)), 0);
+
   const privateNetWorth =
     life.savings +
     depotTotal +
+    privateDeepAssetsValue +
+    privateWorldPropsValue +
     (life.homeOwned ? Math.max(0, life.homeMarketValue - life.homeMortgage) : 0) +
     (life.carOwned ? Math.round((car.buyPrice || 0) * 0.7) : 0);
 
@@ -483,6 +490,8 @@ export function computePrivateFinances(state) {
     householdExtras,
     etfMonthly: household.etfMonthly,
     depotTotal,
+    privateDeepAssetsValue,
+    privateWorldPropsValue,
     civicOutflow,
     totalPrivateInflow,
     housingOutflow,

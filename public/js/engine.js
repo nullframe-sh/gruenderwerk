@@ -55,9 +55,13 @@ import {
   getHardwareTier,
   getSoftwareTier
 } from './v18_realism.js';
-import { checkSectorQualification } from './v19_features.js';
+import { checkSectorQualification, processRetrainingMonth } from './v19_features.js';
 import { ensureV22State, processV22Monthly } from './v22_onboarding_rivals.js';
 import { isRealEstateSector, getSectorLabels } from './sector_profiles.js';
+import { getGlobalEmpireAssetValues } from './global_empire.js';
+import { getSubsidiariesAssetValue, getRivalTakeoverCost, executeHostileTakeover } from './masterplan.js';
+import { getMiningTreasuryValue } from './expansions.js';
+import { isUnlimitedLiabilityForm, isNonProfitForm } from './legal_and_tax.js';
 import {
   INVESTOR_SEARCH_PROFILES,
   getTrainingCoursesForEmployee,
@@ -144,6 +148,9 @@ export function ensureV6State(state) {
   if (!state.smartphone) {
     state.smartphone = createInitialSmartphoneState(Boolean(state.lifecycle?.enabled), state.month || 1);
   }
+  if (state.taxes && state.taxes.ugLegalReserve === undefined) {
+    state.taxes.ugLegalReserve = 0;
+  }
   return state;
 }
 
@@ -155,6 +162,27 @@ export function getProductStageName(lvl, ideaId = '') {
     if (lvl <= 35) return 'Serieller Holz-Hybrid';
     return 'QNG-Plusenergie-Führer';
   }
+  if (ideaId === 'gaming-studio') {
+    if (lvl <= 1) return 'Spielkonzept';
+    if (lvl <= 6) return 'Spielbarer Prototyp';
+    if (lvl <= 12) return 'Early-Access-Build';
+    if (lvl <= 20) return 'Vollversion 1.0';
+    return 'Kult-Franchise';
+  }
+  if (ideaId === 'ecom-marke') {
+    if (lvl <= 1) return 'Muster-Entwurf';
+    if (lvl <= 6) return 'Erste Kollektion';
+    if (lvl <= 12) return 'Marken-Bestseller';
+    if (lvl <= 20) return 'D2C-Sortiment';
+    return 'Kult-Marke';
+  }
+  if (['frisoer-salon', 'autohandel', 'taxi-zentrale', 'landwirtschaft', 'logistik-spedition'].includes(ideaId)) {
+    if (lvl <= 1) return 'Start-Aufbau';
+    if (lvl <= 6) return 'Meister-Standard';
+    if (lvl <= 12) return 'Regionaler Favorit';
+    if (lvl <= 20) return 'Premium-Qualität';
+    return 'Branchen-Vorbild';
+  }
   if (lvl <= 1) return 'Konzept';
   if (lvl <= 10) return 'Prototyp';
   if (lvl <= 20) return 'Markttest (MVP)';
@@ -163,19 +191,37 @@ export function getProductStageName(lvl, ideaId = '') {
 }
 
 export function getNextStageInfo(lvl, ideaId = '') {
-  if (lvl >= SCALING_CAPS.productLevel) return 'Höchste Produktstufe erreicht.';
+  if (lvl >= SCALING_CAPS.productLevel) return 'Höchste Ausbaustufe erreicht.';
   if (isRealEstateSector(ideaId)) {
-    if (lvl <= 1) return '🧱 Sanierungs-Standard ab Stufe 2';
-    if (lvl <= 10) return '☀️ EH-55-Systembau ab Stufe 11';
-    if (lvl <= 20) return '🌲 Serieller Holz-Hybrid ab Stufe 21';
-    if (lvl <= 35) return '👑 QNG-Plusenergie ab Stufe 36';
-    return '🌟 Höchste Bau- & Energiekompetenz';
+    if (lvl <= 1) return 'Sanierungs-Standard ab Stufe 2';
+    if (lvl <= 10) return 'EH-55-Systembau ab Stufe 11';
+    if (lvl <= 20) return 'Serieller Holz-Hybrid ab Stufe 21';
+    if (lvl <= 35) return 'QNG-Plusenergie ab Stufe 36';
+    return 'Höchste Bau- & Energiekompetenz';
   }
-  if (lvl <= 1) return '🧪 Prototyp ab Stufe 2';
-  if (lvl <= 10) return '📦 Markttest (MVP) ab Stufe 11';
-  if (lvl <= 20) return '🚀 Serienreife ab Stufe 21';
-  if (lvl <= 35) return '👑 Branchenstandard ab Stufe 36';
-  return '🌟 Höchste Reifestufe erreicht';
+  if (ideaId === 'gaming-studio') {
+    if (lvl <= 1) return 'Spielbarer Prototyp ab Stufe 2';
+    if (lvl <= 6) return 'Early-Access-Build ab Stufe 7';
+    if (lvl <= 12) return 'Vollversion 1.0 ab Stufe 13';
+    return 'Kult-Franchise ab Stufe 20';
+  }
+  if (ideaId === 'ecom-marke') {
+    if (lvl <= 1) return 'Erste Kollektion ab Stufe 2';
+    if (lvl <= 6) return 'Marken-Bestseller ab Stufe 7';
+    if (lvl <= 12) return 'D2C-Sortiment ab Stufe 13';
+    return 'Kult-Marke ab Stufe 20';
+  }
+  if (['frisoer-salon', 'autohandel', 'taxi-zentrale', 'landwirtschaft', 'logistik-spedition'].includes(ideaId)) {
+    if (lvl <= 1) return 'Meister-Standard ab Stufe 2';
+    if (lvl <= 6) return 'Regionaler Favorit ab Stufe 7';
+    if (lvl <= 12) return 'Premium-Qualität ab Stufe 13';
+    return 'Branchen-Vorbild ab Stufe 20';
+  }
+  if (lvl <= 1) return 'Prototyp ab Stufe 2';
+  if (lvl <= 10) return 'Markttest (MVP) ab Stufe 11';
+  if (lvl <= 20) return 'Serienreife ab Stufe 21';
+  if (lvl <= 35) return 'Branchenstandard ab Stufe 36';
+  return 'Höchste Reifestufe erreicht';
 }
 
 export { nextRandom };
@@ -249,13 +295,24 @@ export function addMonthlyUnsolicitedApplicants(state) {
   return state.applicantPool;
 }
 
+let seedSeq = 0;
+function nextSeedToken() {
+  seedSeq = (seedSeq + 1) % 1000000;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return `${Date.now()}-${arr[0]}-${seedSeq}`;
+  }
+  return `${Date.now()}-${seedSeq}`;
+}
+
 export function createNewGame(config) {
   const mode = config.mode === 'ceo' ? 'ceo' : 'casual';
   const isUltimateLife = Boolean(config.ultimateLifePath);
   const arch = FOUNDER_ARCHETYPES.find((a) => a.id === config.archetypeId) || FOUNDER_ARCHETYPES[0];
   const idea = STARTUP_IDEAS.find((i) => i.id === config.ideaId) || STARTUP_IDEAS[0];
   const groupCode = String(config.groupCode || '').trim().toUpperCase();
-  const seedBase = groupCode || `${Date.now()}-${Math.random()}`;
+  const seedBase = groupCode || nextSeedToken();
   const isSideHustle = isUltimateLife ? false : Boolean(config.sideHustle);
   const serialBonus = Number(config.serialBonus || 0);
 
@@ -353,6 +410,7 @@ export function createNewGame(config) {
       rndPoolSpend: 0,
       totalRndClaimed: 0,
       totalTaxesPaid: 0,
+      ugLegalReserve: 0,
       soldObjectsCount: 0, // Wichtig fuer die 3-Objekt-Grenze (gewerblicher Grundstueckshandel)!
       lastNotice: null
     },
@@ -632,9 +690,12 @@ export function negotiatePropertyDeal(state, dealId) {
   };
 }
 
-export function acquirePortfolioBuilding(state, dealId, financingModeId = 'balanced') {
+export function acquirePortfolioBuilding(state, dealId, financingModeId = 'balanced', opts = {}) {
   const idx = state.realEstate.marketDeals.findIndex((d) => d.dealId === dealId);
   if (idx === -1) return { ok: false, message: 'Objekt nicht gefunden.' };
+  if (opts?.fromUi && (state.actionsLeft || 0) < 1) {
+    return { ok: false, message: 'Für den notariellen Objektankauf wird 1 Aktionspunkt (AP) benötigt.' };
+  }
   const deal = state.realEstate.marketDeals[idx];
   const fin = FINANCING_MODES.find((f) => f.id === financingModeId) || FINANCING_MODES[1];
 
@@ -651,6 +712,7 @@ export function acquirePortfolioBuilding(state, dealId, financingModeId = 'balan
     };
   }
 
+  if (opts?.fromUi) state.actionsLeft = Math.max(0, (state.actionsLeft || 0) - 1);
   state.cash -= totalCashNeeded;
   state.taxes.iabReserve = 0;
 
@@ -836,14 +898,18 @@ export function managePortfolioBuilding(state, buildingId, action, valueParam = 
 }
 
 // ==================== 5-PHASEN-BAUTRÄGER-PROJEKTENTWICKLUNG ====================
-export function startBautraegerProject(state, plotId) {
+export function startBautraegerProject(state, plotId, opts = {}) {
   const tpl = DEV_PLOT_TEMPLATES.find((t) => t.id === plotId);
   if (!tpl) return { ok: false };
+  if (opts?.fromUi && (state.actionsLeft || 0) < 1) {
+    return { ok: false, message: 'Für den Grundstücksankauf wird 1 Aktionspunkt (AP) benötigt.' };
+  }
   const landEquity = Math.round(tpl.landPrice * 0.3); // 25% EK + Nebenkosten
   if (state.cash < landEquity) {
     return { ok: false, message: `${landEquity.toLocaleString('de-DE')} € Grundstücks-Eigenkapital benötigt.` };
   }
 
+  if (opts?.fromUi) state.actionsLeft = Math.max(0, (state.actionsLeft || 0) - 1);
   state.cash -= landEquity;
   const proj = {
     uid: `bt_${state.month}_${Math.floor(nextRandom(state) * 99999)}`,
@@ -873,11 +939,18 @@ export function startBautraegerProject(state, plotId) {
   return { ok: true, confetti: true, project: proj, message: `🏗️ Bauträger-Projekt „${tpl.title}“ gestartet!` };
 }
 
-export function stepBautraegerProject(state, projUid, choice) {
+export function stepBautraegerProject(state, projUid, choice, opts = {}) {
   const idx = state.realEstate.devProjects.findIndex((p) => p.uid === projUid);
   if (idx === -1) return { ok: false, message: 'Projekt nicht gefunden.' };
   const p = state.realEstate.devProjects[idx];
   const m = computeMetrics(state);
+
+  if (opts?.fromUi && (p.permitMonthsLeft || 0) > 0 && p.phase < 4) {
+    return {
+      ok: false,
+      message: `Behörden- und Planungsprüfung läuft noch (${p.permitMonthsLeft} Monat${p.permitMonthsLeft === 1 ? '' : 'e'} Restzeit).`
+    };
+  }
 
   // Phase 1 -> Phase 2 (Baugrund & Altlasten)
   if (p.phase === 1) {
@@ -888,7 +961,8 @@ export function stepBautraegerProject(state, projUid, choice) {
       p.soilChecked = true;
     }
     p.phase = 2;
-    return { ok: true, message: '📐 Phase 2 erreicht: Architektur & Bauantrag beim Bauamt!' };
+    if (opts?.fromUi) p.permitMonthsLeft = 1;
+    return { ok: true, message: opts?.fromUi ? 'Phase 2 erreicht: Architektur und Bauantrag (1 Monat Prüfzeit).' : '📐 Phase 2 erreicht: Architektur & Bauantrag beim Bauamt!' };
   }
 
   // Phase 2 -> Phase 3 (Bauantrag & §34 / B-Plan)
@@ -902,7 +976,8 @@ export function stepBautraegerProject(state, projUid, choice) {
       state.extraImpact = +(state.extraImpact + 0.15).toFixed(2);
     }
     p.phase = 3;
-    return { ok: true, confetti: true, message: '📜 Baugenehmigung erteilt! Jetzt Phase 3: 30 % MaBV-Vorvertrieb für die Bankfreigabe!' };
+    if (opts?.fromUi) p.permitMonthsLeft = p.fastTrackPermit ? 1 : 2;
+    return { ok: true, message: opts?.fromUi ? `Baugenehmigung eingereicht (${p.permitMonthsLeft} Monat${p.permitMonthsLeft === 1 ? '' : 'e'} bis Freigabe für Vorvertrieb).` : '📜 Baugenehmigung erteilt! Jetzt Phase 3: 30 % MaBV-Vorvertrieb für die Bankfreigabe!' };
   }
 
   // Phase 3 -> Phase 4 (MaBV-Vorvertrieb >= 30 %)
@@ -1131,8 +1206,25 @@ export function computeMetrics(state) {
   const hwTier = getHardwareTier(state);
   const swTier = getSoftwareTier(state);
   const softwareLicenseCost = swTier.monthlyCost || 0;
-  const maxCapacity = Math.round((state.baseCapacity + upgradeCapAdd + (hwTier.capBonus || 0)) * Math.pow(2, state.infraLevel));
-  const supportCapacity = Math.round(75 + rolePower.support * 250 + rolePower.sales * 30 + rolePower.dev * 15 + (swTier.supportBonus || 0));
+  const hqCapBonus = hq.maxDesks <= 5 ? 0 : hq.maxDesks <= 12 ? 280 : hq.maxDesks <= 22 ? 750 : hq.maxDesks <= 35 ? 1600 : hq.maxDesks * 60;
+  const hqSupportBonus = hq.maxDesks <= 5 ? 0 : hq.maxDesks <= 12 ? 90 : hq.maxDesks <= 22 ? 220 : hq.maxDesks <= 35 ? 420 : hq.maxDesks * 16;
+  const teamCapAdd = hiredCount * 85;
+  const smallInfraCapAdd = (state.infraSmallCount || 0) * 180;
+  const maxCapacity = Math.round((state.baseCapacity + hqCapBonus + upgradeCapAdd + teamCapAdd + smallInfraCapAdd + (hwTier.capBonus || 0)) * Math.pow(2, state.infraLevel));
+  const supportCapacity = Math.round(
+    75 +
+      hqSupportBonus +
+      rolePower.support * 310 +
+      rolePower.sales * 65 +
+      rolePower.dev * 55 +
+      rolePower.marketer * 35 +
+      rolePower.ai * 75 +
+      (swTier.supportBonus || 0) +
+      (state.infraSmallCount || 0) * 60 +
+      state.infraLevel * 220
+  );
+  const capacityLoadPct = Math.round((state.customers / Math.max(1, supportCapacity)) * 100);
+  const isCapacityOverloaded = state.customers > supportCapacity;
 
   // Kostensenkungs-Entwicklungen (F&E) & Soft-/Hardware-Effizienz wirken direkt auf Stück- & Fixkosten!
   const overheadCutPct = clampReduction(
@@ -1333,13 +1425,18 @@ export function computeMetrics(state) {
   const opValuation = (annualOpRev * idea.multiple / 2.7 + annualProfit * 2.5) * growthMult * hypeMult * (arch.mods.valMod || 1) * prestigeMult;
   const tractionFloor = 60000 + (state.productLevel - 1) * 6500 + state.customers * 240;
   const ysMetrics = isLc ? computeYouthStartupMetrics(state.lifecycle.youthStartup) : { monthlyRevenue: 0, monthlyCost: 0, monthlyProfit: 0, valuation: 0 };
+  const empireAssets = getGlobalEmpireAssetValues(state);
+  const subsidiariesAssetValue = getSubsidiariesAssetValue(state);
+  const miningTreasuryValue = getMiningTreasuryValue(state);
+  const externalCompanyAssetsValue = empireAssets.totalCompanyAssets + subsidiariesAssetValue + miningTreasuryValue;
   const valuation = noBigCo
     ? ysMetrics.valuation
     : Math.round(
         (Math.max(opValuation, tractionFloor) +
           Math.max(0, state.cash) +
           netRealEstateEquity +
-          spinoffEquityValue) /
+          spinoffEquityValue +
+          externalCompanyAssetsValue) /
           1000
       ) * 1000;
 
@@ -1395,6 +1492,8 @@ export function computeMetrics(state) {
     maxAp,
     maxCapacity,
     supportCapacity,
+    capacityLoadPct,
+    isCapacityOverloaded,
     hwTier,
     swTier,
     softwareLicenseCost,
@@ -1409,6 +1508,10 @@ export function computeMetrics(state) {
     subleaseIncome,
     spinoffMonthlyIncome,
     spinoffEquityValue,
+    empireAssets,
+    subsidiariesAssetValue,
+    miningTreasuryValue,
+    externalCompanyAssetsValue,
     invRentIncome,
     hqRent,
     hqOperatingCost,
@@ -1562,15 +1665,30 @@ export function setCeoSalary(state, grossAmount) {
 }
 
 export function payDividendToPrivate(state, grossDividend) {
+  if (isNonProfitForm(state.legalForm)) {
+    return {
+      ok: false,
+      message: 'Mittelbindung der gGmbH (§ 55 AO): Gewinne dürfen nicht privat ausgeschüttet werden. Nutze ein angemessenes Geschäftsführer-Gehalt oder wechsle die Rechtsform.'
+    };
+  }
   const amt = Math.round(Number(grossDividend) || 0);
-  if (amt <= 0 || state.cash < amt + 10000) return { ok: false, message: 'Mindestens 10.000 € Kassenpuffer nötig.' };
+  const ugLocked = state.legalForm === 'ug' ? Math.max(0, state.taxes?.ugLegalReserve || 0) : 0;
+  const minReserve = 10000 + ugLocked;
+  if (amt <= 0 || state.cash < amt + minReserve) {
+    return {
+      ok: false,
+      message: ugLocked > 0
+        ? `Mindestens ${minReserve.toLocaleString('de-DE')} € Kassenpuffer nötig (inkl. ${ugLocked.toLocaleString('de-DE')} € gesetzlicher UG-Rücklage nach § 5a GmbHG).`
+        : 'Mindestens 10.000 € Kassenpuffer nötig.'
+    };
+  }
   const kapEst = Math.round(amt * 0.26375);
   const net = amt - kapEst;
   state.cash -= amt;
   state.taxes.totalTaxesPaid += kapEst;
   state.privateLife.savings += net;
   syncWealthMirror(state);
-  return { ok: true, confetti: true, message: `🥂 +${net.toLocaleString('de-DE')} € Netto-Dividende aufs Privatkonto!` };
+  return { ok: true, message: `+${net.toLocaleString('de-DE')} € Netto-Dividende aufs Privatkonto überwiesen.` };
 }
 
 export function changePrivateHome(state, homeId, buy = false) {
@@ -2471,10 +2589,75 @@ export function getDevelopmentCosts(metrics) {
 }
 
 function getCustomerIntake(current, requested, metrics) {
-  const capacity = Math.min(metrics.maxCapacity, Math.floor(metrics.supportCapacity * 1.35));
-  const spare = Math.max(0, capacity - current);
-  const efficiency = clamp((1.35 - current / metrics.supportCapacity) / 0.55, 0.1, 1);
+  const emergencyCap = Math.min(metrics.maxCapacity, Math.floor(metrics.supportCapacity * 1.6));
+  const spare = Math.max(0, emergencyCap - current);
+  if (spare <= 0 || requested <= 0) return 0;
+  const load = current / Math.max(1, metrics.supportCapacity);
+  // Bis 100 % Auslastung voller Zulauf; in der Überlastungszone (100-160 %) spürbare Drosselung statt unsichtbarer Mauer.
+  const efficiency = load <= 1.0 ? 1.0 : clamp(1.0 - (load - 1.0) * 1.35, 0.15, 0.9);
   return Math.min(spare, Math.round(requested * efficiency));
+}
+
+export function launchSectorRelease(state, customTitle = '') {
+  if (!state || state.gameOver) return { ok: false, message: 'Nicht verfügbar.' };
+  if ((state.actionsLeft || 0) < 1) return { ok: false, message: 'Für den Release wird 1 Aktionspunkt (AP) benötigt.' };
+  state.sectorOps ||= {};
+  const m = computeMetrics(state);
+
+  if (state.ideaId === 'gaming-studio') {
+    const gs = (state.sectorOps.gameStudio ||= { currentTitle: 'Projekt Sternenlicht', buildProgress: 0, releases: [] });
+    if ((gs.buildProgress || 0) < 3) {
+      return { ok: false, message: `Noch ${3 - (gs.buildProgress || 0)} Entwicklungs-Stufen im Game-Design-Labor nötig, bis der Build releasefertig ist.` };
+    }
+    const nextTitles = ['Kiez-Chroniken', 'Nordlicht Tactics', 'Kontor Tycoon', 'Sternenwerft 2099', 'Schatzmeister Saga', 'Aether-Legende'];
+    const title = String(customTitle || gs.currentTitle || `Indie-Titel #${gs.releases.length + 1}`).trim().slice(0, 32);
+    const qualityScore = clamp(Math.round(58 + state.productLevel * 2.1 + m.rolePower.dev * 6 + m.rolePower.ai * 5 + (state.hype || 0) * 0.15), 55, 98);
+    const releaseFans = Math.max(12, Math.round((14 + state.productLevel * 3 + (state.hype || 10) * 0.45) * (qualityScore / 75)));
+    const gained = getCustomerIntake(state.customers, releaseFans, m);
+    const launchBonusEur = Math.round(releaseFans * state.price * 2.2);
+
+    state.actionsLeft = Math.max(0, state.actionsLeft - 1);
+    state.customers = Math.min(m.maxCapacity, state.customers + gained);
+    state.demandFunnel = (state.demandFunnel || 0) + Math.round(releaseFans * 0.8);
+    state.cash += launchBonusEur;
+    state.hype = clamp((state.hype || 0) + 18, 0, 100);
+    if (state.engagement) state.engagement.fame = (state.engagement.fame || 0) + 18;
+    gs.releases.unshift({ title, month: state.month, score: qualityScore, launchEur: launchBonusEur, fans: gained });
+    gs.releases = gs.releases.slice(0, 12);
+    gs.buildProgress = 0;
+    gs.currentTitle = nextTitles[gs.releases.length % nextTitles.length];
+    pushNews(state, `Spiele-Release: ${title}`, `Wertung ${qualityScore}/100: +${launchBonusEur.toLocaleString('de-DE')} € Launch-Erlös und +${gained} neue Spieler & Fans.`);
+    checkMilestonesAndRaces(state);
+    return { ok: true, confetti: true, message: `Release „${title}“ (${qualityScore}/100): +${launchBonusEur.toLocaleString('de-DE')} € Launch-Umsatz & +${gained} Fans.` };
+  }
+
+  if (state.ideaId === 'ecom-marke') {
+    const ec = (state.sectorOps.ecom ||= { currentDrop: 'Herbst-Edition', dropProgress: 0, dropsLaunched: [] });
+    if ((ec.dropProgress || 0) < 3) {
+      return { ok: false, message: `Noch ${3 - (ec.dropProgress || 0)} Kollektions-Schritte im Produktdesign nötig, bis der Drop bereit ist.` };
+    }
+    const nextDrops = ['Studio-Capsule', 'Kiez-Essentials', 'Winter-Edition', 'Sommer-Kollektion', 'Limitierte Meister-Serie'];
+    const dropName = String(customTitle || ec.currentDrop || `Drop #${ec.dropsLaunched.length + 1}`).trim().slice(0, 32);
+    const dropBuyers = Math.max(10, Math.round(12 + state.productLevel * 2.6 + (state.hype || 10) * 0.4));
+    const gained = getCustomerIntake(state.customers, dropBuyers, m);
+    const dropRevenue = Math.round(dropBuyers * state.price * 2.0);
+    const returnRatePct = Math.max(4, Math.round(16 - state.productLevel * 0.55 - m.rolePower.support * 1.5));
+
+    state.actionsLeft = Math.max(0, state.actionsLeft - 1);
+    state.customers = Math.min(m.maxCapacity, state.customers + gained);
+    state.demandFunnel = (state.demandFunnel || 0) + Math.round(dropBuyers * 0.7);
+    state.cash += dropRevenue;
+    state.hype = clamp((state.hype || 0) + 15, 0, 100);
+    ec.dropsLaunched.unshift({ title: dropName, month: state.month, revenue: dropRevenue, buyers: gained, returnRatePct });
+    ec.dropsLaunched = ec.dropsLaunched.slice(0, 12);
+    ec.dropProgress = 0;
+    ec.currentDrop = nextDrops[ec.dropsLaunched.length % nextDrops.length];
+    pushNews(state, `Kollektions-Drop: ${dropName}`, `+${dropRevenue.toLocaleString('de-DE')} € Drop-Umsatz, +${gained} Stammkäufer (Retourenquote ${returnRatePct} %).`);
+    checkMilestonesAndRaces(state);
+    return { ok: true, confetti: true, message: `Drop „${dropName}“ ausverkauft: +${dropRevenue.toLocaleString('de-DE')} € & +${gained} Stammkäufer (Retouren ${returnRatePct} %).` };
+  }
+
+  return { ok: false, message: 'Für diese Branche ist kein Release-Leitstand vorgesehen.' };
 }
 
 export function executeRoomAction(state, roomId, actionId) {
@@ -2547,6 +2730,17 @@ export function executeRoomAction(state, roomId, actionId) {
       state.pendingVibeRisk ||= qualityIssue;
     }
     state.productLevel = Math.min(SCALING_CAPS.productLevel, state.productLevel + lvlGain);
+    // Gaming-Studio & E-Commerce-Marke sammeln durch Entwicklung Fortschritt für den nächsten Spiel-Release / Produkt-Drop!
+    if (lvlGain > 0 && (state.ideaId === 'gaming-studio' || state.ideaId === 'ecom-marke')) {
+      state.sectorOps ||= {};
+      if (state.ideaId === 'gaming-studio') {
+        state.sectorOps.gameStudio ||= { currentTitle: 'Projekt Sternenlicht', buildProgress: 0, releases: [] };
+        state.sectorOps.gameStudio.buildProgress += lvlGain;
+      } else {
+        state.sectorOps.ecom ||= { currentDrop: 'Herbst-Edition', dropProgress: 0, dropsLaunched: [] };
+        state.sectorOps.ecom.dropProgress += lvlGain;
+      }
+    }
     const afterM = computeMetrics(state);
     state.lastRoomAction = {
       roomId, month: state.month,
@@ -2627,7 +2821,15 @@ export function executeRoomAction(state, roomId, actionId) {
       return { ok: true, confetti: true, message: `🌐 Region #${state.markets}/${sp.marketsMax} erschlossen!` };
     }
     if (actionId === 'mega-campaign' && state.cash >= 80000) { state.cash -= 80000; state.actionsLeft -= 1; state.customers = Math.min(m.maxCapacity, state.customers + Math.max(25, Math.round(state.customers * 0.35))); return { ok: true, confetti: true }; }
-    if (actionId === 'buy-rival' && state.rival.active && state.cash >= 1_000_000) { state.cash -= 1_000_000; state.actionsLeft -= 1; state.rival.active = false; state.customers += 80; return { ok: true, confetti: true }; }
+    if (actionId === 'buy-rival') {
+      if (!state.rival.active) return { ok: false, message: 'Kein aktiver Rivale für eine Übernahme.' };
+      const takeoverCost = getRivalTakeoverCost(state);
+      if (state.cash < takeoverCost) {
+        return { ok: false, message: `Für die Übernahme von ${state.rival.name} werden ${takeoverCost.toLocaleString('de-DE')} € benötigt.` };
+      }
+      state.actionsLeft -= 1;
+      return executeHostileTakeover(state);
+    }
   }
 
   if (roomId === 'impact' && actionId === 'impact-day' && state.cash >= 1500) {
@@ -2855,9 +3057,25 @@ export function fundLegacyProject(state, projectId) {
   return { ok: true, confetti: true, message: `💜 ${proj.name} gestiftet!` };
 }
 
-export function triggerCompanyExit(state) {
+export function triggerCompanyExit(state, options = {}) {
   const m = computeMetrics(state);
   if (m.valuation < 280000 && state.month < 6) return { ok: false, message: 'Mind. Monat 6 oder 280.000 € Wert nötig.' };
+  if (isNonProfitForm(state.legalForm)) {
+    if (!options.asStiftungTransfer) {
+      return {
+        ok: false,
+        requiresStiftungTransfer: true,
+        message: 'Eine gGmbH unterliegt der Vermögensbindung: Kein privater Gewinn-Exit möglich. Übertrage sie an eine gemeinnützige Stiftung oder wandle zuvor die Rechtsform um.'
+      };
+    }
+    state.extraImpact = +((state.extraImpact || 0) + 0.5).toFixed(2);
+    state.stiftungTransferDone = true;
+    syncWealthMirror(state);
+    state.gameOver = true;
+    state.gameOverReason = 'exit';
+    recordSnapshot(state);
+    return { ok: true, stiftungTransfer: true };
+  }
   state.privateLife.savings += m.founderStakeValue;
   syncWealthMirror(state);
   state.gameOver = true;
@@ -4140,7 +4358,10 @@ export function advanceMonth(state, opts = {}) {
 
     // 5-Phasen-Bautraeger-Fortschritt
     for (const dp of state.realEstate.devProjects) {
-      if (dp.phase === 3) {
+      if ((dp.permitMonthsLeft || 0) > 0) {
+        dp.permitMonthsLeft = Math.max(0, dp.permitMonthsLeft - 1);
+      }
+      if (dp.phase === 3 && (dp.permitMonthsLeft || 0) === 0) {
         dp.presalePct = Math.min(100, dp.presalePct + Math.round(6 + mBefore.rolePower.sales * 4));
       } else if (dp.phase === 4) {
         dp.buildMonthsLeft -= 1;
@@ -4209,6 +4430,15 @@ export function advanceMonth(state, opts = {}) {
         recordCash('Steuerrücklage', -monthTax, true);
         state.taxes.taxReserve += monthTax;
       }
+      // UG (§ 5a GmbHG): 25 % des Nachsteuergewinns fließen in die gesetzliche Rücklage (bis 25.000 €)
+      if (state.legalForm === 'ug') {
+        const netAfterTax = Math.max(0, Math.round(taxableMonth) - monthTax);
+        const currentRes = state.taxes.ugLegalReserve || 0;
+        if (netAfterTax > 0 && currentRes < 25000) {
+          const addRes = Math.min(25000 - currentRes, Math.round(netAfterTax * 0.25));
+          state.taxes.ugLegalReserve = currentRes + addRes;
+        }
+      }
     }
 
     if (state.month % 3 === 0) {
@@ -4229,7 +4459,19 @@ export function advanceMonth(state, opts = {}) {
     }
 
     state.hype = clamp(state.hype - 10, 0, 100);
-    if (state.rival.active) state.rival.customers += Math.round(4 + state.month * 2.5);
+    if (state.rival.active) {
+      const cycId = state.engagement?.marketCycle || 'stable';
+      const cycMult = cycId === 'boom' ? 1.18 : cycId === 'crisis' ? 0.72 : 1.0;
+      const currentRival = Math.max(0, state.rival.customers || 0);
+      const saturationFactor = clamp(1 - currentRival / 1750, 0.16, 1.0);
+      const rawGrowth = (5 + Math.min(28, state.month * 1.15)) * saturationFactor * cycMult;
+      state.rival.customers = Math.round(currentRival + Math.max(2, rawGrowth));
+    }
+    const retrainDone = processRetrainingMonth(state);
+    if (retrainDone?.completed) {
+      pushNews(state, 'Qualifikation abgeschlossen', retrainDone.message);
+      ledger?.notes?.push(retrainDone.message);
+    }
   }
 
   // Eigenheim-Wertentwicklung (auch ohne grosse Firma!)
@@ -4262,6 +4504,7 @@ export function advanceMonth(state, opts = {}) {
   alerts.forEach((a) => pushNews(state, 'Wichtiger Hinweis ⚠️', a));
 
   if (!deferredSettlement && runBigCompany && state.cash < 0) {
+    applyBankruptcyLiability(state);
     state.gameOver = true;
     state.gameOverReason = 'bankrupt';
     recordSnapshot(state);
@@ -4519,10 +4762,57 @@ export function resolveWorldEvent(state, choiceIdx) {
   syncWealthMirror(state);
   state.pendingEventModal = null;
   if ((!state.lifecycle?.enabled || state.lifecycle.hasBigCompany) && state.cash < 0) {
+    applyBankruptcyLiability(state);
     state.gameOver = true;
     state.gameOverReason = 'bankrupt';
   }
   return { ok: true, text: resultText, gameOver: state.gameOver, gambleWin };
+}
+
+export function applyBankruptcyLiability(state) {
+  if (!state || !isUnlimitedLiabilityForm(state.legalForm)) {
+    if (state) state.bankruptcyLiabilitySeized = 0;
+    return 0;
+  }
+  const deficit = Math.max(0, Math.round(Math.abs(Math.min(0, state.cash || 0)) + Math.max(0, state.bankDebt || 0)));
+  if (deficit <= 0) {
+    state.bankruptcyLiabilitySeized = 0;
+    return 0;
+  }
+  const protectedAllowance = 15000;
+  let remaining = deficit;
+  let seized = 0;
+
+  // 1) Ungeschütztes Privat-Sparbuch über dem Pfändungsfreibetrag
+  const freeSavings = Math.max(0, Math.round((state.privateLife?.savings || 0) - protectedAllowance));
+  const takeSavings = Math.min(freeSavings, remaining);
+  if (takeSavings > 0) {
+    state.privateLife.savings -= takeSavings;
+    remaining -= takeSavings;
+    seized += takeSavings;
+  }
+
+  // 2) Ungeschütztes liquides NeoDepot (Altersvorsorge in privateLife.deep.etfBalance bleibt geschützt!)
+  if (remaining > 0 && state.smartphone?.depot) {
+    const dep = state.smartphone.depot;
+    const liquidCash = Math.max(0, Math.round(dep.cash || 0));
+    const takeDepCash = Math.min(liquidCash, remaining);
+    if (takeDepCash > 0) {
+      dep.cash -= takeDepCash;
+      remaining -= takeDepCash;
+      seized += takeDepCash;
+    }
+    if (remaining > 0 && (dep.etfValue || 0) > 0) {
+      const takeEtf = Math.min(Math.round(dep.etfValue), remaining);
+      dep.etfValue -= takeEtf;
+      remaining -= takeEtf;
+      seized += takeEtf;
+    }
+  }
+
+  state.bankruptcyLiabilitySeized = seized;
+  syncWealthMirror(state);
+  return seized;
 }
 
 export function buildFounderDiploma(state) {
@@ -4559,12 +4849,20 @@ export function buildFounderDiploma(state) {
     };
   }
   if (state.gameOverReason === 'bankrupt') {
+    const unlimited = isUnlimitedLiabilityForm(state.legalForm);
+    const seized = Math.max(0, Math.round(state.bankruptcyLiabilitySeized || 0));
+    const summary = unlimited
+      ? seized > 0
+        ? `In Monat ${state.month} reichte die Liquidität nicht mehr aus. Wegen unbeschränkter Haftung (${(state.legalForm || 'e.K.').toUpperCase()}) wurden ${seized.toLocaleString('de-DE')} € aus dem ungeschützten Privatvermögen gepfändet (geschützte Altersvorsorge und 15.000 € Freibetrag blieben sicher).`
+        : `In Monat ${state.month} reichte die Liquidität nicht mehr aus. Trotz unbeschränkter Haftung (${(state.legalForm || 'e.K.').toUpperCase()}) blieb dein Vermögen im gesetzlichen Pfändungsschutz.`
+      : `In Monat ${state.month} reichte die Liquidität nicht mehr aus. Dank Haftungsbeschränkung (${(state.legalForm || 'UG').toUpperCase()}) blieb dein Privatvermögen geschützt.`;
     return {
       rankTitle: 'Lehrreiche Insolvenz-Erfahrung',
       grade: 'Zahlungsunfähig',
       emoji: '💥',
-      summary: `In Monat ${state.month} reichte die Liquidität nicht mehr aus — dein Privatvermögen bleibt geschützt!`,
+      summary,
       insights: [
+        `Haftungsstatus: ${unlimited ? `Unbeschränkt (${seized.toLocaleString('de-DE')} € privat haftend)` : 'Beschränkt auf Gesellschaftsvermögen'}`,
         `Immobilienbestand: ${m.pf.buildingCount} Objekte (${m.pf.totalUnits} Wohneinheiten)`,
         `Gezahlte Unternehmenssteuern: ${state.taxes.totalTaxesPaid.toLocaleString('de-DE')} €`
       ]

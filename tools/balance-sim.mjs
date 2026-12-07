@@ -10,7 +10,7 @@
 // Aktive Strategien holen Kapitelprämien ab.
 // Die beiden Wachstumsstrategien versichern bei tragfähigem Cashflow den Betrieb.
 
-import { createNewGame, computeMetrics, executeRoomAction, getApplicantContracts, getIntroCampaignCost, hireApplicant, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
+import { createNewGame, computeMetrics, executeRoomAction, getApplicantContracts, getIntroCampaignCost, hireApplicant, rentHqProperty, resolveInvestorOffer, resolveWorldEvent } from '../public/js/engine.js';
 import { initEngagement } from '../public/js/engagement.js';
 import { toggleInsurance } from '../public/js/masterplan.js';
 import { endMonth, getMonthForecast } from '../public/js/month_flow.js';
@@ -59,6 +59,42 @@ const strategies = {
       const candidate = g.applicantPool.find((app) => app.role === 'support' && app.seniority === 0);
       const student = candidate && getApplicantContracts(candidate).find((offer) => offer.id === 'student');
       if (student && canSpend(g, 900 + student.employerCost, metrics)) hireApplicant(g, candidate.id, 'student');
+    }
+    developAndMarket(g);
+  },
+  'Skalieren (Team + Ausbau)': (g) => {
+    const metrics = computeMetrics(g);
+    const teamSize = g.employees.length;
+    // Büro mitwachsen lassen, sobald Schreibtische knapp werden oder Kundschaft wächst
+    if (g.realEstate.hqId === 'coworking' && (teamSize >= 3 || g.customers >= 280) && g.cash >= 18000) {
+      rentHqProperty(g, 'loft');
+    } else if (g.realEstate.hqId === 'loft' && (teamSize >= 9 || g.customers >= 650) && g.cash >= 55000) {
+      rentHqProperty(g, 'campus');
+    }
+    // Personal aufbauen (bis 6 Mitarbeitende, Support + Vertrieb/Entwicklung)
+    if (g.month >= 3 && teamSize < 6 && g.customers >= metrics.supportCapacity * (teamSize ? 0.55 : 0.35)) {
+      const mNow = computeMetrics(g);
+      const preferred = g.applicantPool.find((app) => app.role === 'support' && app.seniority === 0)
+        || g.applicantPool.find((app) => app.role === 'sales' || app.role === 'support')
+        || g.applicantPool[0];
+      if (preferred && mNow.freeDesks > 0) {
+        const offers = getApplicantContracts(preferred);
+        const pickOffer = teamSize < 2
+          ? (offers.find((o) => o.id === 'student') || offers[0])
+          : offers[0];
+        if (pickOffer && canSpend(g, 900 + pickOffer.employerCost, mNow)) {
+          hireApplicant(g, preferred.id, pickOffer.id);
+        }
+      }
+    }
+    // Infrastruktur und neue Märkte ausbauen, sobald Kapazität gut ausgelastet ist
+    const mScale = computeMetrics(g);
+    if (g.customers >= mScale.supportCapacity * 0.72 && canSpend(g, mScale.scalingPricing.infraSmallCost, mScale)) {
+      executeRoomAction(g, 'scale', 'infra-small');
+    }
+    const mMarket = computeMetrics(g);
+    if (g.markets < 3 && g.month >= 16 && canSpend(g, mMarket.scalingPricing.newMarketCost, mMarket)) {
+      executeRoomAction(g, 'scale', 'new-market');
     }
     developAndMarket(g);
   }

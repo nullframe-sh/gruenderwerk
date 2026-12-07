@@ -28,13 +28,13 @@ export const SECTOR_QUALIFICATIONS = {
 };
 
 export const RETRAINING_CATALOG = [
-  { id: 'meister', icon: '🏅', name: 'Handwerks-Meisterkurs (HWK)', cost: 4800, knowledge: 4, desc: 'Schaltet Meisterpflicht-Branchen (Frisör, Energie, Bau) dauerhaft frei!' },
-  { id: 'it_studium', icon: '💻', name: 'IT- & KI-Umschulung / Fernstudium', cost: 5200, knowledge: 5, desc: 'Schaltet KI-Suite, Cyber-Abwehr & Robotik frei.' },
-  { id: 'med_studium', icon: '🩺', name: 'Gesundheits- & BioTech-Studium', cost: 6500, knowledge: 6, desc: 'Schaltet Präventions-Tech, Pflege-Robotik & BioTech frei.' },
-  { id: 'finanz_studium', icon: '🏦', name: 'BWL-/Finanz-Studium & Bankfachwirt', cost: 5800, knowledge: 5, desc: 'Schaltet Finanzkonto & Bau-Finanzierung frei (+5 % Bonität).' },
-  { id: 'ing_studium', icon: '⚙️', name: 'Ingenieur-Fernstudium (M.Eng.)', cost: 7500, knowledge: 6, desc: 'Schaltet Raumfahrt, Gigafabrik, Tunnelbau & Energie frei.' },
-  { id: 'pbefg', icon: '🚕', name: 'IHK-Fachkunde Personen- & Güterverkehr', cost: 2400, knowledge: 2, desc: 'Schaltet Taxi-Zentrale & Logistik-Spedition frei.' },
-  { id: 'agrar_schein', icon: '🌾', name: 'Agrar-Fachwirt / Landwirtschafts-Schein', cost: 2900, knowledge: 3, desc: 'Schaltet den eigenen Landwirtschafts-Betrieb frei.' }
+  { id: 'meister', icon: '🏅', name: 'Handwerks-Meisterkurs (HWK)', cost: 4800, months: 4, knowledge: 4, desc: 'Schaltet Meisterpflicht-Branchen (Frisör, Energie, Bau) nach 4 Monaten dauerhaft frei!' },
+  { id: 'it_studium', icon: '💻', name: 'IT- & KI-Umschulung / Fernstudium', cost: 5200, months: 5, knowledge: 5, desc: 'Schaltet KI-Suite, Cyber-Abwehr & Robotik nach 5 Monaten frei.' },
+  { id: 'med_studium', icon: '🩺', name: 'Gesundheits- & BioTech-Studium', cost: 6500, months: 6, knowledge: 6, desc: 'Schaltet Präventions-Tech, Pflege-Robotik & BioTech nach 6 Monaten frei.' },
+  { id: 'finanz_studium', icon: '🏦', name: 'BWL-/Finanz-Studium & Bankfachwirt', cost: 5800, months: 5, knowledge: 5, desc: 'Schaltet Finanzkonto & Bau-Finanzierung nach 5 Monaten frei (+5 % Bonität).' },
+  { id: 'ing_studium', icon: '⚙️', name: 'Ingenieur-Fernstudium (M.Eng.)', cost: 7500, months: 6, knowledge: 6, desc: 'Schaltet Raumfahrt, Gigafabrik, Tunnelbau & Energie nach 6 Monaten frei.' },
+  { id: 'pbefg', icon: '🚕', name: 'IHK-Fachkunde Personen- & Güterverkehr', cost: 2400, months: 3, knowledge: 2, desc: 'Schaltet Taxi-Zentrale & Logistik-Spedition nach 3 Monaten frei.' },
+  { id: 'agrar_schein', icon: '🌾', name: 'Agrar-Fachwirt / Landwirtschafts-Schein', cost: 2900, months: 3, knowledge: 3, desc: 'Schaltet den eigenen Landwirtschafts-Betrieb nach 3 Monaten frei.' }
 ];
 
 export const FORTBILDUNG_CATALOG = [
@@ -87,11 +87,32 @@ export function checkSectorQualification(state, ideaId) {
   };
 }
 
-export function performRetraining(state, qualId) {
+function grantRetrainingCourse(state, course) {
+  const owned = ensureQualifications(state);
+  if (!owned.includes(course.id)) owned.push(course.id);
+  if (course.id === 'meister') {
+    const bl = ensureBitlife(state);
+    if (bl && !bl.licenses.includes('meister')) bl.licenses.push('meister');
+  }
+  state.knowledge = (state.knowledge || 0) + course.knowledge;
+  if (state.engagement) state.engagement.fame = (state.engagement.fame || 0) + 15;
+  addTimelineEntry(state, course.icon, `Umschulung/Abschluss bestanden: ${course.name}!`);
+}
+
+export function performRetraining(state, qualId, opts = {}) {
   const course = RETRAINING_CATALOG.find((c) => c.id === qualId);
   if (!course) return { ok: false, message: 'Umschulung unbekannt.' };
   const owned = ensureQualifications(state);
   if (owned.includes(course.id)) return { ok: false, message: `Du besitzt „${course.name}“ bereits!` };
+
+  if (opts?.scheduled) {
+    if (state.activeRetraining) {
+      return { ok: false, message: `Es läuft bereits „${state.activeRetraining.name}“ (noch ${state.activeRetraining.monthsLeft} Monate).` };
+    }
+    if ((state.actionsLeft || 0) < 1) {
+      return { ok: false, message: 'Für die Anmeldung zur Umschulung wird 1 Aktionspunkt (AP) benötigt.' };
+    }
+  }
 
   const payFromPrivate = (state.privateLife?.savings || 0) >= course.cost;
   const payFromCash = !payFromPrivate && (state.cash || 0) >= course.cost;
@@ -101,15 +122,41 @@ export function performRetraining(state, qualId) {
   if (payFromPrivate) state.privateLife.savings -= course.cost;
   else state.cash -= course.cost;
 
-  owned.push(course.id);
-  if (course.id === 'meister') {
-    const bl = ensureBitlife(state);
-    if (bl && !bl.licenses.includes('meister')) bl.licenses.push('meister');
+  if (opts?.scheduled) {
+    state.actionsLeft = Math.max(0, (state.actionsLeft || 0) - 1);
+    const months = course.months || 4;
+    state.activeRetraining = {
+      id: course.id,
+      name: course.name,
+      icon: course.icon,
+      knowledge: course.knowledge,
+      totalMonths: months,
+      monthsLeft: months
+    };
+    return {
+      ok: true,
+      scheduled: true,
+      message: `Eingeschrieben: ${course.name} läuft nebenberuflich (${months} Monate · -${course.cost.toLocaleString('de-DE')} € · 1 AP).`
+    };
   }
-  state.knowledge = (state.knowledge || 0) + course.knowledge;
-  if (state.engagement) state.engagement.fame = (state.engagement.fame || 0) + 15;
-  addTimelineEntry(state, course.icon, `Umschulung/Abschluss bestanden: ${course.name}!`);
-  return { ok: true, confetti: true, message: `${course.icon} ${course.name} bestanden! (+${course.knowledge} Wissen & Branchen-Zulassung freigeschaltet!)` };
+
+  grantRetrainingCourse(state, course);
+  return { ok: true, message: `${course.name} bestanden (+${course.knowledge} Wissen & Branchen-Zulassung freigeschaltet).` };
+}
+
+export function processRetrainingMonth(state) {
+  const active = state?.activeRetraining;
+  if (!active) return null;
+  active.monthsLeft = Math.max(0, (active.monthsLeft || 1) - 1);
+  if (active.monthsLeft > 0) return { completed: false, monthsLeft: active.monthsLeft };
+  const course = RETRAINING_CATALOG.find((c) => c.id === active.id) || active;
+  state.activeRetraining = null;
+  grantRetrainingCourse(state, course);
+  return {
+    completed: true,
+    courseId: course.id,
+    message: `Abschluss bestanden: ${course.name} (+${course.knowledge} Wissen & Branchen-Zulassung aktiv).`
+  };
 }
 
 export function performFortbildung(state, fbId) {
@@ -142,19 +189,34 @@ export function performFortbildung(state, fbId) {
   return { ok: true, confetti: true, message: `${fb.icon} ${fb.name} erfolgreich abgeschlossen!` };
 }
 
-export function switchSectorWithQualification(state, newIdeaId) {
+export function switchSectorWithQualification(state, newIdeaId, opts = {}) {
   const idea = STARTUP_IDEAS.find((i) => i.id === newIdeaId);
   if (!idea) return { ok: false, message: 'Branche unbekannt.' };
   if (state.ideaId === newIdeaId) return { ok: false, message: 'Du bist bereits in dieser Branche tätig!' };
   const check = checkSectorQualification(state, newIdeaId);
   if (!check.allowed) return { ok: false, message: check.missingText };
+  if (opts?.fromUi && (state.actionsLeft || 0) < 1) {
+    return { ok: false, message: 'Für den strategischen Branchenwechsel wird 1 Aktionspunkt (AP) benötigt.' };
+  }
   const switchCost = 5000;
   if (state.cash < switchCost) return { ok: false, message: `Branchen-Umstellung kostet ${switchCost.toLocaleString('de-DE')} € Firmenkapital.` };
+  if (opts?.fromUi) state.actionsLeft = Math.max(0, (state.actionsLeft || 0) - 1);
   state.cash -= switchCost;
+  const oldCustomers = Math.max(0, state.customers || 0);
+  // Bestehende Kunden lassen sich bei radikalem Branchenwechsel nur anteilig (15 %) als warme Kontakte mitnehmen.
+  const carriedCustomers = oldCustomers > 0 ? Math.max(5, Math.min(oldCustomers, Math.round(oldCustomers * 0.15))) : 0;
   state.ideaId = newIdeaId;
+  state.isRealEstateStartup = Boolean(idea.isRealEstateStartup);
   state.price = idea.fairPrice;
-  addTimelineEntry(state, '🔄', `Branchenwechsel dank Qualifikation: Jetzt in „${idea.name}“!`);
-  return { ok: true, confetti: true, message: `🔄 Branchenwechsel erfolgreich! Dein Unternehmen ist jetzt in „${idea.name}“ aktiv!` };
+  state.customers = carriedCustomers;
+  state.demandFunnel = Math.max(6, Math.round((state.demandFunnel || 0) * 0.35));
+  state.hype = Math.min(100, (state.hype || 0) + 6);
+  addTimelineEntry(state, '🔄', `Branchenwechsel dank Qualifikation: Jetzt in „${idea.name}“ (${carriedCustomers} übernommene Stammkontakte).`);
+  return {
+    ok: true,
+    carriedCustomers,
+    message: `Branchenwechsel in „${idea.name}“ abgeschlossen (${carriedCustomers} wechselbereite Stammkontakte übernommen, +6 Strahlkraft).`
+  };
 }
 
 // ==================== 2. GLOBALE LIVE-BESTENLISTE FÜR ALLE SPIELER ====================

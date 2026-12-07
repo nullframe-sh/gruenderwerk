@@ -2150,3 +2150,105 @@ body.dark-mode .nora-spotlight {
   .tycoon-hud__avatar-btn { width: 44px; }
   .hud-world-btn { flex: 1 0 auto; justify-content: center; padding-inline: 6px; gap: 4px; font-size: 0.78rem; }
 }
+
+/* ---------- WP1/WP4: AP-Schutz, Wachsendes Kontor & Harmonische Bildsprache ---------- */
+.hud-ap-warn-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.roof-location-badge--warn {
+  border-color: var(--gw-warn);
+  color: var(--gw-warn);
+  background: var(--gw-warn-soft);
+}
+
+.floor-expansion-strip {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--gw-radius-md);
+  background: var(--gw-surface-sunk);
+  border: 1px dashed var(--gw-line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.floor-expansion-strip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gw-ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.floor-expansion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.room-vacant--compact {
+  min-height: 54px;
+  padding: 8px 10px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+}
+
+.kontor-photo-grade {
+  filter: sepia(0.08) saturate(0.94) contrast(1.02);
+}
+
+body.dark-mode .kontor-photo-grade {
+  filter: sepia(0.12) saturate(0.88) brightness(0.88) contrast(1.05);
+}
+
+.room-panorama-notes {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.room-panorama-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 239, 226, 0.22);
+  background: rgba(25, 36, 32, 0.88);
+  color: #f7efe2;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.room-panorama-pill:hover {
+  background: var(--gw-plaque);
+  border-color: rgba(247, 239, 226, 0.5);
+}
+
+.gw-dialog--compact {
+  max-width: 440px;
+  width: calc(100vw - 32px);
+}

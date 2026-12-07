@@ -1,18 +1,20 @@
 import { formatCompactEUR } from './prng.js';
+import { stripEmojis } from './ui/icons.js';
 
 export function renderCapTablePieSVG(capTable) {
+  const investorPalette = ['var(--gw-good)', 'var(--gw-accent)', 'var(--gw-info)', 'var(--gw-warn)'];
   const slices = [
-    { label: 'Dein Gründer-Anteil 🎨', pct: capTable.founderPct, color: '#5b4cf5' },
+    { label: 'Dein Gründer-Anteil', pct: capTable.founderPct, color: 'var(--gw-hud)' },
     ...(capTable.esopPct > 0
-      ? [{ label: 'Mitarbeiter-Pool (ESOP) 🤝', pct: capTable.esopPct, color: '#f59e0b' }]
+      ? [{ label: 'Mitarbeiter-Pool (ESOP)', pct: capTable.esopPct, color: 'var(--gw-warn)' }]
       : []),
     ...(capTable.publicFloatPct > 0
-      ? [{ label: 'Börsen-Streubesitz 🔔', pct: capTable.publicFloatPct, color: '#0ea5e9' }]
+      ? [{ label: 'Börsen-Streubesitz', pct: capTable.publicFloatPct, color: 'var(--gw-info)' }]
       : []),
     ...capTable.investors.map((inv, idx) => ({
-      label: `${inv.name} ${inv.emoji}`,
+      label: stripEmojis(inv.name),
       pct: inv.pct,
-      color: ['#10b981', '#ec4899', '#8b5cf6'][idx % 3]
+      color: investorPalette[idx % investorPalette.length]
     }))
   ].filter((s) => s.pct > 0.05);
 
@@ -23,7 +25,7 @@ export function renderCapTablePieSVG(capTable) {
 
   const paths =
     slices.length === 1
-      ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${slices[0].color}" stroke="#ffffff" stroke-width="2.5" />`
+      ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${slices[0].color}" stroke="var(--gw-surface)" stroke-width="2.5" />`
       : slices
           .map((s) => {
             const sweep = (s.pct / 100) * Math.PI * 2;
@@ -33,7 +35,7 @@ export function renderCapTablePieSVG(capTable) {
             const x2 = cx + r * Math.cos(angle);
             const y2 = cy + r * Math.sin(angle);
             const largeArc = sweep > Math.PI ? 1 : 0;
-            return `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${s.color}" stroke="#ffffff" stroke-width="2.5" />`;
+            return `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${s.color}" stroke="var(--gw-surface)" stroke-width="2.5" />`;
           })
           .join('');
 

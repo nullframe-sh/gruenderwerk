@@ -406,6 +406,12 @@ export function ensureV22State(g) {
   if (!Array.isArray(g.v22.rivals.list) || g.v22.rivals.list.length === 0) {
     g.v22.rivals.list = createDefaultRivals();
   }
+  // Branchen-Hauptkonkurrent (g.rival) und v22-Rivalenliste synchron halten (ein konsistentes Rivalen-System!)
+  if (g.rival?.name && g.v22.rivals.list[0]) {
+    g.v22.rivals.list[0].name = g.rival.name;
+    g.v22.rivals.list[0].sectorMainRival = true;
+    g.v22.rivals.list[0].acquired = g.rival.active === false;
+  }
   if (!Array.isArray(g.v22.rivals.log)) g.v22.rivals.log = [];
   if (!g.v22.guild) g.v22.guild = { id: null, level: 1, xp: 0, contributions: 0 };
   return g.v22;
@@ -419,11 +425,13 @@ export function isBeginnerMode(g) {
   return ensureV22State(g)?.uiMode !== 'pro';
 }
 
-const ROOM_CHAPTERS = { cafe: 2, chef: 3, studio: 4, scale: 5, impact: 6 };
+const ROOM_CHAPTERS = { cafe: 2, chef: 3, studio: 4, scale: 4, impact: 6 };
 
 export function getRoomUnlockChapter(g, roomId) {
   const chapter = ROOM_CHAPTERS[roomId];
   if (!chapter || !g.guidedRooms || !isBeginnerMode(g)) return 0;
+  // Raum "Ausbau & neue Märkte" öffnet dynamisch früher, sobald die Startkapazität zu >= 65 % ausgelastet ist.
+  if (roomId === 'scale' && (g.customers || 0) >= Math.round((g.baseCapacity || 360) * 0.65)) return 0;
   return ensureV22State(g).story.claimedChapters.length < chapter ? chapter : 0;
 }
 
@@ -523,7 +531,10 @@ export function runRivalAttack(g, rivalId, attackId) {
     g.reputation = Math.min(100, Math.round((g.reputation || 0) + repGain));
     rival.power = Math.max(10, rival.power - dmg);
     rival.marketShare = Math.max(3, rival.marketShare - 2);
-    msg = `🏆 Sieg gegen ${rival.name}! +${custGain} Kunden, +${cashGain.toLocaleString('de-DE')} € Beute, +${repGain} Ruf (Rivale geschwächt).`;
+    if (rival.sectorMainRival && g.rival?.active) {
+      g.rival.customers = Math.max(10, Math.round((g.rival.customers || 20) - custGain));
+    }
+    msg = `Sieg gegen ${rival.name}: +${custGain} Kunden, +${cashGain.toLocaleString('de-DE')} € Beute, +${repGain} Ruf (Rivale geschwächt).`;
   } else {
     v.rivals.losses = (v.rivals.losses || 0) + 1;
     msg = `${rival.name} hat deine ${atk.name} abgewehrt! Tipp: Stärke dein Team, tritt einem Wirtschaftsverband bei oder wähle erst einen leichteren Rivalen.`;

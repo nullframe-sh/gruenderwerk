@@ -5,6 +5,8 @@ export function getSectorType(ideaId) {
   if (ideaId === 'immo-bestand') return 'immo_bestand';
   if (ideaId === 'immo-dev') return 'immo_dev';
   if (ideaId === 'proptech-living') return 'immo_operator';
+  if (ideaId === 'gaming-studio') return 'game_studio';
+  if (ideaId === 'ecom-marke') return 'ecommerce_d2c';
   if (ideaId === 'logistik-spedition') return 'logistics';
   if (ideaId === 'bitcoin-mining') return 'bitcoin_mining';
   if (['frisoer-salon', 'autohandel', 'taxi-zentrale', 'landwirtschaft'].includes(ideaId)) return ideaId;
@@ -597,6 +599,86 @@ export function getSectorLabels(ideaId) {
     };
   }
 
+  if (ideaId === 'gaming-studio') {
+    return {
+      isImmo: false,
+      customerNoun: 'Aktive Spieler & Fans',
+      priceNoun: 'Titel- / DLC-Erlös',
+      productNoun: 'Spiel-Build & Qualität',
+      capacityNoun: 'Community- & Studio-Kapazität',
+      rooms: {
+        chef: { name: 'Studio-Leitung & Preise', sub: 'Editionen, Sales & Strategie' },
+        scale: { name: 'Plattformen & Publisher', sub: 'Konsole, Lokalisierung & Portierung' },
+        studio: { name: 'Trailer & Showcase-PR', sub: 'Steam-Festivals & Presse' },
+        lab: { name: 'Game-Design & Engine-Labor', sub: 'Spielmechanik, Art & Polishing' },
+        hype: { name: 'Wishlist & Community', sub: 'Demo, Streamer & Discord' },
+        people: { name: 'Indie-Dev- & Art-Team', sub: 'Designer, Artists & QA' },
+        cafe: { name: 'Playtest-Lounge', sub: 'Spieler-Feedback & Community' },
+        impact: { name: 'Faire Studio-Kultur', sub: 'Kein Pay-to-Win & Crunch-frei' },
+        bank: { name: 'Games-Förderung & Kanzlei', sub: 'Fördermittel, Steuern & Verträge' }
+      },
+      labMethods: {
+        'quick-hack': { title: 'Schneller Prototyp / Crunch-Sprint', desc: '+1 Build-Stufe günstig, aber 24 % Risiko für Launch-Bugs.' },
+        'solid-build': { title: 'Polishing & Playtest-Zyklus', desc: '+1 Build-Stufe sauber, null Bug-Risiko und voll förderfähig.' },
+        research: { title: 'Neues Gameplay-Feature / Erweiterung', desc: 'Chance auf +2 Stufen-Durchbruch und starken Wishlist-Schub.' },
+        vibecoding: { title: 'Prozedurale Tools & Mod-Baukasten', desc: 'Schneller Content-Ausbau (+1 Build-Stufe und +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Gameplay- & Engine-Programmierer:in', short: 'Gameplay' },
+        marketer: { name: 'Wishlist- & Trailer-Profi', short: 'Community-PR' },
+        support: { name: 'Community- & QA-Manager:in', short: 'Community/QA' },
+        sales: { name: 'Plattform- & Publisher-Manager:in', short: 'Store & Deals' },
+        ai: { name: '2D/3D-Artist & Tech-Designer:in', short: 'Art & Tech' }
+      },
+      channels: {
+        search: 'Steam-Festival, Store-Tags & kostenlose Demo',
+        social: 'Indie-Streamer, Devlogs & Gameplay-Clips',
+        b2b: 'Konsolen-Portierung, Bundles & Publisher-Deals',
+        retention: 'Kostenlose Updates, Mod-Support & Fan-Discord'
+      }
+    };
+  }
+
+  if (ideaId === 'ecom-marke') {
+    return {
+      isImmo: false,
+      customerNoun: 'Stammkäufer & Bestellungen',
+      priceNoun: 'Ø Warenkorb',
+      productNoun: 'Kollektions- & Markenreife',
+      capacityNoun: 'Lager- & Versandkapazität',
+      rooms: {
+        chef: { name: 'Sortiment & Kalkulation', sub: 'Warenkorb, Marge & Rabatte' },
+        scale: { name: 'Lager, Versand & Marktplätze', sub: 'Fulfillment & neue Länder' },
+        studio: { name: 'Lookbook & Marken-PR', sub: 'Kampagnen & Presse' },
+        lab: { name: 'Produktdesign & Kollektionen', sub: 'Muster, Material & Qualität' },
+        hype: { name: 'Shop-Wachstum & Werbung', sub: 'Conversion, Creator & Drops' },
+        people: { name: 'Design-, Shop- & Versand-Team', short: 'Team', sub: 'Einkauf, Service & Lager' },
+        cafe: { name: 'Showroom & Kunden-Feedback', sub: 'Retouren senken & Stammkunden' },
+        impact: { name: 'Faire Lieferkette & Verpackung', sub: 'Öko-Material & klimaneutraler Versand' },
+        bank: { name: 'Warenfinanzierung & Kanzlei', sub: 'Einkaufskredit, USt & Steuern' }
+      },
+      labMethods: {
+        'quick-hack': { title: 'Schneller Trend-Musterlauf', desc: '+1 Kollektionsstufe günstig, 24 % Risiko für höhere Retouren.' },
+        'solid-build': { title: 'Qualitäts-Kollektion & Materialtest', desc: '+1 Stufe sauber, geringe Retourenquote und hohe Wiederkaufrate.' },
+        research: { title: 'Bestseller-Produktlinie entwickeln', desc: 'Chance auf +2 Stufen-Durchbruch und starken Marken-Hype.' },
+        vibecoding: { title: 'Shop-Personalisierung & Größenberater', desc: 'Optimiert Conversion und Warenkorb (+1 Stufe und +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Produktdesigner:in & Einkauf', short: 'Design/Einkauf' },
+        marketer: { name: 'Performance- & Brand-Marketer:in', short: 'Brand & Ads' },
+        support: { name: 'Kundenservice & Retouren-Profi', short: 'Service/Lager' },
+        sales: { name: 'Großhandel- & Retail-Manager:in', short: 'B2B-Handel' },
+        ai: { name: 'Shop-Conversion- & Fulfillment-Profi', short: 'Shop & Logistik' }
+      },
+      channels: {
+        search: 'Google Shopping, Produkt-SEO & Vergleiche',
+        social: 'Creator-Unboxings, Produkt-Drops & Reels',
+        b2b: 'Concept-Stores, Boutiquen & Großhandel',
+        retention: 'Newsletter-Club, Stammkunden-Treue & schnelle Retoure'
+      }
+    };
+  }
+
   if (ideaId === 'frisoer-salon') {
     return {
       isImmo: false, customerNoun: 'Stammkundschaft', priceNoun: 'Schnitt-/Paketpreis', productNoun: 'Salon- & Styling-Stufe', capacityNoun: 'Stuhl-Kapazität',
@@ -611,7 +693,25 @@ export function getSectorLabels(ideaId) {
         impact: { name: 'Bio-Salon & Nachhaltigkeit', sub: 'Naturkosmetik & Ökostrom' },
         bank: { name: 'Kasse, Steuer & Kanzlei', sub: 'TSE-Kasse & Finanzamt' }
       },
-      labMethods: null, roles: null, channels: null
+      labMethods: {
+        'quick-hack': { title: 'Schnelle Trend-Schnitttechnik', desc: '+1 Salon-Stufe günstig, 24 % Risiko für Reklamationen.' },
+        'solid-build': { title: 'Meister-Weiterbildung & Farb-Standard', desc: '+1 Stufe sauber, top Schnittqualität und hohe Stammkundentreue.' },
+        research: { title: 'Eigene Bio-Pflegelinie & Spa-Ritual', desc: 'Chance auf +2 Stufen-Sprung und starken Weiterempfehlungs-Schub.' },
+        vibecoding: { title: 'Digitale Stil-Beratung & Termin-Erinnerung', desc: 'Reduziert Ausfälle und hebt die Salon-Qualität (+1 Stufe, +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Friseurmeister:in & Colorist:in', short: 'Meister/Farbe' },
+        marketer: { name: 'Social-Style & Bewertungs-Profi', short: 'Salon-PR' },
+        support: { name: 'Empfang & Termin-Management', short: 'Empfang/Service' },
+        sales: { name: 'Produkt- & Filial-Berater:in', short: 'Verkauf' },
+        ai: { name: 'Top-Stylist:in & Ausbilder:in', short: 'Top-Stylist' }
+      },
+      channels: {
+        search: 'Lokale Karten-Suche & 5-Sterne-Bewertungen',
+        social: 'Vorher-Nachher-Reels & Kiez-Empfehlungen',
+        b2b: 'Hochzeits-Pakete, Events & Hotel-Kooperationen',
+        retention: 'Stammkunden-Bonusheft & direkte Nachbuchung'
+      }
     };
   }
   if (ideaId === 'autohandel') {
@@ -628,7 +728,25 @@ export function getSectorLabels(ideaId) {
         impact: { name: 'E-Mobilität & Wallbox-Park', sub: 'Gebrauchte E-Autos & Solar' },
         bank: { name: 'Einkaufs-Finanzierung & Bank', sub: 'Händler-Kredit & Steuern' }
       },
-      labMethods: null, roles: null, channels: null
+      labMethods: {
+        'quick-hack': { title: 'Schnell-Aufbereitung für den Hof', desc: '+1 Qualitätsstufe günstig, 24 % Risiko für Gewährleistungs-Nacharbeit.' },
+        'solid-build': { title: 'Meister-Check, TÜV & Garantie-Siegel', desc: '+1 Stufe sauber, null Gewährleistungs-Ärger und starkes Käufervertrauen.' },
+        research: { title: 'E-Auto-Batteriediagnose & Smart-Repair', desc: 'Chance auf +2 Stufen-Vorsprung und höhere Marge pro Fahrzeug.' },
+        vibecoding: { title: '360-Grad-Fotobox & KI-Marktpreis-Scanner', desc: 'Verkürzt Standzeiten deutlich (+1 Stufe und +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Kfz-Meister:in & Gutachter:in', short: 'Werkstatt' },
+        marketer: { name: 'Fahrzeug-Foto & Portal-Profi', short: 'Inserate' },
+        support: { name: 'Zulassungs- & Garantie-Service', short: 'Kundenservice' },
+        sales: { name: 'Automobil-Verkaufsberater:in', short: 'Verkauf' },
+        ai: { name: 'Einkaufs- & Restwert-Spezialist:in', short: 'Einkauf' }
+      },
+      channels: {
+        search: 'Auto-Börsen, Suchaufträge & Händlerbewertungen',
+        social: 'Walkaround-Videos & Probefahrt-Clips',
+        b2b: 'Gewerbe-Fuhrparks & Leasing-Rückläufer',
+        retention: 'Werkstatt-Bindung, Reifenservice & Inzahlungnahme'
+      }
     };
   }
   if (ideaId === 'taxi-zentrale') {
@@ -645,7 +763,25 @@ export function getSectorLabels(ideaId) {
         impact: { name: '100 % E-Taxi-Flotte', sub: 'Emissionsfrei in der Stadt' },
         bank: { name: 'Leasing, Versicherung & Kanzlei', sub: 'Konzessions-Finanzierung' }
       },
-      labMethods: null, roles: null, channels: null
+      labMethods: {
+        'quick-hack': { title: 'Schnelle Schichtplan-Umstellung', desc: '+1 Flottenstufe günstig, 24 % Risiko für längere Wartezeiten.' },
+        'solid-build': { title: 'Fiskaltaxameter, Schnelllader & Qualität', desc: '+1 Stufe sauber, hohe Pünktlichkeit und zufriedene Fahrgäste.' },
+        research: { title: 'Eigene Vorbestell-App & Flughafen-Spur', desc: 'Chance auf +2 Stufen-Sprung und lukrative Stamm-Accounts.' },
+        vibecoding: { title: 'KI-Nachfrage-Prognose für Stoßzeiten', desc: 'Weniger Leerfahrten bei Events (+1 Stufe und +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Leitstellen- & App-Disponent:in', short: 'Disposition' },
+        marketer: { name: 'Hotel- & Firmen-Akquise', short: 'Partner-PR' },
+        support: { name: 'Zentralen-Funk & Fahrgast-Service', short: 'Leitstelle' },
+        sales: { name: 'Krankenkassen- & B2B-Vertrieb', short: 'Verträge' },
+        ai: { name: 'Berufskraftfahrer:in (P-Schein)', short: 'Fahrbetrieb' }
+      },
+      channels: {
+        search: 'Lokale Taxi-Suche, Bahnhof & Flughafen-Stand',
+        social: 'Stadt-Events, Nachtverkehr & App-Rabattcodes',
+        b2b: 'Krankenkassen-Verträge, Hotels & Firmenkonten',
+        retention: 'Pünktlichkeits-Garantie & 1-Klick-Stammbuchung'
+      }
     };
   }
   if (ideaId === 'landwirtschaft') {
@@ -662,7 +798,25 @@ export function getSectorLabels(ideaId) {
         impact: { name: 'Bio-Anbau, Agri-PV & Biogas', sub: 'Humusaufbau & grüne Energie' },
         bank: { name: 'Agrar-Förderung & Kanzlei', sub: 'EU-Prämien, Pacht & Steuern' }
       },
-      labMethods: null, roles: null, channels: null
+      labMethods: {
+        'quick-hack': { title: 'Schnelle Saatgut-Umstellung', desc: '+1 Hofstufe günstig, 24 % Risiko für Ertragsschwankungen.' },
+        'solid-build': { title: 'Bodenanalyse, Fruchtfolge & Bio-Siegel', desc: '+1 Stufe sauber, gesunder Humus und stabile Premium-Preise.' },
+        research: { title: 'Gewächshaus- & Tröpfchen-Bewässerung', desc: 'Chance auf +2 Stufen-Sprung und wetterfeste Ganzjahres-Ernte.' },
+        vibecoding: { title: 'Drohnen-Feldanalyse & GPS-Präzisionssaat', desc: 'Spart Saatgut und Dünger (+1 Stufe und +6 Hype).' }
+      },
+      roles: {
+        dev: { name: 'Agrartechniker:in & Maschinenwart', short: 'Agrartechnik' },
+        marketer: { name: 'Hofladen- & Abo-Kisten-Profi', short: 'Direktverkauf' },
+        support: { name: 'Packstation & Auslieferungs-Service', short: 'Hof-Logistik' },
+        sales: { name: 'Bio-Handel & Gastronomie-Vertrieb', short: 'Handel' },
+        ai: { name: 'Agrarwirt:in & Boden-Spezialist:in', short: 'Ackerbau' }
+      },
+      channels: {
+        search: 'Regionale Bio-Höfe & Wochenmarkt-Präsenz',
+        social: 'Hof-Einblicke, Erntekalender & Rezepte',
+        b2b: 'Bio-Supermärkte, Kitas & regionale Gastronomie',
+        retention: 'Saisonale Gemüsekiste im Stamm-Abo'
+      }
     };
   }
 

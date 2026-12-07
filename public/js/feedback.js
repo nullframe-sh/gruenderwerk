@@ -20,9 +20,12 @@ export function loadSubmittedFeedback() {
   }
 }
 
+let feedbackSeq = 0;
+
 export function saveFeedbackEntry(entry) {
+  feedbackSeq = (feedbackSeq + 1) % 10000;
   const clean = {
-    id: `fb_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+    id: `fb_${Date.now()}_${feedbackSeq}`,
     createdAt: new Date().toISOString(),
     category: FEEDBACK_CATEGORIES.some((c) => c.id === entry?.category) ? entry.category : 'extension',
     rating: Math.max(1, Math.min(5, Math.round(Number(entry?.rating) || 5))),
